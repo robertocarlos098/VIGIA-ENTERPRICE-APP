@@ -1,8 +1,9 @@
 services:
-  - type: web
-    name: vigia
-    runtime: node
-    plan: free
+  -tipo:web
+    nombre:vigia
+    rootDir: VIGIA-Enterprise
+    tiempo de ejecución:nodo
+    plan:gratis
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /api/salud
