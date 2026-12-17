@@ -1,22 +1,22 @@
-services:
-    - type: web
-    name: vigia
-    rootDir: VIGIA-Enterprise
-    runtime: node
-    plan: free
-    buildCommand: npm install
-    startCommand: npm start
-    healthCheckPath: /api/salud
-    envVars:
-            - key: NODE_ENV
-        value: production
-            - key: JWT_SECRET
-        generateValue: true
-            - key: SUPABASE_URL
-        sync: false
-            - key: SUPABASE_SERVICE_ROLE_KEY
-        sync: false
-            - key: VIGIA_API_KEY
-        sync: false
-            - key: CORS_ORIGIN
-        sync: false
+{
+  "services": [
+    {
+      "type": "web",
+      "name": "vigia",
+      "rootDir": "VIGIA-Enterprise",
+      "runtime": "node",
+      "plan": "free",
+      "buildCommand": "npm install",
+      "startCommand": "npm start",
+      "healthCheckPath": "/api/salud",
+      "envVars": [
+        { "key": "NODE_ENV", "value": "production" },
+        { "key": "JWT_SECRET", "generateValue": true },
+        { "key": "SUPABASE_URL", "sync": false },
+        { "key": "SUPABASE_SERVICE_ROLE_KEY", "sync": false },
+        { "key": "VIGIA_API_KEY", "sync": false },
+        { "key": "CORS_ORIGIN", "sync": false }
+      ]
+    }
+  ]
+}
