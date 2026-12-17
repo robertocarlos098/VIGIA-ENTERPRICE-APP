@@ -1,7 +1,7 @@
 services:
-    - type: web
-    name: vigia
-    rootDir: VIGIA-Enterprise
+··- type: web
+····name: vigia
+····rootDir: VIGIA-Enterprise
     runtime: node
     plan: free
     buildCommand: npm install
