@@ -7,37 +7,6 @@
 //    temporal, por eso en produccion se debe usar Supabase.
 const fs = require("fs");
 const path = require("path");
-const http = require("http");
-const https = require("https");
-
-// Peticion JSON sin dependencias: usa fetch si el Node lo trae y,
-// si no, el modulo https de Node. Asi el backend corre en cualquier Node.
-function peticionJson(url, opciones) {
-  opciones = opciones || {};
-  if (typeof fetch === "function") return fetch(url, opciones);
-  return new Promise(function (resolve, reject) {
-    const destino = new URL(url);
-    const transporte = destino.protocol === "https:" ? https : http;
-    const req = transporte.request(destino, {
-      method: opciones.method || "GET",
-      headers: opciones.headers || {}
-    }, function (res) {
-      const partes = [];
-      res.on("data", function (parte) { partes.push(parte); });
-      res.on("end", function () {
-        const texto = Buffer.concat(partes).toString("utf8");
-        resolve({
-          ok: res.statusCode >= 200 && res.statusCode < 300,
-          status: res.statusCode,
-          json: function () { return Promise.resolve(JSON.parse(texto || "{}")); }
-        });
-      });
-    });
-    req.on("error", reject);
-    if (opciones.body) req.write(opciones.body);
-    req.end();
-  });
-}
 
 function datosVacios() {
   return {
@@ -68,20 +37,28 @@ function crearAlmacen(config) {
   let colaGuardado = Promise.resolve();
 
   function cabecerasSupabase() {
-    return {
+    const cabeceras = {
       apikey: config.supabaseServiceKey,
-      Authorization: "Bearer " + config.supabaseServiceKey,
       "Content-Type": "application/json"
     };
+    // Las claves nuevas sb_secret_ van solo en apikey. Solo la clave
+    // antigua service_role, que es un JWT y empieza con eyJ, va tambien
+    // en Authorization: Bearer.
+    if (config.supabaseServiceKey.startsWith("eyJ")) {
+      cabeceras.Authorization = "Bearer " + config.supabaseServiceKey;
+    }
+    return cabeceras;
   }
 
   async function cargarSupabase() {
     const url = config.supabaseUrl +
       "/rest/v1/vigia_datos?id=eq.principal&select=datos";
-    const respuesta = await peticionJson(url, { headers: cabecerasSupabase() });
+    const respuesta = await fetch(url, { headers: cabecerasSupabase() });
     if (!respuesta.ok) {
+      const detalle = (await respuesta.text()).slice(0, 300);
+      console.error("Error leyendo Supabase:", respuesta.status, detalle);
       throw new Error("Supabase respondio " + respuesta.status +
-        " al leer vigia_datos. Revisar tabla y clave de servicio.");
+        " al leer vigia_datos. " + detalle);
     }
     const filas = await respuesta.json();
     if (Array.isArray(filas) && filas.length && filas[0].datos) {
@@ -91,7 +68,7 @@ function crearAlmacen(config) {
   }
 
   async function guardarSupabase() {
-    const respuesta = await peticionJson(config.supabaseUrl + "/rest/v1/vigia_datos", {
+    const respuesta = await fetch(config.supabaseUrl + "/rest/v1/vigia_datos", {
       method: "POST",
       headers: Object.assign(cabecerasSupabase(), {
         Prefer: "resolution=merge-duplicates"
@@ -103,7 +80,10 @@ function crearAlmacen(config) {
       }])
     });
     if (!respuesta.ok) {
-      throw new Error("Supabase respondio " + respuesta.status + " al guardar.");
+      const detalle = (await respuesta.text()).slice(0, 300);
+      console.error("Error guardando en Supabase:", respuesta.status, detalle);
+      throw new Error("Supabase respondio " + respuesta.status +
+        " al guardar. " + detalle);
     }
   }
 
