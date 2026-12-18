@@ -1,0 +1,46 @@
+# Nexgile + VIGIA: dos apps comunicadas
+
+Un solo backend sirve y comunica las dos aplicaciones sin mezclarlas:
+
+- / area publica VIGIA. El cliente entra con su sesion de Supabase.
+- /privada area privada Nexgile ConstructIQ. Primero aparece la sesion
+  VIGIA ADMIN; el usuario y la contrasena se verifican en el servidor.
+  La pantalla tambien se ve al abrir el HTML suelto, pero entrar solo
+  funciona desde Render en /privada, donde vive el backend.
+
+## Como se comunican
+
+Cliente guarda una obra en la publica
+-> el backend valida su token de Supabase
+-> guarda el estado en PostgreSQL con control de version
+-> lo traduce a la privada: cliente, proyecto con presupuesto, avance y
+   GPS, documentos, tareas y auditoria.
+
+Tu editas en la privada avance, presupuesto, responsable, zona, estado o
+publicacion de un proyecto venido de la publica
+-> la obra del cliente se actualiza. Documento o tarea que creas en la
+privada para ese proyecto le llega como evidencia o entrada, sin
+duplicarse al resincronizar. Borrar el proyecto en la privada archiva la
+obra, no destruye datos.
+
+## Estructura empresarial numerada
+
+- 01-Backend/server.js: servidor unico y API de comunicacion.
+- 02-Frontend/01-Publica/index.html: VIGIA publica, sin cambios.
+- 02-Frontend/02-Privada/index.html: Nexgile privada con sesion
+  VIGIA ADMIN y puente al backend.
+- 02-Frontend/03-Compartido/01-configuracion.js: configuracion publica.
+- 03-API-Keys/.env.example: nombres de variables, sin valores reales.
+- 04-Env/01-variables.md: que es cada variable.
+- 05-Content-View/01-guia-despliegue.md: pasos para subir hoy.
+- 06-Pruebas/prueba-comunicacion.js: prueba real de ida y vuelta.
+
+## Comandos
+
+- npm install
+- npm test
+- npm start
+
+En produccion el servidor se niega a arrancar si faltan DATABASE_URL,
+SUPABASE_URL, SUPABASE_ANON_KEY o el acceso del administrador, para no
+desplegar una app a medias.
