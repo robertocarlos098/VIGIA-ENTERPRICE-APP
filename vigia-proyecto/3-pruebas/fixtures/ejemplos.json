@@ -1,0 +1,114 @@
+{
+  "esquema": 2,
+  "lugares": [
+    {
+      "id": "l1",
+      "tipo": "Sector",
+      "nombre": "Sector A - Tablero"
+    },
+    {
+      "id": "l2",
+      "tipo": "Sector",
+      "nombre": "Sector B - Torre"
+    },
+    {
+      "id": "l3",
+      "tipo": "Sector",
+      "nombre": "Sector C - Losa"
+    },
+    {
+      "id": "l4",
+      "tipo": "Sector",
+      "nombre": "Sector D - Núcleo"
+    }
+  ],
+  "obras": [
+    {
+      "id": "o1",
+      "code": "PTE-N",
+      "name": "Puente Norte",
+      "sub": "Cimentación y tablero",
+      "zone": "Sector A - Tablero",
+      "coords": "18.55, -69.95",
+      "resp": "Ing. Mariana Solís",
+      "monto": "$ 4.82 M",
+      "avance": 72,
+      "estado": "Activo",
+      "fotos": [
+        {
+          "id": "p1",
+          "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+          "name": "Foto 1 - Tablero en cimentación"
+        }
+      ]
+    },
+    {
+      "id": "o2",
+      "code": "EDF-C",
+      "name": "Edificio Central",
+      "sub": "Estructura nivel 6",
+      "zone": "Sector B - Torre",
+      "coords": "18.51, -69.85",
+      "resp": "Ing. Rafael Duarte",
+      "monto": "$ 6.10 M",
+      "avance": 48,
+      "estado": "Pendiente",
+      "fotos": []
+    },
+    {
+      "id": "o3",
+      "code": "CLD-S",
+      "name": "Colado Sur",
+      "sub": "Colado y curado",
+      "zone": "Sector C - Losa",
+      "coords": "18.40, -69.95",
+      "resp": "Ing. Paula Reyes",
+      "monto": "$ 1.94 M",
+      "avance": 61,
+      "estado": "Crítico",
+      "fotos": []
+    },
+    {
+      "id": "o4",
+      "code": "TRE-E",
+      "name": "Torre Este",
+      "sub": "Núcleo y fachada",
+      "zone": "Sector D - Núcleo",
+      "coords": "18.55, -69.76",
+      "resp": "Ing. Diego Navarro",
+      "monto": "$ 3.27 M",
+      "avance": 34,
+      "estado": "Activo",
+      "fotos": []
+    }
+  ],
+  "entradas": [
+    {
+      "id": "e1",
+      "fecha": "2024-10-12T09:15",
+      "tipo": "ACTA",
+      "act": "Aprobación de cimentación - Puente Norte",
+      "resp": "Ing. Mariana Solís",
+      "obra": "o1",
+      "estado": "Aprobado"
+    },
+    {
+      "id": "e2",
+      "fecha": "2024-10-11T16:42",
+      "tipo": "OBSERVACIÓN",
+      "act": "Retraso entrega acero refuerzo - Edificio Central",
+      "resp": "Ing. Rafael Duarte",
+      "obra": "o2",
+      "estado": "Pendiente"
+    },
+    {
+      "id": "e3",
+      "fecha": "2024-10-11T11:03",
+      "tipo": "NO CONFORMIDAD",
+      "act": "Concreto fuera de norma ASTM C94 - Colado Sur",
+      "resp": "Ing. Paula Reyes",
+      "obra": "o3",
+      "estado": "Crítica"
+    }
+  ]
+}
