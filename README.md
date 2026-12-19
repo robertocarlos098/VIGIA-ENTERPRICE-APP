@@ -36,9 +36,16 @@ obra, no destruye datos.
 - 02-Frontend/03-Compartido/: configuracion publica, manifiesto instalable,
   service worker e iconos de VIGIA.
 - 03-API-Keys/.env.example: nombres de variables, sin valores reales.
+- 03-API-Keys/01-guia-api-keys.md: de donde sale cada clave y donde va.
 - 04-Env/01-variables.md: que es cada variable.
 - 05-Content-View/01-guia-despliegue.md: pasos para subir hoy.
+- 05-Content-View/02-auditoria-api-real.md: auditoria de la API real.
 - 06-Pruebas/prueba-comunicacion.js: prueba real de ida y vuelta.
+- 06-Pruebas/prueba-lanzamiento.js: mes gratis, vencimiento y respaldo.
+- 06-Pruebas/prueba-estabilidad.js: 70 ingenieros en paralelo y fotos
+  fuera del estado/HTML.
+- render.yaml: despliegue en Render. Procfile y Dockerfile: Railway,
+  Heroku, Fly.io, VPS o cualquier plataforma con Node o Docker.
 
 ## Comandos
 
@@ -63,3 +70,7 @@ desplegar una app a medias.
   completa en Configuracion > Respaldo de datos.
 - /api/salud publico solo dice ok y version; el detalle pide sesion
   admin en /api/admin/salud.
+- Las fotos no se guardan en el HTML ni en el estado: suben a la tabla
+  vigia_fotos de PostgreSQL y en las apps queda solo su URL corta
+  /api/fotos/... El scroll de Ajustes y de cada modal queda contenido:
+  al llegar al final, la app de atras no se mueve.

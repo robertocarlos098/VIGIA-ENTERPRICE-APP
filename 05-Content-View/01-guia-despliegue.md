@@ -63,8 +63,10 @@ Configuracion, donde debe decir la base PostgreSQL y su host pooler.
 - La publica es la VIGIA real con wallpapers y clima; en GitHub lleva su
   inicio de sesion de clientes. La copia abierta sin login es solo para
   verificacion local y no se sube.
-- Las fotos quedan registradas en la privada con nombre y fecha; ver la
-  imagen dentro requiere Supabase Storage, siguiente paso.
+- Las fotos se guardan en la tabla vigia_fotos de PostgreSQL, nunca en
+  el HTML ni en el estado; en la privada se ven y se descargan por su
+  URL corta. Para cientos de clientes con muchas fotos, el siguiente
+  paso seria Supabase Storage.
 - Cobro PayPal: pon las credenciales Live en Render, PAYPAL_MODE=live,
   crea el webhook de PayPal hacia /api/pagos/paypal/webhook y guarda su
   ID en PAYPAL_WEBHOOK_ID. Los precios se ponen en VIGIA ADMIN >

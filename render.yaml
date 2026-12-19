@@ -35,3 +35,7 @@ services:
         value: "true"
       - key: CORS_ORIGINS
         sync: false
+      - key: DB_POOL_MAX
+        value: "12"
+      - key: VIGIA_FOTO_SECRET
+        generateValue: true

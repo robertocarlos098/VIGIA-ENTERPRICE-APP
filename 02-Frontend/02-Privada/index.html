@@ -4,29 +4,36 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VIGIA · Área Administrativa</title>
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fondo);color:var(--texto)}
+/* Scroll estable: el gesto no se pasa de un panel/modal a la pagina. */
+html,body{overscroll-behavior-y:none}
+.modal,.drawer,.overlay{overscroll-behavior:contain}
+.modal .caja,.modal-caja,.drawer{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 button{font-family:inherit;cursor:pointer}
 input,select{font-family:inherit}
 /* ---------- login ---------- */
 #login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:22px;
  background:linear-gradient(rgba(148,163,184,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.16) 1px,transparent 1px),linear-gradient(180deg,#eef1f5 78%,#e30613 78.2%,#c00511);
  background-size:64px 64px,64px 64px,100% 100%}
-.login-caja{background:#111827;color:#fff;border:1px solid rgba(227,6,19,.65);border-radius:18px;width:100%;max-width:300px;
+.login-caja{background:#111827;color:#fff;border:1px solid rgba(227,6,19,.65);border-radius:18px;width:100%;max-width:388px;
  box-shadow:0 22px 50px rgba(15,23,42,.35);overflow:hidden;text-align:center}
-.login-top{padding:10px 16px 8px;border-bottom:1px solid rgba(227,6,19,.55);
+.login-top{padding:24px 26px 18px;border-bottom:1px solid rgba(227,6,19,.55);
  background:radial-gradient(circle at 50% 0,rgba(227,6,19,.28),transparent 62%)}
-.login-top .v{color:var(--rojo);font-size:22px;font-weight:900;line-height:.9}
-.login-top h1{font-size:15px;letter-spacing:.5px;line-height:1.15;margin-top:6px}
+.login-top .v{color:var(--rojo);font-size:44px;font-weight:900;line-height:.9}
+.login-top .logo-vigia{width:92px;height:92px;object-fit:cover;border-radius:20px;display:block;margin:0 auto 8px}
+.login-top h1{font-size:25px;letter-spacing:.5px;line-height:1.15;margin-top:6px}
 .login-top h1 span{color:var(--rojo);display:block}
 .login-top p{font-size:13px;font-weight:600;margin-top:6px}
-.login-cuerpo{padding:11px 16px 13px;text-align:left}
-.login-cuerpo h2{font-size:15px}
+.login-cuerpo{padding:20px 26px 22px;text-align:left}
+.login-cuerpo h2{font-size:20px}
 .login-cuerpo .sub{color:#c7ccd6;font-size:12.5px;margin:3px 0 16px}
 .login-cuerpo input[type=text],.login-cuerpo input[type=password]{width:100%;border:0;border-radius:10px;
- padding:8px 10px;font-size:13px;margin-bottom:7px;background:#fff;color:#111827}
+ padding:11px 13px;font-size:14px;margin-bottom:11px;background:#fff;color:#111827}
 .clave-wrap{position:relative}
 .clave-wrap button{position:absolute;right:7px;top:7px;border:0;background:#eef1f5;border-radius:7px;
  padding:4px 9px;font-size:12px;font-weight:700;color:#374151}
@@ -36,7 +43,7 @@ input,select{font-family:inherit}
 #login-error{display:none;background:rgba(227,6,19,.14);border:1px solid rgba(227,6,19,.55);color:#fecdd3;
  border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.45;margin-bottom:13px}
 .btn-rojo{background:linear-gradient(180deg,#f3121f,#c00511);color:#fff;border:0;border-radius:10px;
- padding:9px 16px;font-size:13px;font-weight:800;width:100%}
+ padding:12px 18px;font-size:14.5px;font-weight:800;width:100%}
 .btn-rojo:hover{filter:brightness(1.07)}
 .login-o{display:flex;align-items:center;gap:12px;color:#c7ccd6;font-size:12px;margin:14px 0}
 .login-o:before,.login-o:after{content:"";flex:1;height:1px;background:rgba(255,255,255,.25)}
@@ -130,6 +137,7 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
 #aviso{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#171a21;color:#fff;padding:13px 22px;border-radius:11px;font-size:14px;display:none;z-index:50;box-shadow:0 12px 30px rgba(0,0,0,.3)}
 #visor{display:none;position:fixed;inset:0;background:rgba(10,12,16,.88);z-index:60;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:24px}
 #visor img{max-width:94vw;max-height:82vh;border-radius:12px}
+#visor iframe{width:min(94vw,980px);height:82vh;border:0;border-radius:12px;background:#fff}
 #visor .pie{color:#fff;font-size:14px;display:flex;gap:14px;align-items:center}
 
 .desplegable{position:relative}
@@ -155,11 +163,25 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
 .notificacion span{color:var(--gris);font-size:12.5px}
 .notificacion time{margin-left:auto;color:var(--gris);font-size:11.5px;white-space:nowrap}
 .usuario{cursor:pointer;background:none;border:0}
-@media(max-width:1080px){.tarjetas{grid-template-columns:1fr 1fr}.columnas{grid-template-columns:1fr}.medicion{grid-template-columns:1fr 1fr}}
+.sistema{margin-bottom:16px;padding:16px 19px}
+.sistema-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sistema-cab h3{margin-right:auto}
+.sistema-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.dato{background:#f8fafc;border:1px solid #eef0f3;border-radius:10px;padding:10px 12px;min-width:0}
+.dato span{display:block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--gris)}
+.dato b{display:block;font-size:14px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dato .punto{display:inline-block;width:8px;height:8px;border-radius:50%;background:#16a34a;margin-right:6px}
+.dato .punto.mal{background:#e30613}
+.llaves{margin-top:14px;border-top:1px solid #f0f1f4;padding-top:12px}
+.llaves h4{font-size:13px;margin-bottom:9px}
+.llaves-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.llave{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #eef0f3;border-radius:9px;padding:7px 9px;min-width:0}
+.llave code{font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1080px){.tarjetas{grid-template-columns:1fr 1fr}.columnas{grid-template-columns:1fr}.medicion{grid-template-columns:1fr 1fr}.sistema-grid,.llaves-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:760px){
  aside{width:72px}.marca h1,.marca p,nav button span{display:none}nav button{justify-content:center;padding:14px 0}
  main{margin-left:72px}.contenido{padding:20px 16px}.encabezado h2{font-size:26px}.fecha{display:none}
- .tarjetas{grid-template-columns:1fr}.usuario span{display:none}
+ .tarjetas{grid-template-columns:1fr}.usuario span{display:none}.sistema-grid{grid-template-columns:1fr 1fr}.llaves-grid{grid-template-columns:1fr}
 }
 .formulario{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end;margin:14px 0}
 .formulario label{font-size:12.5px;font-weight:700;color:#374151;display:block}
@@ -175,7 +197,7 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
 <section id="login">
   <form class="login-caja" id="form-login">
     <div class="login-top">
-      <div class="v">V</div>
+      <img class="logo-vigia" src="../03-Compartido/icon-512.png" alt="VIGIA · Control Legal de Obra">
       <h1>ADMINISTRACIÓN <span>DE VIGIA</span></h1>
       <p>Panel de Administración</p>
     </div>
@@ -194,7 +216,7 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
       <p id="login-error"></p>
       <button class="btn-rojo" type="submit" id="entrar">Acceder al Panel</button>
       <div class="login-o">o</div>
-      <a class="volver" href="../01-Publica/index.html" onclick="if(location.protocol!=='file:'){location.href='/' ;return false}">Volver al inicio</a>
+      <a class="volver" id="volver-inicio" href="/">Volver al inicio</a>
     </div>
     <p class="login-pie">VIGIA · Acceso Restringido</p>
   </form>
@@ -228,7 +250,7 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
 </section>
 
 <div id="aviso"></div>
-<div id="visor"><img id="visor-img" alt="Foto de obra"><div class="pie"><span id="visor-nombre"></span>
+<div id="visor"><img id="visor-img" alt="Foto de obra"><iframe id="visor-pdf" title="Documento PDF" style="display:none"></iframe><div class="pie"><span id="visor-nombre"></span>
 <button class="btn" id="visor-descargar">Descargar</button><button class="btn" id="visor-cerrar">Cerrar</button></div></div>
 
 <script>
@@ -240,6 +262,7 @@ var vista = 'dashboard';
 var proyectoAbierto = null;
 var salud = null, comunicacion = null, ultimaCarga = null;
 var sesionInfo = {usuario:'Administrador', expiraEn:null};
+var desfaseServidor = 0, relojServidor = null;
 
 var ICONOS = {
  dashboard:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>',
@@ -282,12 +305,12 @@ async function pedir(ruta,opciones){
  var r=await fetch(API+ruta,opciones);
  var j=await r.json().catch(function(){return{}});
  if(r.status===401){cerrarSesionLocal();throw new Error('La sesión venció. Inicia sesión de nuevo.')}
- if(!r.ok){var e2=new Error(j.error||'Error del servidor');e2.status=r.status;throw e2}
+ if(!r.ok)throw new Error(j.error||'Error del servidor');
  return j;
 }
 async function listar(coleccion){
  var j=await pedir('/api/admin/acciones',{method:'POST',
-  body:JSON.stringify({action:'records.list',args:{collection:coleccion,limit:5000}})});
+  body:JSON.stringify({action:'records.list',args:{collection:coleccion,limit:20000}})});
  return (j.data&&j.data.records)||j.records||[];
 }
 async function guardar(coleccion,id,valor){
@@ -327,14 +350,16 @@ function leerArchivo(file){
      var c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*escala));c.height=Math.max(1,Math.round(img.height*escala));
      c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
      var src=c.toDataURL('image/jpeg',0.82);
-     resolve({src:src,formato:'JPG',size:Math.max(1,Math.round(src.length*0.75/1024))+' KB',nombre:nombre.replace(/\.[^.]+$/,'')+'.jpg'});
+     resolve({src:src,formato:'JPG',mime:'image/jpeg',bytes:Math.max(1,Math.round(src.length*0.75)),size:Math.max(1,Math.round(src.length*0.75/1024))+' KB',nombre:nombre.replace(/\.[^.]+$/,'')+'.jpg'});
     };
     img.onerror=function(){URL.revokeObjectURL(url);reject(new Error('No se pudo leer esa imagen.'))};
     img.src=url;return;
    }
+   var esPdf=blob.type==='application/pdf'||/\.pdf$/i.test(nombre);
+   if(!esPdf)return reject(new Error('Solo se puede subir una foto o un PDF.'));
    if(blob.size>2*1024*1024)return reject(new Error('El archivo supera 2 MB. Sube una foto o un PDF más ligero.'));
    var lector=new FileReader();
-   lector.onload=function(){resolve({src:lector.result,formato:(nombre.split('.').pop()||'').toUpperCase(),size:Math.max(1,Math.round(blob.size/1024))+' KB',nombre:nombre})};
+   lector.onload=function(){resolve({src:lector.result,formato:'PDF',mime:'application/pdf',bytes:blob.size,size:Math.max(1,Math.round(blob.size/1024))+' KB',nombre:nombre})};
    lector.onerror=function(){reject(new Error('No se pudo leer el archivo.'))};
    lector.readAsDataURL(blob);
   };
@@ -358,6 +383,7 @@ async function cargar(){
  datos={proyectos:r[0],documentos:r[1],tareas:r[2],clientes:r[3],gps:r[4],auditoria:r[5],
   pagos:r[6],cobro:(r[7][0]&&r[7][0].value)||null};
  salud=r[8];comunicacion=r[9];ultimaCarga=new Date();
+ if(salud&&salud.hora)desfaseServidor=Date.parse(salud.hora)-Date.now();
  pintar();
 }
 function docsDe(tipos){return datos.documentos.filter(function(d){return tipos.indexOf(d.value.type)>=0})}
@@ -510,8 +536,8 @@ function medicion(p){
   avance:Math.max(0,Math.min(100,Number(p.progress||0)))};
 }
 function badgeEstado(e){
- var t=String(e||'');var clase=/aprob|recibid|buen|activo|on-track/i.test(t)?'verde':
-  /incidencia|alta|cr[ií]tica|rechaz|vencid|suspend/i.test(t)?'rojo':/pendiente|revisi/i.test(t)?'ambar':'';
+ var t=String(e||'');var clase=/aprob|recibid|buen|activo|configurada|on-track/i.test(t)?'verde':
+  /incidencia|cr[ií]tica|rechaz|vencid|suspend|falta/i.test(t)?'rojo':/pendiente|revisi/i.test(t)?'ambar':'';
  return '<span class="badge '+clase+'">'+esc(t||'—')+'</span>';
 }
 function vProyectos(){
@@ -547,8 +573,8 @@ function vProyectos(){
 function detalleProyecto(r){
  var p=r.value,m=medicion(p);
  var docs=datos.documentos.filter(function(d){return d.value.project===p.id});
- var fotos=docs.filter(function(d){return d.value.type==='Foto'&&d.value.src});
- var otros=docs.filter(function(d){return d.value.type!=='Foto'||!d.value.src});
+ var fotos=docs.filter(function(d){return d.value.type==='Foto'&&d.value.src&&d.value.formato!=='PDF'&&d.value.mime!=='application/pdf'});
+ var otros=docs.filter(function(d){return !(d.value.type==='Foto'&&d.value.src&&d.value.formato!=='PDF'&&d.value.mime!=='application/pdf')});
  var gps=datos.gps.find(function(g){return g.value.project===p.id});
  return '<div class="caja" style="margin-top:20px"><h3>📁 '+esc(p.name)+
  '<button class="ver-todo" id="cerrar-detalle">Cerrar ✕</button></h3>'+
@@ -701,6 +727,18 @@ function vReportes(){
  '<th>Gastado</th><th>Restante</th><th>Avance</th><th>Documentos</th></tr></thead><tbody>'+
  (filas||'<tr><td colspan="7" class="vacio">Sin proyectos todavía.</td></tr>')+'</tbody></table></div></div>';
 }
+function horaServidorTexto(){
+ return new Date(Date.now()+desfaseServidor).toLocaleString('es-DO',
+  {timeZone:'America/Santo_Domingo',day:'2-digit',month:'short',year:'numeric',
+   hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});
+}
+function datoSistema(etiqueta,valor){
+ return '<div class="dato"><span>'+etiqueta+'</span><b title="'+esc(valor)+'">'+esc(valor)+'</b></div>';
+}
+function llaveApi(nombre,ok){
+ return '<div class="llave"><code title="'+nombre+'">'+nombre+'</code>'+
+  badgeEstado(ok?'Configurada':'Falta')+'</div>';
+}
 function vConfiguracion(){
  var enLinea=!!(salud&&salud.ok);
 
@@ -744,7 +782,34 @@ function vConfiguracion(){
  '<button class="btn primario" id="btn-respaldo-descargar">Descargar respaldo</button>'+
  '<button class="btn" id="btn-respaldo-ahora">Crear copia ahora</button></div>'+
  '<p class="mini">Descarga el respaldo una vez por semana y guárdalo fuera de Render: esa copia es tu seguro si la base se pierde.</p></div>';
- return encabezado('Configuración','Conexión con la app pública, cobro PayPal y auditoría')+
+ var llaves=(salud&&salud.llavesApi)||{};
+ function okLlave(nombre,alt){return llaves[nombre]!==undefined?!!llaves[nombre]:!!alt}
+ var entornoTxt=(salud&&salud.entorno)==='production'?'Producción':
+  (salud&&salud.entorno)==='development'?'Desarrollo':((salud&&salud.entorno)||'—');
+ var tarjetaSistema='<div class="caja sistema"><div class="sistema-cab">'+
+ '<h3>⚙️ Ajustes del sistema</h3>'+badgeEstado(enLinea?'Activo':'Incidencia')+'</div>'+
+ '<div class="sistema-grid">'+
+ datoSistema('Usuario',(salud&&salud.usuario)||sesionInfo.usuario||'Administrador')+
+ datoSistema('Rol',(salud&&salud.rol)||'Administrador')+
+ '<div class="dato"><span>Conexión</span><b><i class="punto'+(enLinea?'':' mal')+'"></i>'+
+ (enLinea?'En línea':'Sin conexión')+'</b></div>'+
+ datoSistema('Versión VIGIA','VIGIA '+((salud&&salud.version)||'—'))+
+ datoSistema('Entorno',entornoTxt)+
+ '<div class="dato"><span>Hora del servidor</span><b id="hora-servidor">'+esc(horaServidorTexto())+'</b></div>'+
+ datoSistema('Base de datos',(comunicacion&&comunicacion.baseDatos)||(salud&&salud.baseDatos)||'—')+
+ datoSistema('Sesión vence',sesionInfo.expiraEn?String(sesionInfo.expiraEn).slice(0,16).replace('T',' '):'—')+
+ '</div><div class="llaves"><h4>🔑 Llaves de API</h4><div class="llaves-grid">'+
+ llaveApi('DATABASE_URL',okLlave('DATABASE_URL',salud&&salud.baseDatos==='postgres'))+
+ llaveApi('SUPABASE_URL',okLlave('SUPABASE_URL',salud&&salud.supabaseConfigurado))+
+ llaveApi('SUPABASE_ANON_KEY',okLlave('SUPABASE_ANON_KEY',salud&&salud.supabaseConfigurado))+
+ llaveApi('ADMIN_PASSWORD',okLlave('ADMIN_PASSWORD',salud&&salud.adminConfigurado))+
+ llaveApi('ADMIN_SESSION_SECRET',okLlave('ADMIN_SESSION_SECRET',false))+
+ llaveApi('PAYPAL_CLIENT_ID',okLlave('PAYPAL_CLIENT_ID',salud&&salud.paypalConfigurado))+
+ llaveApi('PAYPAL_CLIENT_SECRET',okLlave('PAYPAL_CLIENT_SECRET',salud&&salud.paypalConfigurado))+
+ llaveApi('PAYPAL_WEBHOOK_ID',okLlave('PAYPAL_WEBHOOK_ID',false))+
+ '</div><p class="mini" style="margin-top:9px">Por seguridad aquí solo se ve si cada llave está configurada. '+
+ 'Los valores nunca se muestran en esta pantalla: se cambian en Render &gt; Environment, según 03-API-Keys.</p></div></div>';
+ return encabezado('Configuración','Usuario, conexión, llaves de API, cobro PayPal y auditoría')+tarjetaSistema+
  '<div class="columnas"><div class="caja"><h3>🔌 Conexión Área Pública</h3>'+
  '<div class="actividad"><div><b>Servidor</b><span>'+(enLinea?'En línea':'Sin conexión')+'</span></div>'+
  '<div style="margin-left:auto">'+badgeEstado(enLinea?'Activo':'Incidencia')+'</div></div>'+
@@ -765,6 +830,9 @@ function vConfiguracion(){
   :'<p class="vacio">Sin actividad registrada todavía.</p>')+'</div></div>';
 }
 function enlazar(){
+ if(relojServidor)clearInterval(relojServidor);
+ var hs=document.getElementById('hora-servidor');
+ if(hs){var tick=function(){hs.textContent=horaServidorTexto()};tick();relojServidor=setInterval(tick,1000)}
  var bd=document.getElementById('btn-respaldo-descargar');
  if(bd)bd.onclick=async function(){
   bd.disabled=true;bd.textContent='Preparando…';
@@ -894,9 +962,10 @@ function enlazar(){
    var archivo=await leerArchivo(input.files[0]);
    var tipo=document.getElementById('subir-tipo').value;
    if(/^image\//.test(input.files[0].type)||/\.(heic|heif)$/i.test(input.files[0].name))tipo='Foto';
+   if(archivo.formato==='PDF'&&tipo==='Foto')tipo='Documento';
    return crearDocumento('D',proyectoId,nota||archivo.nombre,tipo,
     document.getElementById('subir-estado').value,
-    {src:archivo.src,formato:archivo.formato,size:archivo.size,notes:nota});
+    {src:archivo.src,formato:archivo.formato,mime:archivo.mime||'',bytes:archivo.bytes||0,archivoNombre:archivo.nombre,size:archivo.size,notes:nota});
   },'Archivo subido a la obra.');
  };
  document.querySelectorAll('[data-ir]').forEach(function(b){
@@ -939,7 +1008,10 @@ function enlazar(){
   el.onclick=function(ev){ev.stopPropagation();
    var d=datos.documentos.find(function(x){return x.id===el.dataset.foto});
    if(!d||!d.value.src)return;
-   document.getElementById('visor-img').src=d.value.src;
+   var esPdf=d.value.formato==='PDF'||d.value.mime==='application/pdf'||/^data:application\/pdf/.test(d.value.src)||/\.pdf$/i.test(d.value.archivoNombre||d.value.name||'');
+   var vImg=document.getElementById('visor-img'),vPdf=document.getElementById('visor-pdf');
+   if(esPdf){vImg.style.display='none';vImg.removeAttribute('src');vPdf.style.display='block';vPdf.src=d.value.src;}
+   else{vPdf.style.display='none';vPdf.removeAttribute('src');vImg.style.display='block';vImg.src=d.value.src;}
    document.getElementById('visor-nombre').textContent=d.value.name+' · '+(d.value.formato||'')+' · '+(d.value.size||'');
    document.getElementById('visor-descargar').onclick=function(){
     var a=document.createElement('a');a.href=d.value.src;a.download=d.value.name;a.click()};
@@ -1010,8 +1082,8 @@ document.getElementById('form-login').addEventListener('submit',async function(e
   var j=await r.json().catch(function(){return{}});
   if(!r.ok||!j.token)throw new Error(j.error||'Usuario o contraseña incorrectos.');
   token=j.token;
-  if(document.getElementById('mantener').checked){localStorage.setItem('vigia_admin_token',token);sessionStorage.removeItem('vigia_admin_token');}
-  else {sessionStorage.setItem('vigia_admin_token',token);localStorage.removeItem('vigia_admin_token');}
+  if(document.getElementById('mantener').checked)localStorage.setItem('vigia_admin_token',token);
+  else sessionStorage.setItem('vigia_admin_token',token);
   sesionInfo={usuario:j.usuario||'Administrador',expiraEn:j.expiraEn||null};
   mostrarPanel();await cargar();
  }catch(e){err.textContent=e.message;err.style.display='block'}
@@ -1037,6 +1109,9 @@ document.getElementById('olvide').onclick=async function(ev){
  err.style.display='block';
 };
 if(location.protocol==='file:'){
+ /* Archivo suelto: '/' seria la raiz del equipo y el navegador listaria
+    sus carpetas. Volver debe quedarse dentro del proyecto. */
+ document.getElementById('volver-inicio').href='../01-Publica/index.html';
  var errSuelto=document.getElementById('login-error');
  errSuelto.textContent='Para entrar, abre la aplicación desde Render en /privada; el archivo suelto no tiene servidor que valide la contraseña.';
  errSuelto.style.display='block';
@@ -1052,7 +1127,7 @@ if(token){
  pedir('/api/admin/sesion').then(function(j){
   sesionInfo={usuario:j.usuario||'Administrador',expiraEn:j.expiraEn||null};
   mostrarPanel();return cargar();
- }).catch(function(e){ if(e&&e.status===401)cerrarSesionLocal(); else {mostrarPanel(); if(typeof aviso==='function')aviso('Sin conexión con el servidor. Tu sesión se conserva.');} });
+ }).catch(function(){cerrarSesionLocal()});
 }
 </script>
 </body>

@@ -19,6 +19,8 @@ el HTML, en GitHub ni en el frontend.
 | PAYPAL_WEBHOOK_ID | Para cobrar en live | ID del webhook PayPal apuntando a /api/pagos/paypal/webhook; en modo live el servidor rechaza avisos sin verificar |
 | VIGIA_REGISTRO_ABIERTO | No | true deja registrar clientes nuevos; false cierra el registro y solo entran los que ya tienen cuenta |
 | RESPALDO_AUTOMATICO | No | true guarda una copia diaria en la base (ultimas 3); false lo apaga |
+| DB_POOL_MAX | No | Conexiones simultaneas del backend a PostgreSQL; 12 por defecto. Subelo solo si tu plan de Supabase/pooler lo admite |
+| VIGIA_FOTO_SECRET | No | Firma interna de las URL de fotos; si falta usa ADMIN_SESSION_SECRET. No la cambies despues de tener fotos, porque cambiarian sus URL |
 
 ADMIN_PASSWORD la escribes tu en Render > Environment y el proyecto no la
 reemplaza al sincronizar. ADMIN_SESSION_SECRET puede generarlo Render; es

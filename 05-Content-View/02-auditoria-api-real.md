@@ -1,31 +1,67 @@
-# Auditoria VIGIA ADMIN 1.3.0 — API real
+# Auditoria VIGIA 1.5.2: API y canales de comunicacion
 
-Fecha: 19 dic 2026. Prueba automatica: `node 06-Pruebas/prueba-comunicacion.js` -> OK.
+Fecha: 19 dic 2026. Pruebas automaticas: `npm test` (comunicacion,
+lanzamiento y estabilidad con 70 ingenieros en paralelo) -> OK.
 
-## Funciona (probado)
-- Login admin con usuario/contrasena, sesion firmada, cierre con revocacion, recuperar acceso.
-- Publica -> admin: cliente, proyecto, fotos con imagen, evidencias, notas, incidencias, equipos, herramientas, almacen, bitacora y GPS.
-- Admin -> publica: avance, nombre, zona, responsable, presupuesto y estado del proyecto.
-- Admin crea proyecto, cliente, entrada de bitacora, inventario, equipo/herramienta y sube foto/documento (JPG/PNG/HEIC/PDF) por API real.
-- Admin edita plan/estado/vencimiento del cliente y estado de documentos.
-- Aprobar evidencia o bitacora en admin se refleja en la app publica; borrar tarea/documento tambien.
-- Borrar proyecto venido de la publica archiva la obra del cliente.
-- Reportes CSV e imprimir/PDF, notificaciones, busqueda, visor de fotos, GPS en mapa.
-- Cada crear/editar/borrar del admin queda en Auditoria.
-- Auto-actualizacion cada 45 s sin pisar formularios abiertos.
-- Sin sesion: 401. Version vieja del cliente: 409 sin perder datos.
+## Corregido en 1.5.2
 
-## No funciona todavia / limites reales
-- Pagos: no hay PayPal ni tarjetas conectados; plan/estado/vencimiento se controlan a mano en Personal.
-- Un solo usuario admin (ADMIN_USER/ADMIN_PASSWORD); sin roles para empleados.
-- El HTML suelto no entra: la admin real vive en Render en /privada. La vista previa con datos de ejemplo NO se sube.
-- Fotos/documentos se guardan en PostgreSQL (comprimidos); para cientos de clientes conviene Supabase Storage.
-- Si DATABASE_URL o la clave de la base estan mal, Render no guarda nada: revisar /api/salud (version 1.3.0, baseDatos postgres).
-- Correo de recuperacion no se envia: la clave se cambia en Render (ADMIN_PASSWORD).
+- Scroll de Ajustes: al llegar al final del panel, el gesto ya no se pasa
+  a la app de atras. La pagina completa queda quieta y solo se mueve el
+  modal abierto (overscroll contain + bloqueo de html y body). Aplica a
+  todos los modales de la publica y a la privada.
+- Fotos fuera del HTML y del estado: cada foto nueva sube sola a
+  `POST /api/fotos` y en el estado/documento queda solo su URL corta
+  `/api/fotos/...`. El binario vive en la tabla `vigia_fotos` de
+  PostgreSQL. Si un cliente viejo manda el estado con la foto en base64,
+  el servidor la extrae antes de guardar: ninguna foto queda dentro del
+  JSON del estado ni del documento del admin.
+- Concurrencia 20-70 ingenieros: pool de PostgreSQL configurable
+  (`DB_POOL_MAX`, 12 por defecto), documentos/tareas de la sincronizacion
+  en lotes paralelos con limite, limpieza de registros borrados solo del
+  usuario que sincroniza (indice por usuario, sin listar miles de
+  registros de otros), conteos de comunicacion con COUNT en la base,
+  busqueda de orden PayPal directa y listas del admin hasta 20000.
+- El respaldo completo ahora incluye las fotos separadas.
+- Iconos duplicados `icon-192_1.png` / `icon-512_1.png` eliminados y
+  service worker renovado para no servir la version anterior.
 
-## Subida a Render hoy
-1. Subir este ZIP a GitHub (reemplazar archivos, sin carpetas duplicadas).
-2. Render: Manual Deploy -> Deploy latest commit.
-3. Abrir /api/salud y confirmar version 1.3.0.
-4. Entrar a /privada con ADMIN_USER y ADMIN_PASSWORD.
-5. Crear un proyecto de prueba en admin y una obra en la publica; verificar que ambas aparecen.
+## Canales revisados
+
+| Canal | Ruta | Estado |
+| --- | --- | --- |
+| Salud publica | GET /api/salud | OK, solo ok y version |
+| Configuracion publica | GET /03-Compartido/01-configuracion.js | OK, sin secretos |
+| Sesion cliente | Token Supabase validado en servidor | OK, 401 sin sesion |
+| Estado cliente | GET/PUT /api/estado con version | OK, 409 si hay conflicto, 402 si vencio |
+| Fotos | POST /api/fotos, GET /api/fotos/<id> | OK, idempotente, cache inmutable |
+| Acciones cliente | POST /api/accion | OK, queda en auditoria |
+| Login admin | POST /api/admin/login, sesion, cerrar, recuperar | OK, revocacion en servidor |
+| Datos admin | POST /api/admin/acciones records.* | OK, colecciones protegidas |
+| Comunicacion | GET /api/admin/estado-comunicacion | OK, conteos directos |
+| Respaldo | GET/POST /api/admin/respaldo(s) | OK, incluye fotos |
+| Pagos | /api/pagos/config, crear-orden, capturar, webhook | OK con credenciales PayPal en Render |
+| Publica -> privada | cliente, proyecto, GPS, documentos, tareas | OK probado |
+| Privada -> publica | avance, presupuesto, zona, responsable, estado, documentos/tareas nuevos | OK probado |
+
+## Limites honestos
+
+- 70 ingenieros pueden iniciar sesion y trabajar a la vez; el cuello de
+  botella real es el plan: Render gratis duerme sin uso y el primer
+  acceso tarda. Para uso diario de 20-70 personas conviene un plan pago
+  de Render y revisar el tamano de la base de Supabase, porque las fotos
+  viven en PostgreSQL. Para cientos de clientes con muchas fotos, el
+  siguiente paso es Supabase Storage.
+- Un solo usuario admin (ADMIN_USER/ADMIN_PASSWORD), sin roles.
+- La URL de una foto es una clave larga firmada: quien la tenga puede
+  ver esa foto. No se puede adivinar desde el id de la foto, pero no la
+  compartas fuera de la obra.
+- Correo de recuperacion admin no se envia: la clave se cambia en
+  Render (ADMIN_PASSWORD).
+
+## Subida a Render
+
+1. Subir este ZIP a GitHub reemplazando archivos, sin carpetas duplicadas.
+2. Render despliega solo; si no, Manual Deploy -> Deploy latest commit.
+3. Abrir /api/salud y confirmar version 1.5.2.
+4. Entrar a / y a /privada; crear una obra con foto y verificar que en
+   Documentos del admin la foto se ve y se descarga.

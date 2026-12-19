@@ -194,7 +194,7 @@ async function main() {
     const documentos = await listar('nexgile_documents');
     assert.strictEqual(documentos.length, 7, 'evidencia + nota + foto + equipo + herramienta + almacen + incidencia');
     const fotoDoc = documentos.map((d) => d.value).find((d) => d.type === 'Foto');
-    assert.ok(fotoDoc.src.startsWith('data:image/jpeg'), 'la foto llega con su imagen al admin');
+    assert.ok(/^\/api\/fotos\/f[a-f0-9]{36}$/.test(fotoDoc.src), 'la foto llega al admin como URL corta, sin base64 en el documento');
     assert.strictEqual(fotoDoc.formato, 'JPG');
     assert.ok(/KB$/.test(fotoDoc.size), 'la foto llega con su tamano');
     const tareas = await listar('nexgile_tasks');
@@ -340,6 +340,20 @@ async function main() {
     r = await pedir(puerto, 'GET', '/03-Compartido/icon-192.png');
     assert.strictEqual(r.status, 200);
     assert.ok(r.texto.length > 1000, 'icono instalable presente');
+
+    // Seguridad: el servidor no lista carpetas ni entrega archivos internos.
+    const privadaHtml = (await pedir(puerto, 'GET', '/privada')).texto;
+    assert.ok(privadaHtml.includes('id="volver-inicio"'), 'volver al inicio identificado');
+    assert.ok(privadaHtml.includes("../01-Publica/index.html"),
+      'en archivo local volver no sale a la raiz del equipo');
+    for (const rutaInterna of ['/01-Backend/server.js', '/02-Frontend/',
+      '/02-Frontend/02-Privada/index.html', '/.env',
+      '/%2e%2e/01-Backend/server.js']) {
+      const bloqueada = await pedir(puerto, 'GET', rutaInterna);
+      assert.strictEqual(bloqueada.status, 404, rutaInterna + ' no se sirve');
+      assert.ok(!bloqueada.texto.includes('crearServidor'), rutaInterna + ' sin codigo');
+      assert.ok(!bloqueada.texto.includes('Índice de'), rutaInterna + ' sin listado');
+    }
 
     // Cobro PayPal: admin pone precios, cliente alquila y paga.
     assert.ok((await pedir(puerto, 'GET', '/privada')).texto.includes('Cobro PayPal'),

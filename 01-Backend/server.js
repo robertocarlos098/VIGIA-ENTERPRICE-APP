@@ -41,7 +41,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '1.5.0';
+const VERSION = '2.1.0';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -50,6 +50,216 @@ function idCorto(prefijo, semilla) { return prefijo + '-' + hash(semilla).slice(
 function esObjeto(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
 function texto(v, max) { return String(v == null ? '' : v).slice(0, max || 500); }
 function numero(v, defecto) { const n = Number(v); return Number.isFinite(n) ? n : (defecto || 0); }
+
+/* Ejecuta tareas con un limite de concurrencia: sincronizar una obra con
+   muchos documentos no debe ser una fila india de consultas, pero tampoco
+   debe saturar el pool cuando entran 20-70 ingenieros a la vez. */
+async function enLotes(items, limite, fn) {
+  const lista = Array.isArray(items) ? items : [];
+  let indice = 0;
+  const trabajadores = [];
+  const cantidad = Math.max(1, Math.min(limite || 4, lista.length || 1));
+  for (let i = 0; i < cantidad; i += 1) {
+    trabajadores.push((async () => {
+      while (indice < lista.length) {
+        const actual = lista[indice];
+        indice += 1;
+        await fn(actual);
+      }
+    })());
+  }
+  await Promise.all(trabajadores);
+}
+
+/* ------------------------ archivos fuera del estado ------------------------
+   Contrato unico de comunicacion para fotos y documentos (PDF):
+   el binario vive en vigia_fotos (PostgreSQL) o en el archivo local de
+   desarrollo; en el estado, en los documentos y en el HTML solo queda
+   una URL corta /api/archivos/<id>. La ruta vieja /api/fotos/<id> sigue
+   sirviendo las fotos ya guardadas. El id es HMAC de propietario + clave
+   + contenido: repetir la misma subida da la misma URL (idempotente),
+   cambiar el contenido da otra URL y no se puede adivinar. */
+const LIMITE_ARCHIVO_BYTES = 4 * 1024 * 1024;
+const LIMITE_FOTO_BYTES = LIMITE_ARCHIVO_BYTES;
+const MIMES_FOTO = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const MIMES_ARCHIVO = new Set([...MIMES_FOTO, 'application/pdf']);
+function formatoDesdeMime(mime) {
+  return ({ 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WEBP', 'image/gif': 'GIF', 'application/pdf': 'PDF' })[mime] || '';
+}
+function firmaArchivoValida(mime, buffer) {
+  if (!buffer || buffer.length < 4) return false;
+  if (mime === 'image/jpeg') return buffer[0] === 0xff && buffer[1] === 0xd8;
+  if (mime === 'image/png') return buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+  if (mime === 'image/gif') return buffer.toString('ascii', 0, 4) === 'GIF8';
+  if (mime === 'image/webp') return buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+  if (mime === 'application/pdf') return buffer.toString('ascii', 0, 5) === '%PDF-';
+  return false;
+}
+function firmaFotoValida(mime, buffer) { return firmaArchivoValida(mime, buffer); }
+function parseArchivoDataUrl(datos) {
+  const m = String(datos || '').match(/^data:(image\/(?:jpeg|png|webp|gif)|application\/pdf);base64,([A-Za-z0-9+/=\s]+)$/);
+  if (!m || !MIMES_ARCHIVO.has(m[1])) throw new ErrorHttp(400, 'El archivo debe ser JPG, PNG, WEBP, GIF o PDF.');
+  const buffer = Buffer.from(m[2].replace(/\s+/g, ''), 'base64');
+  if (!buffer.length) throw new ErrorHttp(400, 'El archivo llego vacio.');
+  if (buffer.length > LIMITE_ARCHIVO_BYTES) throw new ErrorHttp(413, 'El archivo supera el tamano permitido (4 MB).');
+  if (!firmaArchivoValida(m[1], buffer)) throw new ErrorHttp(400, 'El archivo no coincide con su formato (imagen o PDF valido).');
+  return { mime: m[1], buffer, bytes: buffer.length, formato: formatoDesdeMime(m[1]) };
+}
+function parseFotoDataUrl(datos) { return parseArchivoDataUrl(datos); }
+function mimeSeguro(mime) { return MIMES_ARCHIVO.has(mime) ? mime : 'image/jpeg'; }
+function idArchivo(env, propietarioId, clave, buffer) {
+  const e = env || {};
+  const secreto = String(e.VIGIA_FOTO_SECRET || e.ADMIN_SESSION_SECRET || e.ADMIN_API_KEY || 'vigia-fotos');
+  const huella = buffer ? hash(buffer.toString('base64')) : '';
+  return 'f' + crypto.createHmac('sha256', secreto)
+    .update(String(propietarioId) + ':' + String(clave || '') + ':' + huella).digest('hex').slice(0, 36);
+}
+function idFoto(env, usuarioId, clave) { return idArchivo(env, usuarioId, clave, null); }
+async function guardarArchivo(almacen, env, propietario, datos) {
+  const archivo = parseArchivoDataUrl(datos && datos.datos);
+  const propietarioId = String((propietario && propietario.id) || propietario || 'admin');
+  const id = idArchivo(env, propietarioId, datos && datos.clave, archivo.buffer);
+  await almacen.putFoto({
+    id, usuarioId: propietarioId, obraId: texto(datos && datos.obraId, 120),
+    nombre: texto(datos && datos.nombre, 200), mime: archivo.mime,
+    buffer: archivo.buffer, bytes: archivo.bytes
+  });
+  return {
+    id, archivoId: id, fotoId: id,
+    url: (archivo.mime === 'application/pdf' ? '/api/archivos/' : '/api/fotos/') + id,
+    bytes: archivo.bytes, mime: archivo.mime, formato: archivo.formato
+  };
+}
+async function guardarFoto(almacen, env, usuario, datos) {
+  return guardarArchivo(almacen, env, usuario, datos);
+}
+function esArchivoEnEstado(valor) {
+  return typeof valor === 'string' &&
+    (valor.startsWith('data:image/') || valor.startsWith('data:application/pdf'));
+}
+function esFotoEnEstado(valor) { return esArchivoEnEstado(valor); }
+function srcArchivoValida(src) {
+  if (typeof src !== 'string') return '';
+  if (/^\/api\/(?:archivos|fotos)\/f[a-f0-9]{36}$/.test(src)) return src;
+  if (esArchivoEnEstado(src) && src.length < 6000000) return src;
+  return '';
+}
+function srcFotoValida(src) { return srcArchivoValida(src); }
+function idDesdeSrcArchivo(src) {
+  const m = String(src || '').match(/^\/api\/(?:archivos|fotos)\/(f[a-f0-9]{36})$/);
+  return m ? m[1] : '';
+}
+function tamanoArchivo(src, bytes) {
+  const n = numero(bytes, 0);
+  if (n > 0) return Math.max(1, Math.round(n / 1024)) + ' KB';
+  if (src && esArchivoEnEstado(src)) return Math.max(1, Math.round(src.length * 0.75 / 1024)) + ' KB';
+  return '—';
+}
+function tamanoFoto(src, bytes) { return tamanoArchivo(src, bytes); }
+function formatoDesdeSrc(src, nombre) {
+  const s = String(src || '');
+  if (s.startsWith('data:application/pdf')) return 'PDF';
+  if (s.startsWith('data:image/')) {
+    return texto(s.slice(11, s.indexOf(';')), 20).toUpperCase().replace('JPEG', 'JPG');
+  }
+  return texto(String(nombre || '').split('.').pop(), 10).toUpperCase();
+}
+/* Red de seguridad del servidor: aunque un cliente viejo mande el estado
+   con fotos o PDF en base64, aqui salen del JSON antes de guardarlo.
+   Cubre fotos de obra, foto de incidencia, adjunto de bitacora y adjunto
+   de evidencia. Si se pasa un mapa, guarda huella->resultado para poder
+   aplicar las mismas URL sobre la version mas reciente del estado. */
+async function extraerArchivosDelEstado(almacen, env, usuario, estado, mapa) {
+  const tareas = [];
+  const agregar = (clave, obraId, nombre, datos, aplicar) => {
+    if (!esArchivoEnEstado(datos)) return;
+    tareas.push({ clave, obraId: String(obraId || ''), nombre: nombre || 'Archivo', datos, aplicar });
+  };
+  const aplicarEn = (obj, campo) => (r) => {
+    obj[campo] = r.url; obj.archivoId = r.id; obj.fotoId = r.id;
+    obj.bytes = r.bytes; obj.formato = r.formato; obj.mime = r.mime;
+  };
+  const obras = Array.isArray(estado && estado.obras) ? estado.obras : [];
+  for (const obra of obras) {
+    if (!esObjeto(obra)) continue;
+    (Array.isArray(obra.fotos) ? obra.fotos : []).forEach((f) => {
+      if (!esObjeto(f)) return;
+      agregar('obra:' + obra.id + ':foto:' + (f.id || f.name || ''), obra.id,
+        f.name || 'Foto de obra', f.src, aplicarEn(f, 'src'));
+    });
+    (Array.isArray(obra.incidencias) ? obra.incidencias : []).forEach((x) => {
+      if (!esObjeto(x) || !esObjeto(x.foto)) return;
+      agregar('obra:' + obra.id + ':incidencia:' + (x.id || ''), obra.id,
+        x.foto.nombre || 'Foto de incidencia', x.foto.datos, aplicarEn(x.foto, 'datos'));
+    });
+    (Array.isArray(obra.evidencias) ? obra.evidencias : []).forEach((x) => {
+      if (!esObjeto(x) || !esObjeto(x.adjunto)) return;
+      agregar('obra:' + obra.id + ':evidencia:' + (x.id || '') + ':adjunto', obra.id,
+        x.adjunto.nombre || 'Adjunto de evidencia', x.adjunto.datos, aplicarEn(x.adjunto, 'datos'));
+    });
+  }
+  (Array.isArray(estado && estado.entradas) ? estado.entradas : []).forEach((x) => {
+    if (!esObjeto(x) || !esObjeto(x.adjunto)) return;
+    agregar('entrada:' + (x.id || '') + ':adjunto', x.obra,
+      x.adjunto.nombre || 'Adjunto', x.adjunto.datos, aplicarEn(x.adjunto, 'datos'));
+  });
+  await enLotes(tareas, 4, async (tarea) => {
+    const resultado = await guardarArchivo(almacen, env, usuario, tarea);
+    if (mapa) mapa[hash(tarea.datos)] = resultado;
+    tarea.aplicar(resultado);
+  });
+  return tareas.length;
+}
+async function extraerFotosDelEstado(almacen, env, usuario, estado) {
+  return extraerArchivosDelEstado(almacen, env, usuario, estado);
+}
+/* Aplica URL ya extraidas sobre otra copia del estado (la mas reciente),
+   sin tocar nada mas: solo sustituye el base64 identico por su URL. */
+function aplicarUrlsArchivo(estado, mapa) {
+  let cambios = 0;
+  const revisar = (obj, campo) => {
+    if (!esObjeto(obj) || !esArchivoEnEstado(obj[campo])) return;
+    const r = mapa[hash(obj[campo])];
+    if (!r) return;
+    obj[campo] = r.url; obj.archivoId = r.id; obj.fotoId = r.id;
+    obj.bytes = r.bytes; obj.formato = r.formato; obj.mime = r.mime;
+    cambios += 1;
+  };
+  (Array.isArray(estado && estado.obras) ? estado.obras : []).forEach((obra) => {
+    if (!esObjeto(obra)) return;
+    (Array.isArray(obra.fotos) ? obra.fotos : []).forEach((f) => revisar(f, 'src'));
+    (Array.isArray(obra.incidencias) ? obra.incidencias : []).forEach((x) => {
+      if (esObjeto(x)) revisar(x.foto, 'datos');
+    });
+    (Array.isArray(obra.evidencias) ? obra.evidencias : []).forEach((x) => {
+      if (esObjeto(x)) revisar(x.adjunto, 'datos');
+    });
+  });
+  (Array.isArray(estado && estado.entradas) ? estado.entradas : []).forEach((x) => {
+    if (esObjeto(x)) revisar(x.adjunto, 'datos');
+  });
+  return cambios;
+}
+/* Migracion de documentos viejos: si un documento de la privada todavia
+   trae el binario en src (base64), sale a la tabla de archivos y el
+   documento queda con la URL corta. Idempotente por contenido. */
+async function extraerArchivoDeDocumento(almacen, env, registro) {
+  if (!registro || !esObjeto(registro.value)) return registro;
+  const valor = registro.value;
+  if (!esArchivoEnEstado(valor.src)) return registro;
+  const propietarioId = (valor.vigia && valor.vigia.usuarioId) || 'admin';
+  const resultado = await guardarArchivo(almacen, env, { id: propietarioId }, {
+    clave: 'documento:' + registro.id + ':' + hash(valor.src).slice(0, 16),
+    obraId: (valor.vigia && valor.vigia.obraId) || '',
+    nombre: valor.name || 'Documento', datos: valor.src
+  });
+  const limpio = Object.assign({}, valor, {
+    src: resultado.url, archivoId: resultado.id, fotoId: resultado.id,
+    bytes: resultado.bytes, formato: resultado.formato, mime: resultado.mime,
+    size: tamanoArchivo(resultado.url, resultado.bytes)
+  });
+  return almacen.upsertRecord('nexgile_documents', registro.id, limpio, registro.origen || 'privada');
+}
 function hoyISO() { return ahora().slice(0, 10); }
 /* Un mes calendario despues: 19 dic -> 19 ene; 31 ene -> 28/29 feb. */
 function sumarUnMes(fechaISO) {
@@ -180,7 +390,8 @@ class AlmacenArchivo {
   constructor(ruta) {
     this.ruta = ruta;
     this.tipo = 'archivo-local';
-    this.datos = { estados: {}, acciones: [], records: {} };
+    this.datos = { estados: {}, acciones: [], records: {}, fotos: {} };
+    this.guardadoPendiente = null;
     this.cola = Promise.resolve();
   }
   async init() {
@@ -188,14 +399,31 @@ class AlmacenArchivo {
       const crudo = fs.readFileSync(this.ruta, 'utf8');
       const parsed = JSON.parse(crudo);
       if (esObjeto(parsed)) this.datos = Object.assign(this.datos, parsed);
+      if (!esObjeto(this.datos.fotos)) this.datos.fotos = {};
+      if (!esObjeto(this.datos.records)) this.datos.records = {};
+      if (!esObjeto(this.datos.estados)) this.datos.estados = {};
+      if (!Array.isArray(this.datos.acciones)) this.datos.acciones = [];
     } catch (e) { /* primera vez: arranca vacio */ }
   }
-  guardar() {
+  guardarAhora() {
+    if (this.guardadoPendiente) { clearTimeout(this.guardadoPendiente); this.guardadoPendiente = null; }
     const tmp = this.ruta + '.tmp';
     fs.mkdirSync(path.dirname(this.ruta), { recursive: true });
     fs.writeFileSync(tmp, JSON.stringify(this.datos));
     fs.renameSync(tmp, this.ruta);
   }
+  /* Solo desarrollo local: agrupar escrituras evita reescribir todo el
+     archivo por cada documento cuando sincronizan muchos usuarios. En
+     produccion manda PostgreSQL y cada escritura es inmediata. */
+  guardar() {
+    if (this.guardadoPendiente) return;
+    this.guardadoPendiente = setTimeout(() => {
+      this.guardadoPendiente = null;
+      try { this.guardarAhora(); } catch (e) { console.error('guardar archivo local:', e.message); }
+    }, 150);
+    if (this.guardadoPendiente.unref) this.guardadoPendiente.unref();
+  }
+  async flush() { this.guardarAhora(); }
   enSerie(fn) {
     const tarea = this.cola.then(fn, fn);
     this.cola = tarea.catch(() => {});
@@ -263,6 +491,52 @@ class AlmacenArchivo {
       this.guardar();
       return registro;
     });
+  }
+  async listRecordsPorUsuario(coleccion, usuarioId) {
+    const col = this.datos.records[coleccion] || {};
+    return Object.values(col).filter((r) => {
+      const v = r && r.value && r.value.vigia;
+      return v && String(v.usuarioId) === String(usuarioId);
+    });
+  }
+  async buscarRecordPorCampo(coleccion, campo, valor) {
+    const col = this.datos.records[coleccion] || {};
+    return Object.values(col).find((r) => r && r.value && String(r.value[campo]) === String(valor)) || null;
+  }
+  async contarRecords(coleccion, origen) {
+    const col = this.datos.records[coleccion] || {};
+    const lista = Object.values(col).filter((r) => !origen || r.origen === origen);
+    return {
+      total: lista.length,
+      ultima: lista.reduce((max, r) => (String(r.updated_at || '') > max ? String(r.updated_at || '') : max), '')
+    };
+  }
+  async putFoto(foto) {
+    return this.enSerie(() => {
+      if (!esObjeto(this.datos.fotos)) this.datos.fotos = {};
+      this.datos.fotos[foto.id] = {
+        id: foto.id, usuarioId: foto.usuarioId, obraId: foto.obraId || '',
+        nombre: foto.nombre || '', mime: foto.mime, bytes: foto.bytes,
+        datos: foto.buffer.toString('base64'), creadoEn: ahora()
+      };
+      this.guardar();
+      return { id: foto.id };
+    });
+  }
+  async getFoto(id) {
+    const f = (this.datos.fotos || {})[id];
+    if (!f) return null;
+    return {
+      id: f.id, usuarioId: f.usuarioId, obraId: f.obraId, nombre: f.nombre,
+      mime: f.mime, bytes: f.bytes, buffer: Buffer.from(String(f.datos || ''), 'base64')
+    };
+  }
+  async contarFotos() { return Object.keys(this.datos.fotos || {}).length; }
+  async listFotos() {
+    return Object.values(this.datos.fotos || {}).map((f) => ({
+      id: f.id, usuarioId: f.usuarioId, obraId: f.obraId, nombre: f.nombre,
+      mime: f.mime, bytes: f.bytes, datos: f.datos, creadoEn: f.creadoEn
+    }));
   }
   async listEstados() { return Object.values(this.datos.estados || {}); }
   async listAcciones(limite) { return (this.datos.acciones || []).slice(-(limite || 5000)); }
@@ -354,12 +628,16 @@ class AlmacenPostgres {
     const normalizada = normalizarDatabaseUrl(url, env || process.env);
     this.descripcion = normalizada.descripcion;
     const { Pool } = require('pg');
+    const e = env || process.env;
+    const maxPool = Math.max(5, Math.min(30, numero(e.DB_POOL_MAX, 12) || 12));
     this.pool = new Pool({
       connectionString: normalizada.url,
       ssl: /localhost|127\.0\.0\.1/.test(normalizada.url) ? false : { rejectUnauthorized: false },
-      max: 5,
+      max: maxPool,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 15000
+      connectionTimeoutMillis: 10000,
+      query_timeout: 30000,
+      keepAlive: true
     });
     this.pool.on('error', (e) => console.error('PostgreSQL pool:', e.message));
   }
@@ -390,6 +668,19 @@ class AlmacenPostgres {
         PRIMARY KEY (collection, id)
       );
       CREATE INDEX IF NOT EXISTS nexgile_records_collection_idx ON nexgile_records (collection);
+      CREATE INDEX IF NOT EXISTS nexgile_records_usuario_idx
+        ON nexgile_records (collection, (value -> 'vigia' ->> 'usuarioId'));
+      CREATE TABLE IF NOT EXISTS vigia_fotos (
+        id TEXT PRIMARY KEY,
+        usuario_id TEXT NOT NULL,
+        obra_id TEXT NOT NULL DEFAULT '',
+        nombre TEXT NOT NULL DEFAULT '',
+        mime TEXT NOT NULL DEFAULT 'image/jpeg',
+        datos BYTEA NOT NULL,
+        bytes INTEGER NOT NULL DEFAULT 0,
+        creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS vigia_fotos_usuario_idx ON vigia_fotos (usuario_id);
       `);
     } catch (e) {
       const d = this.descripcion || {};
@@ -491,6 +782,68 @@ class AlmacenPostgres {
       [coleccion, id, JSON.stringify(value), origen || '']
     );
     return this.filaRecord(r.rows[0]);
+  }
+  async listRecordsPorUsuario(coleccion, usuarioId) {
+    const r = await this.pool.query(
+      `SELECT * FROM nexgile_records
+        WHERE collection = $1 AND value -> 'vigia' ->> 'usuarioId' = $2
+        ORDER BY updated_at DESC`,
+      [coleccion, String(usuarioId)]
+    );
+    return r.rows.map((f) => this.filaRecord(f));
+  }
+  async buscarRecordPorCampo(coleccion, campo, valor) {
+    if (!/^[A-Za-z0-9_]+$/.test(String(campo))) return null;
+    const r = await this.pool.query(
+      'SELECT * FROM nexgile_records WHERE collection = $1 AND value ->> $2 = $3 LIMIT 1',
+      [coleccion, String(campo), String(valor)]
+    );
+    return this.filaRecord(r.rows[0]);
+  }
+  async contarRecords(coleccion, origen) {
+    const r = origen
+      ? await this.pool.query(
+          'SELECT COUNT(*)::int AS total, MAX(updated_at) AS ultima FROM nexgile_records WHERE collection = $1 AND origen = $2',
+          [coleccion, origen])
+      : await this.pool.query(
+          'SELECT COUNT(*)::int AS total, MAX(updated_at) AS ultima FROM nexgile_records WHERE collection = $1',
+          [coleccion]);
+    const fila = r.rows[0] || {};
+    return { total: numero(fila.total, 0), ultima: fila.ultima || '' };
+  }
+  async putFoto(foto) {
+    await this.pool.query(
+      `INSERT INTO vigia_fotos (id, usuario_id, obra_id, nombre, mime, datos, bytes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (id) DO UPDATE
+         SET usuario_id = EXCLUDED.usuario_id, obra_id = EXCLUDED.obra_id,
+             nombre = EXCLUDED.nombre, mime = EXCLUDED.mime,
+             datos = EXCLUDED.datos, bytes = EXCLUDED.bytes`,
+      [foto.id, foto.usuarioId, foto.obraId || '', foto.nombre || '', foto.mime, foto.buffer, foto.bytes]
+    );
+    return { id: foto.id };
+  }
+  async getFoto(id) {
+    const r = await this.pool.query('SELECT * FROM vigia_fotos WHERE id = $1', [id]);
+    const f = r.rows[0];
+    if (!f) return null;
+    return {
+      id: f.id, usuarioId: f.usuario_id, obraId: f.obra_id, nombre: f.nombre,
+      mime: f.mime, bytes: f.bytes, buffer: f.datos
+    };
+  }
+  async contarFotos() {
+    const r = await this.pool.query('SELECT COUNT(*)::int AS total FROM vigia_fotos');
+    return numero(r.rows[0] && r.rows[0].total, 0);
+  }
+  async listFotos() {
+    const r = await this.pool.query('SELECT * FROM vigia_fotos ORDER BY creado_en');
+    return r.rows.map((f) => ({
+      id: f.id, usuarioId: f.usuario_id, obraId: f.obra_id, nombre: f.nombre,
+      mime: f.mime, bytes: f.bytes,
+      datos: Buffer.isBuffer(f.datos) ? f.datos.toString('base64') : '',
+      creadoEn: f.creado_en
+    }));
   }
   async listEstados() {
     const r = await this.pool.query('SELECT * FROM vigia_estados ORDER BY actualizado_en DESC');
@@ -618,11 +971,27 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
     (Array.isArray(obra.evidencias) ? obra.evidencias : []).forEach((x) => {
       if (!esObjeto(x)) return;
       if (String(x.id || '').startsWith('adm-')) return; // ya existe como documento de la privada
+      const adjunto = esObjeto(x.adjunto) ? x.adjunto : {};
+      const fotoObra = x.fotoId
+        ? (Array.isArray(obra.fotos) ? obra.fotos : []).find((f) => esObjeto(f) && String(f.id) === String(x.fotoId))
+        : null;
+      const src = srcArchivoValida(adjunto.datos || (fotoObra && fotoObra.src) || '');
+      const nombreArchivo = texto(adjunto.nombre || (fotoObra && fotoObra.name), 200);
+      const formato = texto(adjunto.formato || (fotoObra && fotoObra.formato), 20).toUpperCase() ||
+        formatoDesdeSrc(src, nombreArchivo);
       documentos.push({
         semilla: 'evidencia:' + (x.id || x.texto || ''), itemId: texto(x.id, 80),
-        name: texto(x.texto, 200) || 'Evidencia',
+        name: texto(x.texto, 200) || nombreArchivo || 'Evidencia',
         type: 'Evidencia', status: texto(x.estado, 60) || 'Pendiente',
-        date: texto(x.fecha, 20).slice(0, 10) || hoy, notes: texto(x.texto, 1000)
+        date: texto(x.fecha, 20).slice(0, 10) || hoy,
+        notes: texto([x.texto, nombreArchivo ? 'Adjunto: ' + nombreArchivo : ''].filter(Boolean).join('\n'), 1000),
+        size: tamanoArchivo(src, adjunto.bytes || (fotoObra && fotoObra.bytes)),
+        formato, src,
+        archivoId: texto(adjunto.archivoId || adjunto.fotoId || (fotoObra && (fotoObra.archivoId || fotoObra.fotoId)) || idDesdeSrcArchivo(src), 80),
+        fotoId: texto(adjunto.fotoId || adjunto.archivoId || (fotoObra && (fotoObra.fotoId || fotoObra.archivoId)) || idDesdeSrcArchivo(src), 80),
+        bytes: numero(adjunto.bytes || (fotoObra && fotoObra.bytes), 0),
+        mime: texto(adjunto.mime || adjunto.tipo || (fotoObra && fotoObra.mime), 80),
+        archivoNombre: nombreArchivo
       });
     });
     (Array.isArray(obra.notas) ? obra.notas : []).forEach((x) => {
@@ -639,8 +1008,9 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
       const cerrada = /cerrad/i.test(String(x.estado || ''));
       const severidad = texto(x.severidad, 40) || 'Media';
       const foto = esObjeto(x.foto) ? x.foto : {};
-      const src = typeof foto.datos === 'string' && foto.datos.startsWith('data:image/') && foto.datos.length < 3000000 ? foto.datos : '';
-      const formato = src ? texto(src.slice(11, src.indexOf(';')), 20).toUpperCase().replace('JPEG', 'JPG') : '';
+      const src = srcFotoValida(foto.datos);
+      const formato = texto(foto.formato, 20).toUpperCase() ||
+        (src.startsWith('data:image/') ? texto(src.slice(11, src.indexOf(';')), 20).toUpperCase().replace('JPEG', 'JPG') : '');
       const detalle = [
         x.descripcion || x.texto || '',
         x.ubicacion ? 'Ubicación: ' + x.ubicacion : '',
@@ -656,8 +1026,12 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
         name: texto((x.tipo ? x.tipo + ': ' : '') + (x.descripcion || x.texto || 'Incidencia'), 200),
         type: 'Incidencia', status: cerrada ? 'Cerrada' : severidad,
         date: texto(x.fecha, 20).slice(0, 10) || hoy, notes: texto(detalle, 1500),
-        size: src ? Math.max(1, Math.round(src.length * 0.75 / 1024)) + ' KB' : '—',
+        size: tamanoFoto(src, foto.bytes),
         formato, src, severidad, tipoIncidencia: texto(x.tipo, 80),
+        archivoId: texto(foto.archivoId || foto.fotoId || idDesdeSrcArchivo(src), 80),
+        fotoId: texto(foto.fotoId || foto.archivoId || idDesdeSrcArchivo(src), 80),
+        bytes: numero(foto.bytes, 0), mime: texto(foto.mime || foto.tipo, 80),
+        archivoNombre: texto(foto.nombre, 200),
         ubicacion: texto(x.ubicacion, 200), responsable: texto(x.responsable, 160),
         plazo: texto(x.plazo, 20), personas: numero(x.personas, 0),
         lesiones: !!x.lesiones, estadoIncidencia: cerrada ? 'Cerrada' : 'Abierta',
@@ -666,15 +1040,23 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
     });
     (Array.isArray(obra.fotos) ? obra.fotos : []).forEach((f) => {
       if (!esObjeto(f)) return;
-      // La foto llega con su imagen para poder verla y descargarla en el admin.
-      const src = typeof f.src === 'string' && f.src.startsWith('data:image/') && f.src.length < 3000000 ? f.src : '';
-      const formato = src ? texto(src.slice(11, src.indexOf(';')), 20).toUpperCase().replace('JPEG', 'JPG') : texto(String(f.name || '').split('.').pop(), 10).toUpperCase();
+      // La foto llega como URL corta /api/fotos/... para verla y descargarla
+      // en el admin sin cargar el binario dentro del documento.
+      const src = srcFotoValida(f.src);
+      const formato = texto(f.formato, 20).toUpperCase() ||
+        (src.startsWith('data:image/')
+          ? texto(src.slice(11, src.indexOf(';')), 20).toUpperCase().replace('JPEG', 'JPG')
+          : texto(String(f.name || '').split('.').pop(), 10).toUpperCase());
       documentos.push({
         semilla: 'foto:' + (f.id || f.name || ''), itemId: texto(f.id, 80),
         name: texto(f.name, 200) || 'Foto de obra', type: 'Foto', status: 'Recibida',
         date: texto(f.fecha, 20).slice(0, 10) || hoy,
-        size: src ? Math.max(1, Math.round(src.length * 0.75 / 1024)) + ' KB' : '—',
+        size: tamanoFoto(src, f.bytes),
         formato: formato || 'JPG', src,
+        archivoId: texto(f.archivoId || f.fotoId || idDesdeSrcArchivo(src), 80),
+        fotoId: texto(f.fotoId || f.archivoId || idDesdeSrcArchivo(src), 80),
+        bytes: numero(f.bytes, 0), mime: texto(f.mime, 80),
+        archivoNombre: texto(f.name, 200),
         notes: 'Foto subida desde el area publica' + (formato ? ' · Formato ' + formato : '') + '.'
       });
     });
@@ -698,9 +1080,12 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
         });
       });
     });
-    for (const doc of documentos) {
-      const docId = idCorto('D', usuario.id + ':' + obra.id + ':' + doc.semilla);
-      vigentes.nexgile_documents.add(docId);
+    documentos.forEach((doc) => {
+      doc.docId = idCorto('D', usuario.id + ':' + obra.id + ':' + doc.semilla);
+      vigentes.nexgile_documents.add(doc.docId);
+    });
+    await enLotes(documentos, 8, async (doc) => {
+      const docId = doc.docId;
       const previoDoc = await almacen.getRecord('nexgile_documents', docId);
       await almacen.upsertRecord('nexgile_documents', docId, {
         id: docId, name: doc.name, project: proyecto.id, type: doc.type,
@@ -708,6 +1093,8 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
         by: texto(usuario.email || usuario.nombre, 200),
         status: (previoDoc && previoDoc.value && ['Nota','Foto','Equipo','Herramienta','Almacén'].includes(doc.type) && previoDoc.value.status) ? previoDoc.value.status : doc.status,
         date: doc.date, notes: doc.notes, isPublic: true,
+        archivoId: doc.archivoId || doc.fotoId || '', fotoId: doc.fotoId || doc.archivoId || '',
+        bytes: doc.bytes || 0, mime: doc.mime || '', archivoNombre: doc.archivoNombre || '',
         reviewer: (previoDoc && previoDoc.value && previoDoc.value.reviewer) || '',
         severidad: doc.severidad || '', tipoIncidencia: doc.tipoIncidencia || '',
         ubicacion: doc.ubicacion || '', responsable: doc.responsable || '',
@@ -716,15 +1103,17 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
         cierre: doc.cierre || null,
         vigia: { usuarioId: usuario.id, obraId: String(obra.id), itemId: doc.itemId || '' }
       }, 'publica');
-    }
+    });
   }
 
-  for (const entrada of entradas) {
-    if (!esObjeto(entrada) || !entrada.id) continue;
-    if (String(entrada.id).startsWith('adm-')) continue; // ya existe como tarea de la privada
+  const entradasValidas = entradas
+    .filter((entrada) => esObjeto(entrada) && entrada.id && !String(entrada.id).startsWith('adm-'))
+    .map((entrada) => ({ entrada, tareaId: idCorto('T', usuario.id + ':entrada:' + entrada.id) }));
+  entradasValidas.forEach((item) => vigentes.nexgile_tasks.add(item.tareaId));
+  await enLotes(entradasValidas, 8, async (item) => {
+    const entrada = item.entrada;
     const proyecto = proyectoPorObra[entrada.obra];
-    const tareaId = idCorto('T', usuario.id + ':entrada:' + entrada.id);
-    vigentes.nexgile_tasks.add(tareaId);
+    const tareaId = item.tareaId;
     await almacen.upsertRecord('nexgile_tasks', tareaId, {
       id: tareaId,
       project: proyecto ? proyecto.id : '',
@@ -737,19 +1126,50 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
       status: texto(entrada.estado, 60) || 'Pendiente',
       vigia: { usuarioId: usuario.id, obraId: String(entrada.obra || ''), entradaId: String(entrada.id) }
     }, 'publica');
-  }
+  });
+
+  const entradasConAdjunto = entradasValidas.filter(({ entrada }) =>
+    esObjeto(entrada.adjunto) && srcArchivoValida(entrada.adjunto.datos));
+  entradasConAdjunto.forEach(({ entrada }) => {
+    vigentes.nexgile_documents.add(idCorto('D', usuario.id + ':entrada-adjunto:' + entrada.id));
+  });
+  await enLotes(entradasConAdjunto, 8, async ({ entrada }) => {
+    const adjunto = entrada.adjunto;
+    const src = srcArchivoValida(adjunto.datos);
+    const proyecto = proyectoPorObra[entrada.obra];
+    const docId = idCorto('D', usuario.id + ':entrada-adjunto:' + entrada.id);
+    const previoDoc = await almacen.getRecord('nexgile_documents', docId);
+    await almacen.upsertRecord('nexgile_documents', docId, {
+      id: docId,
+      name: texto(adjunto.nombre, 200) || 'Adjunto de bitácora',
+      project: proyecto ? proyecto.id : '', type: 'Evidencia',
+      size: tamanoArchivo(src, adjunto.bytes),
+      formato: texto(adjunto.formato, 20).toUpperCase() || formatoDesdeSrc(src, adjunto.nombre),
+      src, by: texto(usuario.email || usuario.nombre, 200),
+      status: (previoDoc && previoDoc.value && previoDoc.value.status) || texto(entrada.estado, 60) || 'Pendiente',
+      date: texto(entrada.fecha, 20).slice(0, 10) || hoy,
+      notes: texto(entrada.act, 1000), isPublic: true,
+      archivoId: texto(adjunto.archivoId || adjunto.fotoId || idDesdeSrcArchivo(src), 80),
+      fotoId: texto(adjunto.fotoId || adjunto.archivoId || idDesdeSrcArchivo(src), 80),
+      bytes: numero(adjunto.bytes, 0), mime: texto(adjunto.mime || adjunto.tipo, 80),
+      archivoNombre: texto(adjunto.nombre, 200),
+      vigia: { usuarioId: usuario.id, obraId: String(entrada.obra || ''), itemId: String(entrada.id) }
+    }, 'publica');
+  });
 
   // Limpieza: lo que el cliente borro en la publica desaparece de la privada,
   // pero solo registros que nacieron de este mismo cliente.
   for (const coleccion of Object.keys(vigentes)) {
-    const existentes = await almacen.listRecords(coleccion, 5000);
-    for (const registro of existentes) {
-      const v = registro.value && registro.value.vigia;
-      const dueno = v && v.usuarioId === usuario.id;
-      if (dueno && !vigentes[coleccion].has(registro.id)) {
-        await almacen.deleteRecord(coleccion, registro.id);
-      }
-    }
+    const existentes = almacen.listRecordsPorUsuario
+      ? await almacen.listRecordsPorUsuario(coleccion, usuario.id)
+      : (await almacen.listRecords(coleccion, 5000)).filter((registro) => {
+          const v = registro.value && registro.value.vigia;
+          return v && String(v.usuarioId) === String(usuario.id);
+        });
+    const sobrantes = existentes.filter((registro) => !vigentes[coleccion].has(registro.id));
+    await enLotes(sobrantes, 8, async (registro) => {
+      await almacen.deleteRecord(coleccion, registro.id);
+    });
   }
   return { clienteId, proyectos: vigentes.nexgile_projects.size };
 }
@@ -802,12 +1222,24 @@ async function sincronizarPrivadaAPublica(almacen, coleccion, accion, registroPr
         return true;
       }
       const textoDoc = texto([valorFinal.name, valorFinal.notes].filter(Boolean).join(' — '), 1000);
+      const srcDoc = srcArchivoValida(valorFinal.src);
+      const adjuntoDoc = srcDoc ? {
+        nombre: texto(valorFinal.archivoNombre || valorFinal.name, 200) || 'Adjunto',
+        tipo: texto(valorFinal.mime, 80) || (valorFinal.formato === 'PDF' ? 'application/pdf' : ''),
+        datos: srcDoc,
+        archivoId: texto(valorFinal.archivoId || valorFinal.fotoId || idDesdeSrcArchivo(srcDoc), 80),
+        fotoId: texto(valorFinal.fotoId || valorFinal.archivoId || idDesdeSrcArchivo(srcDoc), 80),
+        bytes: numero(valorFinal.bytes, 0),
+        formato: texto(valorFinal.formato, 20).toUpperCase() || formatoDesdeSrc(srcDoc, valorFinal.name),
+        mime: texto(valorFinal.mime, 80)
+      } : null;
       if (listaNombre) {
         const item = obra[listaNombre][indice];
         if (listaNombre === 'fotos') {
           if (valorFinal.name) item.name = texto(valorFinal.name, 200);
           if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
-          if (typeof valorFinal.src === 'string' && valorFinal.src.startsWith('data:image/')) item.src = valorFinal.src;
+          const srcFotoDoc = (srcDoc && valorFinal.formato !== 'PDF' && valorFinal.mime !== 'application/pdf') ? srcDoc : '';
+          if (srcFotoDoc) item.src = srcFotoDoc;
         } else if (listaNombre === 'incidencias') {
           if (/aprob|cerrad/i.test(String(valorFinal.status || ''))) {
             item.estado = 'Cerrada';
@@ -816,8 +1248,10 @@ async function sincronizarPrivadaAPublica(almacen, coleccion, accion, registroPr
             item.estado = 'Abierta';
             if (/alta|media|baja/i.test(String(valorFinal.status || ''))) item.severidad = texto(valorFinal.status, 40);
           }
+          if (adjuntoDoc) item.foto = adjuntoDoc;
         } else {
           if (textoDoc) item.texto = textoDoc;
+          if (adjuntoDoc) item.adjunto = adjuntoDoc;
           item.estado = texto(valorFinal.status, 60) || item.estado || 'Pendiente';
           if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
         }
@@ -828,7 +1262,8 @@ async function sincronizarPrivadaAPublica(almacen, coleccion, accion, registroPr
       obra.evidencias.push({
         id: idAdm, texto: textoDoc,
         estado: texto(valorFinal.status, 60) || 'Pendiente',
-        fecha: texto(valorFinal.date, 20).slice(0, 10) || ahora().slice(0, 10)
+        fecha: texto(valorFinal.date, 20).slice(0, 10) || ahora().slice(0, 10),
+        adjunto: adjuntoDoc
       });
       return true;
     });
@@ -1070,7 +1505,7 @@ function responder(res, status, datos, headers) {
     'Content-Type': esBinario ? 'application/octet-stream' : (typeof datos === 'string' ? 'text/html; charset=utf-8' : 'application/json; charset=utf-8'),
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'same-origin',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
     'X-Frame-Options': 'SAMEORIGIN',
     'Permissions-Policy': 'geolocation=(self), camera=(self), microphone=()'
   }, headers || {}));
@@ -1216,14 +1651,16 @@ async function datosRespaldo(almacen) {
   }
   const estados = await almacen.listEstados();
   const acciones = await almacen.listAcciones(5000);
+  const fotos = almacen.listFotos ? await almacen.listFotos() : [];
   return {
     datos: {
       formato: 'vigia-respaldo-1', creadoEn: ahora(),
-      estados, records, acciones
+      estados, records, acciones, fotos
     },
     resumen: {
       estados: estados.length, registros: total,
-      colecciones: colecciones.length, acciones: acciones.length
+      colecciones: colecciones.length, acciones: acciones.length,
+      fotos: fotos.length
     }
   };
 }
@@ -1384,8 +1821,17 @@ function crearServidor(opciones) {
     const coleccion = String(cuerpo.collection || '');
     if (!/^nexgile_[a-z_]+$/.test(coleccion) || COLECCIONES_PROTEGIDAS.has(coleccion)) throw new ErrorHttp(400, 'Coleccion no permitida: ' + coleccion);
     if (accion === 'records.list') {
-      const limite = Math.max(1, Math.min(5000, numero(cuerpo.limit, 1000)));
+      const limite = Math.max(1, Math.min(20000, numero(cuerpo.limit, 1000)));
       const records = await almacen.listRecords(coleccion, limite);
+      if (coleccion === 'nexgile_documents') {
+        const conBinario = records.filter((registro) =>
+          registro && esObjeto(registro.value) && esArchivoEnEstado(registro.value.src));
+        await enLotes(conBinario, 4, async (registro) => {
+          const limpio = await extraerArchivoDeDocumento(almacen, env, registro);
+          const indice = records.indexOf(registro);
+          if (indice >= 0) records[indice] = limpio;
+        });
+      }
       return responder(res, 200, { records, data: { records } });
     }
     if (accion === 'records.get') {
@@ -1394,12 +1840,27 @@ function crearServidor(opciones) {
       return responder(res, 200, Object.assign({}, registro, { data: registro }));
     }
     if (accion === 'records.create' || accion === 'records.replace' || accion === 'records.put') {
-      const valor = cuerpo.value;
+      let valor = cuerpo.value;
       if (!esObjeto(valor)) throw new ErrorHttp(400, 'value debe ser un objeto.');
       let id = String(cuerpo.id || valor.id || '');
       if (!id) id = COLECCIONES_SINGLETON.has(coleccion) ? 'main' : 'rec-' + crypto.randomUUID();
       const previo = await almacen.getRecord(coleccion, id);
-      const registro = await almacen.upsertRecord(coleccion, id, valor, 'privada');
+      let registro;
+      if (coleccion === 'nexgile_documents' && esArchivoEnEstado(valor.src)) {
+        if (!(valor.vigia && valor.vigia.usuarioId) && valor.project) {
+          const proyectoDoc = await almacen.getRecord('nexgile_projects', String(valor.project));
+          if (proyectoDoc && proyectoDoc.value && proyectoDoc.value.vigia &&
+              proyectoDoc.value.vigia.usuarioId) {
+            valor = Object.assign({}, valor, { vigia: Object.assign({}, proyectoDoc.value.vigia) });
+          }
+        }
+        registro = await extraerArchivoDeDocumento(almacen, env, {
+          id, value: valor, origen: (previo && previo.origen) || 'privada'
+        });
+        valor = registro.value;
+      } else {
+        registro = await almacen.upsertRecord(coleccion, id, valor, 'privada');
+      }
       await sincronizarPrivadaAPublica(
         almacen, coleccion, accion === 'records.create' ? 'create' : 'replace', previo, valor
       ).catch((e) => console.error('sync privada->publica:', e.message));
@@ -1450,9 +1911,25 @@ function crearServidor(opciones) {
         });
       }
       if (ruta === '/api/admin/salud' && req.method === 'GET') {
-        await exigirAdmin(req);
+        const sesion = await exigirAdmin(req);
         return responder(res, 200, {
           ok: true, servicio: 'Nexgile + VIGIA', version: VERSION,
+          usuario: sesion.usuario, rol: 'Administrador',
+          entorno: env.NODE_ENV || 'development',
+          horaServidor: ahora(),
+          zonaHoraria: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+          node: process.version,
+          /* Solo estado de cada llave, nunca su valor. */
+          llavesApi: {
+            DATABASE_URL: !!env.DATABASE_URL,
+            SUPABASE_URL: !!env.SUPABASE_URL,
+            SUPABASE_ANON_KEY: !!env.SUPABASE_ANON_KEY,
+            ADMIN_PASSWORD: !!claveAdminEsperada(env),
+            ADMIN_SESSION_SECRET: !!env.ADMIN_SESSION_SECRET,
+            PAYPAL_CLIENT_ID: !!env.PAYPAL_CLIENT_ID,
+            PAYPAL_CLIENT_SECRET: !!env.PAYPAL_CLIENT_SECRET,
+            PAYPAL_WEBHOOK_ID: !!env.PAYPAL_WEBHOOK_ID
+          },
           baseDatos: almacen.tipo,
           baseDatosDetalle: almacen.descripcion || null,
           supabaseConfigurado: !!(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
@@ -1602,8 +2079,10 @@ function crearServidor(opciones) {
         const cuerpo = await leerJson(req);
         const ordenId = texto(cuerpo.ordenId, 120).trim();
         if (!ordenId) throw new ErrorHttp(400, 'Falta la orden de PayPal.');
-        const pagos = await almacen.listRecords('nexgile_payments', 5000);
-        const registro = pagos.find((x) => x.value && x.value.ordenId === ordenId);
+        const registro = almacen.buscarRecordPorCampo
+          ? await almacen.buscarRecordPorCampo('nexgile_payments', 'ordenId', ordenId)
+          : (await almacen.listRecords('nexgile_payments', 5000))
+              .find((x) => x.value && x.value.ordenId === ordenId);
         if (!registro) throw new ErrorHttp(404, 'Esa orden no existe en VIGIA.');
         const pago = registro.value;
         if (String(pago.usuarioId) !== String(usuario.id)) {
@@ -1704,6 +2183,32 @@ function crearServidor(opciones) {
         return responder(res, 200, { ok: true });
       }
 
+      if ((ruta === '/api/fotos' || ruta === '/api/archivos') && req.method === 'POST') {
+        const usuario = await usuarioPublico(req);
+        limitar(req, 'foto:' + usuario.id, 600);
+        const cuerpo = await leerJson(req);
+        if (!esObjeto(cuerpo) || !esArchivoEnEstado(cuerpo.datos)) {
+          throw new ErrorHttp(400, 'Falta el archivo en formato imagen o PDF.');
+        }
+        const acceso = await accesoCliente(almacen, usuario, true);
+        if (!acceso.permitido) throw new ErrorHttp(402, mensajeAcceso(acceso));
+        const guardada = await guardarArchivo(almacen, env, usuario, {
+          clave: texto(cuerpo.clave, 240) || crypto.randomUUID(),
+          obraId: texto(cuerpo.obraId, 120),
+          nombre: texto(cuerpo.nombre, 200),
+          datos: cuerpo.datos
+        });
+        return responder(res, 201, Object.assign({ ok: true }, guardada));
+      }
+      if (req.method === 'GET' && /^\/api\/(?:fotos|archivos)\/f[a-f0-9]{36}$/.test(ruta)) {
+        const foto = almacen.getFoto ? await almacen.getFoto(ruta.split('/').pop()) : null;
+        if (!foto || !foto.buffer) throw new ErrorHttp(404, 'Archivo no encontrado.');
+        return responder(res, 200, foto.buffer, {
+          'Content-Type': mimeSeguro(foto.mime),
+          'Content-Length': String(foto.buffer.length),
+          'Cache-Control': 'private, max-age=31536000, immutable'
+        });
+      }
       if (ruta === '/api/estado' && req.method === 'GET') {
         const usuario = await usuarioPublico(req);
         const acceso = resumenAcceso(await accesoCliente(almacen, usuario, true));
@@ -1725,11 +2230,22 @@ function crearServidor(opciones) {
         }
         const acceso = await accesoCliente(almacen, usuario, true);
         if (!acceso.permitido) throw new ErrorHttp(402, mensajeAcceso(acceso));
+        const mapaArchivos = {};
+        const archivosExtraidos = await extraerArchivosDelEstado(almacen, env, usuario, estado, mapaArchivos);
         const versionEsperada = numero(req.headers['x-vigia-version'], 0);
-        const resultado = await almacen.putEstado(usuario, estado, versionEsperada);
+        let resultado;
+        try {
+          resultado = await almacen.putEstado(usuario, estado, versionEsperada);
+        } catch (e) {
+          if (e && e.status === 409 && Object.keys(mapaArchivos).length) {
+            await almacen.tocarEstado(usuario.id, (estadoActual) =>
+              aplicarUrlsArchivo(estadoActual, mapaArchivos) > 0).catch(() => {});
+          }
+          throw e;
+        }
         const sync = await sincronizarPublicaAPrivada(almacen, usuario, estado)
           .catch((e) => { console.error('sync publica->privada:', e.message); return null; });
-        return responder(res, 200, { ok: true, version: resultado.version, sincronizado: !!sync, proyectos: sync ? sync.proyectos : 0, acceso: resumenAcceso(acceso) });
+        return responder(res, 200, { ok: true, version: resultado.version, fotosExtraidas: archivosExtraidos, archivosExtraidos, sincronizado: !!sync, proyectos: sync ? sync.proyectos : 0, acceso: resumenAcceso(acceso) });
       }
       if (ruta === '/api/accion' && req.method === 'POST') {
         const usuario = await usuarioPublico(req);
@@ -1758,16 +2274,28 @@ function crearServidor(opciones) {
       }
       if (ruta === '/api/admin/sesion' && req.method === 'GET') {
         const sesion = await exigirAdmin(req);
-        return responder(res, 200, { ok: true, usuario: sesion.usuario, expiraEn: sesion.expiraEn || null });
+        return responder(res, 200, { ok: true, usuario: sesion.usuario, rol: 'Administrador', expiraEn: sesion.expiraEn || null });
       }
       if (ruta === '/api/admin/acciones' && req.method === 'POST') return await accionesAdmin(req, res);
       if (ruta === '/api/admin/estado-comunicacion' && req.method === 'GET') {
         await exigirAdmin(req);
+        if (almacen.contarRecords) {
+          const clientes = await almacen.contarRecords('nexgile_clients');
+          const proyectos = await almacen.contarRecords('nexgile_projects');
+          const publicos = await almacen.contarRecords('nexgile_projects', 'publica');
+          return responder(res, 200, {
+            ok: true, baseDatos: almacen.tipo, version: VERSION,
+            clientes: clientes.total,
+            proyectosTotales: proyectos.total,
+            proyectosDesdePublica: publicos.total,
+            ultimaSync: publicos.ultima || ''
+          });
+        }
         const clientes = await almacen.listRecords('nexgile_clients', 5000);
         const proyectos = await almacen.listRecords('nexgile_projects', 5000);
         const publicos = proyectos.filter((p) => p.origen === 'publica');
         return responder(res, 200, {
-          ok: true, baseDatos: almacen.tipo,
+          ok: true, baseDatos: almacen.tipo, version: VERSION,
           clientes: clientes.length,
           proyectosTotales: proyectos.length,
           proyectosDesdePublica: publicos.length,
@@ -1829,5 +2357,7 @@ module.exports = {
   crearServidor, AlmacenArchivo, AlmacenPostgres, normalizarDatabaseUrl,
   parseMonto, parseCoords, sincronizarPublicaAPrivada, sincronizarPrivadaAPublica,
   firmarSesionAdmin, verificarSesionAdmin, adminConfigurado,
-  sumarUnMes, accesoCliente, crearRespaldo, datosRespaldo, VERSION
+  sumarUnMes, accesoCliente, crearRespaldo, datosRespaldo,
+  extraerFotosDelEstado, guardarFoto, extraerArchivosDelEstado, guardarArchivo,
+  aplicarUrlsArchivo, extraerArchivoDeDocumento, VERSION
 };
