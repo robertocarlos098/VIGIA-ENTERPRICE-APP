@@ -26,10 +26,12 @@ obra, no destruye datos.
 ## Estructura empresarial numerada
 
 - 01-Backend/server.js: servidor unico y API de comunicacion.
-- 02-Frontend/01-Publica/index.html: VIGIA publica, sin cambios.
+- 02-Frontend/01-Publica/index.html: VIGIA publica real, con wallpapers,
+  clima en GPS e inicio de sesion de clientes.
 - 02-Frontend/02-Privada/index.html: Nexgile privada con sesion
   VIGIA ADMIN y puente al backend.
-- 02-Frontend/03-Compartido/01-configuracion.js: configuracion publica.
+- 02-Frontend/03-Compartido/: configuracion publica, manifiesto instalable,
+  service worker e iconos de VIGIA.
 - 03-API-Keys/.env.example: nombres de variables, sin valores reales.
 - 04-Env/01-variables.md: que es cada variable.
 - 05-Content-View/01-guia-despliegue.md: pasos para subir hoy.

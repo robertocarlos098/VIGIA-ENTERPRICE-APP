@@ -213,6 +213,18 @@ async function main() {
     r = await pedir(puerto, 'GET', '/03-Compartido/01-configuracion.js');
     assert.strictEqual(r.status, 200);
     assert.ok(r.texto.includes('supabaseUrl'));
+    r = await pedir(puerto, 'GET', '/');
+    assert.ok(r.texto.includes('Fondo ejecutivo'), 'la publica conserva los wallpapers');
+    assert.ok(r.texto.toLowerCase().includes('clima'), 'la publica conserva el clima');
+    r = await pedir(puerto, 'GET', '/03-Compartido/manifest.webmanifest');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.json.short_name, 'VIGIA');
+    r = await pedir(puerto, 'GET', '/service-worker.js');
+    assert.strictEqual(r.status, 200);
+    assert.ok(r.texto.includes('vigia-red-primero'));
+    r = await pedir(puerto, 'GET', '/03-Compartido/icon-192.png');
+    assert.strictEqual(r.status, 200);
+    assert.ok(r.texto.length > 1000, 'icono instalable presente');
 
     console.log('OK: sesion VIGIA ADMIN y publica -> privada -> publica verificados.');
   } finally {

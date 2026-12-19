@@ -14,9 +14,9 @@ el HTML, en GitHub ni en el frontend.
 | ADMIN_EMAILS | No | Correos Supabase autorizados a entrar tambien al admin |
 | CORS_ORIGINS | No | Solo si la publica se hospeda en otro dominio |
 
-En el Blueprint de Render, ADMIN_PASSWORD y ADMIN_SESSION_SECRET se
-generan solos. Puedes cambiar ADMIN_PASSWORD por una contrasena tuya en
-Environment; el cambio aplica al redesplegar.
+ADMIN_PASSWORD la escribes tu en Render > Environment y el proyecto no la
+reemplaza al sincronizar. ADMIN_SESSION_SECRET puede generarlo Render; es
+una firma interna y no se escribe en la pantalla de acceso.
 
 DATABASE_URL sale de Supabase > Connect o Settings > Database, usando la
 conexion Session del pooler. Si la clave de la base tiene caracteres

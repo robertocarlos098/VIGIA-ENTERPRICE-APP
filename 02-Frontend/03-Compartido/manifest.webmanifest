@@ -1,0 +1,25 @@
+{
+  "name": "VIGIA",
+  "short_name": "VIGIA",
+  "description": "VIGIA para control y supervision de obras",
+  "lang": "es-DO",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#b91c1c",
+  "icons": [
+    {
+      "src": "/03-Compartido/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/03-Compartido/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

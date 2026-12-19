@@ -755,9 +755,10 @@ async function leerJson(req) {
 }
 
 function responder(res, status, datos, headers) {
-  const cuerpo = typeof datos === 'string' ? datos : JSON.stringify(datos);
+  const esBinario = Buffer.isBuffer(datos);
+  const cuerpo = esBinario || typeof datos === 'string' ? datos : JSON.stringify(datos);
   res.writeHead(status, Object.assign({
-    'Content-Type': typeof datos === 'string' ? 'text/html; charset=utf-8' : 'application/json; charset=utf-8',
+    'Content-Type': esBinario ? 'application/octet-stream' : (typeof datos === 'string' ? 'text/html; charset=utf-8' : 'application/json; charset=utf-8'),
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff'
   }, headers || {}));
@@ -957,6 +958,24 @@ function crearServidor(opciones) {
         return responder(res, 200,
           'window.VIGIA_CONFIG = ' + JSON.stringify(config).replace(/</g, '\\u003c') + ';\n',
           { 'Content-Type': 'application/javascript; charset=utf-8' });
+      }
+
+      if (ruta === '/03-Compartido/manifest.webmanifest' ||
+          ruta.endsWith('/03-Compartido/manifest.webmanifest')) {
+        return responder(res, 200,
+          fs.readFileSync(path.join(RAIZ, '02-Frontend', '03-Compartido', 'manifest.webmanifest'), 'utf8'),
+          { 'Content-Type': 'application/manifest+json; charset=utf-8' });
+      }
+      if (ruta === '/service-worker.js') {
+        return responder(res, 200,
+          fs.readFileSync(path.join(RAIZ, '02-Frontend', '03-Compartido', 'service-worker.js'), 'utf8'),
+          { 'Content-Type': 'application/javascript; charset=utf-8', 'Service-Worker-Allowed': '/' });
+      }
+      if (ruta === '/03-Compartido/icon-192.png' || ruta === '/03-Compartido/icon-512.png') {
+        const icono = ruta.endsWith('512.png') ? 'icon-512.png' : 'icon-192.png';
+        return responder(res, 200,
+          fs.readFileSync(path.join(RAIZ, '02-Frontend', '03-Compartido', icono)),
+          { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
       }
 
       if (ruta === '/api/estado' && req.method === 'GET') {

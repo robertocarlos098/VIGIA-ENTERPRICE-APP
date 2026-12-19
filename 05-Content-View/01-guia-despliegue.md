@@ -21,25 +21,27 @@ admin con ADMIN_PASSWORD.
 
 ## 2. GitHub
 
-Sube el contenido del ZIP como repositorio, sin carpeta dentro de
-carpeta. El .gitignore excluye .env, node_modules y datos locales.
-No subas ninguna clave real.
+Descomprime el ZIP y sube su contenido a la raiz del repositorio, sin
+carpeta dentro de carpeta y sin subir el ZIP como archivo. En la raiz
+deben quedar package.json, render.yaml, 01-Backend y 02-Frontend.
+El .gitignore excluye .env, node_modules y datos locales. No subas
+ninguna clave real.
 
 ## 3. Render
 
-1. New > Blueprint y conecta el repositorio. Render lee render.yaml.
-2. Completa DATABASE_URL, SUPABASE_URL y SUPABASE_ANON_KEY.
-3. ADMIN_USER viene como admin. ADMIN_PASSWORD y ADMIN_SESSION_SECRET
-   se generan solos: copia ADMIN_PASSWORD desde Environment, porque es
-   la contrasena de la pantalla VIGIA ADMIN. Si prefieres, cambiala por
-   una tuya antes de entrar.
-4. Deploy. Abre https://tu-servicio.onrender.com/api/salud y verifica:
-   ok true, baseDatos postgres, supabaseConfigurado true y
-   adminConfigurado true.
+Si el repositorio ya esta conectado a tu servicio vigia, no crees otro
+servicio ni otro Blueprint: haz Commit changes en GitHub y Render
+desplegara la nueva version. Las variables que ya tienes en Environment
+se quedan como estan; no las borres.
 
-Si creas un Web Service manual en vez de Blueprint, usa Build Command
-npm install, Start Command npm start, Health Check Path /api/salud y
-crea las mismas variables de 04-Env/01-variables.md.
+Solo para una instalacion nueva: New > Blueprint, conecta el
+repositorio y completa DATABASE_URL, SUPABASE_URL, SUPABASE_ANON_KEY y
+ADMIN_PASSWORD con una contrasena tuya. ADMIN_USER viene como admin y
+ADMIN_SESSION_SECRET lo genera Render.
+
+Al terminar el despliegue abre https://tu-servicio.onrender.com/api/salud
+y verifica: ok true, baseDatos postgres, supabaseConfigurado true y
+adminConfigurado true.
 
 ## 4. Prueba real completa
 
@@ -56,7 +58,9 @@ crea las mismas variables de 04-Env/01-variables.md.
 
 ## Notas honestas
 
-- La publica no fue modificada en esta entrega.
+- La publica es la VIGIA real con wallpapers y clima; en GitHub lleva su
+  inicio de sesion de clientes. La copia abierta sin login es solo para
+  verificacion local y no se sube.
 - Las fotos quedan registradas en la privada con nombre y fecha; ver la
   imagen dentro requiere Supabase Storage, siguiente paso.
 - Pagos todavia no: se conecta con las credenciales de tu cuenta.

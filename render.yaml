@@ -18,6 +18,6 @@ services:
       - key: ADMIN_USER
         value: admin
       - key: ADMIN_PASSWORD
-        generateValue: true
+        sync: false
       - key: ADMIN_SESSION_SECRET
         generateValue: true
