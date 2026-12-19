@@ -6,5 +6,7 @@
 window.VIGIA_CONFIG = window.VIGIA_CONFIG || {
   supabaseUrl: '',
   supabaseAnonKey: '',
-  apiUrl: ''
+  apiUrl: '',
+  registroAbierto: true,
+  mesesGratis: 1
 };

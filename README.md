@@ -5,6 +5,9 @@ Un solo backend sirve y comunica las dos aplicaciones sin mezclarlas:
 - / area publica VIGIA. El cliente entra con su sesion de Supabase.
 - /privada area privada Nexgile ConstructIQ. Primero aparece la sesion
   VIGIA ADMIN; el usuario y la contrasena se verifican en el servidor.
+- Las dos apps tienen un solo boton visible Cerrar sesion en la barra
+  superior. En la publica cierra la sesion de Supabase; en la privada
+  borra el token del navegador y lo revoca en el servidor.
   La pantalla tambien se ve al abrir el HTML suelto, pero entrar solo
   funciona desde Render en /privada, donde vive el backend.
 
@@ -46,3 +49,17 @@ obra, no destruye datos.
 En produccion el servidor se niega a arrancar si faltan DATABASE_URL,
 SUPABASE_URL, SUPABASE_ANON_KEY o el acceso del administrador, para no
 desplegar una app a medias.
+
+## Lanzamiento: mes gratis, cobro y respaldo
+
+- Cada cliente nuevo tiene un solo mes gratis desde su primer ingreso,
+  guardado en el servidor. Al vencer puede ver y exportar, pero no
+  guardar cambios hasta renovar en Ajustes > Alquiler de VIGIA.
+- El cobro es PayPal en modo live: credenciales y webhook en Render >
+  Environment, precios en VIGIA ADMIN > Configuracion > Cobro PayPal.
+  Al pagar, el alquiler se activa solo y se suma al tiempo restante.
+- Registro de clientes nuevos: VIGIA_REGISTRO_ABIERTO=true/false.
+- Respaldo automatico diario en la base (ultimas 3 copias) y descarga
+  completa en Configuracion > Respaldo de datos.
+- /api/salud publico solo dice ok y version; el detalle pide sesion
+  admin en /api/admin/salud.

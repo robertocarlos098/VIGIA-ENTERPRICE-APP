@@ -9,7 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const assert = require('assert');
-const { crearServidor, AlmacenArchivo, parseMonto } = require('../01-Backend/server.js');
+const { crearServidor, AlmacenArchivo, parseMonto, normalizarDatabaseUrl } = require('../01-Backend/server.js');
 
 function pedir(puerto, metodo, ruta, cuerpo, headers) {
   return new Promise((resolve, reject) => {
@@ -38,6 +38,52 @@ async function main() {
   assert.strictEqual(parseMonto('1,200,000'), 1200000);
   assert.strictEqual(parseMonto('4,82 M'), 4820000);
 
+  const pooler = normalizarDatabaseUrl(
+    'postgresql://postgres:clave-real@aws-1-us-east-2.pooler.supabase.com:5432/postgres',
+    { SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co' }
+  );
+  assert.strictEqual(pooler.descripcion.usuario, 'postgres.abcdefghijklmnopqrst');
+  assert.strictEqual(pooler.descripcion.usuarioCorregido, true);
+  assert.ok(pooler.url.includes('postgres.abcdefghijklmnopqrst:clave-real@'));
+  assert.throws(
+    () => normalizarDatabaseUrl('postgresql://postgres.ref:[YOUR-PASSWORD]@aws-1-us-east-2.pooler.supabase.com:5432/postgres', {}),
+    /YOUR-PASSWORD/
+  );
+  const directa = normalizarDatabaseUrl(
+    '"postgresql://postgres:clave-real@db.abcdefghijklmnopqrst.supabase.co:5432/postgres?sslmode=require"',
+    {}
+  );
+  assert.strictEqual(directa.descripcion.usuario, 'postgres');
+  assert.ok(!directa.url.includes('sslmode'));
+
+  // PayPal simulado para probar crear orden + capturar sin red real.
+  const paypalFalso = http.createServer((req, res) => {
+    let cuerpo = '';
+    req.on('data', (c) => { cuerpo += c; });
+    req.on('end', () => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (req.url === '/v1/oauth2/token') {
+        return res.end(JSON.stringify({ access_token: 'token-paypal', expires_in: 3600 }));
+      }
+      if (req.url === '/v2/checkout/orders') {
+        return res.end(JSON.stringify({ id: 'ORDEN-PAYPAL-1', status: 'CREATED' }));
+      }
+      if (req.url === '/v2/checkout/orders/ORDEN-PAYPAL-1/capture') {
+        return res.end(JSON.stringify({
+          id: 'ORDEN-PAYPAL-1', status: 'COMPLETED',
+          payer: { email_address: 'cliente@ejemplo.com', payer_id: 'PAGADOR1' },
+          purchase_units: [{ payments: { captures: [{
+            id: 'CAPTURA1', status: 'COMPLETED',
+            amount: { value: '25.00', currency_code: 'USD' }
+          }] } }]
+        }));
+      }
+      res.writeHead(404); res.end('{}');
+    });
+  });
+  await new Promise((r) => paypalFalso.listen(0, '127.0.0.1', r));
+  const puertoPaypal = paypalFalso.address().port;
+
   const temporal = fs.mkdtempSync(path.join(os.tmpdir(), 'nexgile-vigia-'));
   const almacen = new AlmacenArchivo(path.join(temporal, 'datos.json'));
   await almacen.init();
@@ -45,7 +91,9 @@ async function main() {
     env: {
       ADMIN_USER: 'admin', ADMIN_PASSWORD: 'clave-admin-prueba',
       ADMIN_SESSION_SECRET: 'secreto-sesion-prueba', ADMIN_API_KEY: 'clave-prueba',
-      SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon'
+      SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon',
+      PAYPAL_CLIENT_ID: 'client-id-prueba', PAYPAL_CLIENT_SECRET: 'secret-prueba',
+      PAYPAL_MODE: 'sandbox', PAYPAL_API_BASE: 'http://127.0.0.1:' + puertoPaypal
     },
     almacen,
     validarToken: async (token) => {
@@ -64,8 +112,8 @@ async function main() {
     let r = await pedir(puerto, 'GET', '/api/salud');
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.json.ok, true);
-    assert.strictEqual(r.json.supabaseConfigurado, true);
-    assert.strictEqual(r.json.adminConfigurado, true);
+    assert.strictEqual(r.json.supabaseConfigurado, undefined, 'salud publica no expone configuracion');
+    assert.strictEqual(r.json.baseDatos, undefined, 'salud publica no expone la base');
 
     r = await pedir(puerto, 'POST', '/api/admin/login',
       { usuario: 'admin', contrasena: 'incorrecta', mantener: true });
@@ -82,6 +130,16 @@ async function main() {
     assert.strictEqual(r.status, 200);
     assert.ok(r.json.mensaje.includes('ADMIN_PASSWORD'));
 
+    r = await pedir(puerto, 'POST', '/api/admin/logout', {}, admin);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.json.cerrada, true);
+    r = await pedir(puerto, 'GET', '/api/admin/sesion', null, admin);
+    assert.strictEqual(r.status, 401, 'token revocado al cerrar sesion debe dar 401');
+    r = await pedir(puerto, 'POST', '/api/admin/login',
+      { usuario: 'admin', contrasena: 'clave-admin-prueba', mantener: true });
+    assert.strictEqual(r.status, 200);
+    admin = { Authorization: 'Bearer ' + r.json.token, 'X-Admin-Session': r.json.token };
+
     r = await pedir(puerto, 'GET', '/api/estado', null, {});
     assert.strictEqual(r.status, 401, 'sin sesion debe dar 401');
 
@@ -90,9 +148,9 @@ async function main() {
         id: 'obra-1', name: 'Torre Prueba', code: 'TP01', sub: 'Estructura',
         zone: 'La Romana', coords: '18.4273, -68.9728', resp: 'Ing. Prueba',
         monto: '$4.82 M', avance: 35, estado: 'Activo', archivada: false,
-        fotos: [{ id: 'f1', name: 'frente.jpg', fecha: '2026-12-18', gps: true }],
+        fotos: [{ id: 'f1', name: 'frente.jpg', fecha: '2026-12-18', gps: true, src: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' }],
         evidencias: [{ id: 'e1', texto: 'Vaciado de losa nivel 3', estado: 'Pendiente', fecha: '2026-12-18' }],
-        equipos: [], herramientas: [], almacen: [], notas: [{ id: 'n1', texto: 'Llego el acero', fecha: '2026-12-18' }]
+        equipos: [{ id: 'eq1', nombre: 'Cuadrilla A', rol: 'Estructura', turno: 'Mañana' }], herramientas: [{ id: 'h1', nombre: 'Mezcladora', cant: 2, estado: 'Buena' }], almacen: [{ id: 'a1', material: 'Cemento', cant: 50, unidad: 'fundas' }], incidencias: [{ id: 'i1', descripcion: 'Falta acero', severidad: 'Alta', fecha: '2026-12-18' }], notas: [{ id: 'n1', texto: 'Llego el acero', fecha: '2026-12-18' }]
       }],
       lugares: [],
       entradas: [{ id: 'en1', fecha: '2026-12-18', tipo: 'ACTA', act: 'Inspeccion de columnas', resp: 'Ing. Prueba', obra: 'obra-1', estado: 'Aprobado' }]
@@ -115,6 +173,11 @@ async function main() {
       assert.strictEqual(resp.status, 200, coleccion + ' ' + JSON.stringify(resp.json));
       return resp.json.records;
     }
+    // Formato real del panel admin: {action, args:{collection}} y respuesta data.records.
+    r = await pedir(puerto, 'POST', '/api/admin/acciones',
+      { action: 'records.list', args: { collection: 'nexgile_projects' } }, admin);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    assert.strictEqual(r.json.data.records.length, 1, 'el panel recibe data.records');
     const clientes = await listar('nexgile_clients');
     assert.strictEqual(clientes.length, 1);
     assert.strictEqual(clientes[0].value.email, 'cliente@ejemplo.com');
@@ -129,7 +192,11 @@ async function main() {
     assert.strictEqual(proyecto.client, 'Cliente Prueba');
 
     const documentos = await listar('nexgile_documents');
-    assert.strictEqual(documentos.length, 3, 'evidencia + nota + foto');
+    assert.strictEqual(documentos.length, 7, 'evidencia + nota + foto + equipo + herramienta + almacen + incidencia');
+    const fotoDoc = documentos.map((d) => d.value).find((d) => d.type === 'Foto');
+    assert.ok(fotoDoc.src.startsWith('data:image/jpeg'), 'la foto llega con su imagen al admin');
+    assert.strictEqual(fotoDoc.formato, 'JPG');
+    assert.ok(/KB$/.test(fotoDoc.size), 'la foto llega con su tamano');
     const tareas = await listar('nexgile_tasks');
     assert.strictEqual(tareas.length, 1);
     assert.strictEqual(tareas[0].value.progress, 100);
@@ -177,10 +244,59 @@ async function main() {
     r = await pedir(puerto, 'PUT', '/api/estado', estadoCliente,
       Object.assign({ 'X-Vigia-Version': String(r.json.version) }, sesion));
     assert.strictEqual(r.status, 200, JSON.stringify(r.json));
-    assert.strictEqual((await listar('nexgile_documents')).length, 4, 'sin documentos duplicados');
+    assert.strictEqual((await listar('nexgile_documents')).length, 8, 'sin documentos duplicados');
     assert.strictEqual((await listar('nexgile_tasks')).length, 2, 'sin tareas duplicadas');
     const proyectoTrasEdicion = (await listar('nexgile_projects')).find((x) => x.id === proyecto.id);
     assert.strictEqual(proyectoTrasEdicion.origen, 'publica', 'editar en la privada no borra el origen');
+
+    // Editar estado de una evidencia desde admin regresa a la publica.
+    const evidencia = (await listar('nexgile_documents')).find((d) => d.value.type === 'Evidencia');
+    r = await pedir(puerto, 'POST', '/api/admin/acciones', {
+      action: 'records.replace', collection: 'nexgile_documents', id: evidencia.id,
+      value: Object.assign({}, evidencia.value, { status: 'Aprobado' })
+    }, admin);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    r = await pedir(puerto, 'GET', '/api/estado', null, sesion);
+    assert.strictEqual(r.json.estado.obras[0].evidencias.find((x) => x.id === 'e1').estado, 'Aprobado',
+      'aprobar evidencia en admin se refleja en la publica');
+
+    // Editar y borrar la tarea creada por admin se refleja en la publica.
+    const tareaAdm = (await listar('nexgile_tasks')).find((t) => t.id === 'T-ADM-1');
+    r = await pedir(puerto, 'POST', '/api/admin/acciones', {
+      action: 'records.replace', collection: 'nexgile_tasks', id: tareaAdm.id,
+      value: Object.assign({}, tareaAdm.value, { title: 'Revision aprobada', status: 'Aprobado', progress: 100 })
+    }, admin);
+    assert.strictEqual(r.status, 200);
+    r = await pedir(puerto, 'GET', '/api/estado', null, sesion);
+    assert.strictEqual(r.json.estado.entradas.find((x) => x.id === 'adm-T-ADM-1').estado, 'Aprobado');
+    r = await pedir(puerto, 'POST', '/api/admin/acciones',
+      { action: 'records.delete', collection: 'nexgile_tasks', id: 'T-ADM-1' }, admin);
+    assert.strictEqual(r.status, 200);
+    r = await pedir(puerto, 'GET', '/api/estado', null, sesion);
+    assert.ok(!r.json.estado.entradas.some((x) => x.id === 'adm-T-ADM-1'), 'borrar tarea admin la quita de la publica');
+
+    // CRUD completo desde admin: proyecto y cliente propios.
+    r = await pedir(puerto, 'POST', '/api/admin/acciones', {
+      action: 'records.create', collection: 'nexgile_projects',
+      value: { id: 'P-ADM-1', name: 'Obra del Admin', client: 'Cliente Manual', budget: 100000, spent: 0, progress: 5, status: 'on-track', published: true }
+    }, admin);
+    assert.strictEqual(r.status, 201);
+    r = await pedir(puerto, 'POST', '/api/admin/acciones', {
+      action: 'records.create', collection: 'nexgile_clients',
+      value: { id: 'CL-ADM-1', name: 'Cliente Manual', email: 'manual@ejemplo.com', plan: 'Profesional', status: 'Activo', expiry: '2027-12-19' }
+    }, admin);
+    assert.strictEqual(r.status, 201);
+    assert.strictEqual((await listar('nexgile_projects')).length, 2);
+    assert.strictEqual((await listar('nexgile_clients')).length, 2);
+    const auditoriaAdmin = await listar('nexgile_audit');
+    assert.ok(auditoriaAdmin.some((a) => a.value.module === 'VIGIA ADMIN'), 'las acciones del admin quedan auditadas');
+    for (const [coleccion, id] of [['nexgile_projects', 'P-ADM-1'], ['nexgile_clients', 'CL-ADM-1']]) {
+      r = await pedir(puerto, 'POST', '/api/admin/acciones',
+        { action: 'records.delete', collection: coleccion, id }, admin);
+      assert.strictEqual(r.status, 200);
+    }
+    assert.strictEqual((await listar('nexgile_projects')).length, 1);
+    assert.strictEqual((await listar('nexgile_clients')).length, 1);
 
     // Con Supabase configurado, un dispositivo sin sesion no puede
     // escribir: la identidad del cliente es su cuenta real.
@@ -197,15 +313,14 @@ async function main() {
     r = await pedir(puerto, 'GET', '/privada');
     assert.strictEqual(r.status, 200);
     assert.ok(r.texto.includes('window.NEXGILE_CONFIG={backend:true'));
-    assert.ok(r.texto.includes('data-nexgile-puente-backend'));
-    assert.ok(r.texto.includes('VIGIA</span> ADMIN'), 'la privada trae la sesion VIGIA ADMIN');
+    assert.ok(r.texto.includes('Área Administrativa'), 'el panel admin nuevo se sirve en /privada');
+    assert.ok(r.texto.includes('Ingeniería en Control'), 'la privada trae la marca VIGIA');
+    assert.ok(r.texto.includes('Bitácora') && r.texto.includes('Cerrar Sesión'), 'menu del panel nuevo');
     assert.ok(r.texto.includes('Acceder al Panel'));
     assert.ok(r.texto.includes('Mantener sesión iniciada'));
     assert.ok(!r.texto.includes('window.prompt'), 'ya no pide la clave con prompt');
-    assert.ok(!r.texto.includes('if(!window.NEXGILE_CONFIG || !window.NEXGILE_CONFIG.backend) return;'),
-      'la sesion se muestra tambien al abrir el HTML suelto');
-    assert.ok(r.texto.indexOf('window.NEXGILE_CONFIG') < r.texto.indexOf('data-nexgile-puente-backend'),
-      'la configuracion debe ir antes del puente');
+    assert.ok(r.texto.indexOf('window.NEXGILE_CONFIG') < r.texto.indexOf('Control y gestión de tu plataforma VIGIA'),
+      'la configuracion del backend va antes del panel');
     r = await pedir(puerto, 'GET', '/');
     assert.strictEqual(r.status, 200);
     assert.ok(r.texto.includes('VIGIA'));
@@ -226,9 +341,60 @@ async function main() {
     assert.strictEqual(r.status, 200);
     assert.ok(r.texto.length > 1000, 'icono instalable presente');
 
-    console.log('OK: sesion VIGIA ADMIN y publica -> privada -> publica verificados.');
+    // Cobro PayPal: admin pone precios, cliente alquila y paga.
+    assert.ok((await pedir(puerto, 'GET', '/privada')).texto.includes('Cobro PayPal'),
+      'Configuracion del admin trae la opcion de cobro PayPal');
+    const publicaHtml = (await pedir(puerto, 'GET', '/')).texto;
+    assert.ok(publicaHtml.includes('Alquiler de VIGIA'),
+      'Ajustes de la publica trae el alquiler con PayPal');
+    assert.ok(!publicaHtml.includes('var Wm="\n<script>'),
+      'el alquiler no debe quedar dentro de la libreria Excel');
+    r = await pedir(puerto, 'GET', '/api/admin/salud', null, admin);
+    assert.strictEqual(r.json.paypalConfigurado, true);
+    assert.strictEqual(r.json.supabaseConfigurado, true);
+    r = await pedir(puerto, 'POST', '/api/admin/acciones', {
+      action: 'records.replace',
+      args: { collection: 'nexgile_payment_method', id: 'main', value: {
+        id: 'main', proveedor: 'PayPal', activo: true, modo: 'sandbox', moneda: 'USD',
+        correoReceptor: 'cobros@ejemplo.com',
+        planes: {
+          basico: { precio: 10, dias: 30 },
+          profesional: { precio: 25, dias: 30 },
+          empresa: { precio: 50, dias: 30 }
+        }
+      } }
+    }, admin);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    r = await pedir(puerto, 'GET', '/api/pagos/config');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.json.paypalConfigurado, true);
+    assert.strictEqual(r.json.planes.find((x) => x.id === 'profesional').precio, 25);
+    r = await pedir(puerto, 'POST', '/api/pagos/paypal/crear-orden',
+      { plan: 'profesional' }, sesion);
+    assert.strictEqual(r.status, 201, JSON.stringify(r.json));
+    assert.strictEqual(r.json.ordenId, 'ORDEN-PAYPAL-1');
+    assert.strictEqual(r.json.monto, 25);
+    r = await pedir(puerto, 'POST', '/api/pagos/paypal/capturar',
+      { ordenId: 'ORDEN-PAYPAL-1' }, sesion);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    assert.strictEqual(r.json.pago.estado, 'Completado');
+    assert.strictEqual(r.json.alquiler.plan, 'Profesional');
+    assert.ok(r.json.alquiler.vencimiento > new Date().toISOString().slice(0, 10));
+    const clientesPagados = await listar('nexgile_clients');
+    assert.strictEqual(clientesPagados[0].value.plan, 'Profesional');
+    assert.strictEqual(clientesPagados[0].value.ultimoPago.proveedor, 'PayPal');
+    const pagos = await listar('nexgile_payments');
+    assert.strictEqual(pagos.length, 1);
+    assert.strictEqual(pagos[0].value.estado, 'Completado');
+    r = await pedir(puerto, 'POST', '/api/pagos/paypal/webhook',
+      { id: 'EV-1', event_type: 'PAYMENT.CAPTURE.COMPLETED',
+        resource: { id: 'CAPTURA1', status: 'COMPLETED' } });
+    assert.strictEqual(r.status, 200);
+
+    console.log('OK: sesion VIGIA ADMIN, publica -> privada -> publica y cobro PayPal verificados.');
   } finally {
     servidor.close();
+    paypalFalso.close();
     fs.rmSync(temporal, { recursive: true, force: true });
   }
 }

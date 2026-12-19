@@ -40,13 +40,15 @@ ADMIN_PASSWORD con una contrasena tuya. ADMIN_USER viene como admin y
 ADMIN_SESSION_SECRET lo genera Render.
 
 Al terminar el despliegue abre https://tu-servicio.onrender.com/api/salud
-y verifica: ok true, baseDatos postgres, supabaseConfigurado true y
-adminConfigurado true.
+y verifica ok true y la version. El detalle de la base y la
+configuracion ya no es publico: se ve dentro de VIGIA ADMIN >
+Configuracion, donde debe decir la base PostgreSQL y su host pooler.
 
 ## 4. Prueba real completa
 
 1. Abre / y registra o inicia sesion como cliente con Supabase.
-2. Crea una obra con monto, avance y coordenadas y guardala.
+2. Crea una obra con monto, avance y coordenadas y guardala. El cliente
+   nuevo queda en Prueba gratuita por un mes.
 3. Abre /privada. Aparece VIGIA ADMIN: usuario admin y la contrasena
    ADMIN_PASSWORD de Render. Si abres el HTML suelto tambien veras la
    pantalla, pero no podras entrar hasta abrirla desde Render.
@@ -63,6 +65,16 @@ adminConfigurado true.
   verificacion local y no se sube.
 - Las fotos quedan registradas en la privada con nombre y fecha; ver la
   imagen dentro requiere Supabase Storage, siguiente paso.
-- Pagos todavia no: se conecta con las credenciales de tu cuenta.
+- Cobro PayPal: pon las credenciales Live en Render, PAYPAL_MODE=live,
+  crea el webhook de PayPal hacia /api/pagos/paypal/webhook y guarda su
+  ID en PAYPAL_WEBHOOK_ID. Los precios se ponen en VIGIA ADMIN >
+  Configuracion > Cobro PayPal.
+- Cada cliente nuevo tiene un solo mes gratis desde su primer ingreso.
+  Al vencer no puede guardar cambios hasta renovar; sus obras no se
+  borran. Para cerrar el registro de clientes nuevos pon
+  VIGIA_REGISTRO_ABIERTO=false en Render.
+- Respaldo automatico diario en la base (ultimas 3 copias). Descarga el
+  respaldo completo una vez por semana desde Configuracion > Respaldo
+  de datos y guardalo fuera de Render.
 - El plan gratis de Render duerme sin uso; el primer acceso tarda.
   Los datos no se pierden: viven en PostgreSQL de Supabase.

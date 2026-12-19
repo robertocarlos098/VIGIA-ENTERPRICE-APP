@@ -21,3 +21,17 @@ services:
         sync: false
       - key: ADMIN_SESSION_SECRET
         generateValue: true
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_CLIENT_SECRET
+        sync: false
+      - key: PAYPAL_MODE
+        value: live
+      - key: PAYPAL_WEBHOOK_ID
+        sync: false
+      - key: VIGIA_REGISTRO_ABIERTO
+        value: "true"
+      - key: RESPALDO_AUTOMATICO
+        value: "true"
+      - key: CORS_ORIGINS
+        sync: false
