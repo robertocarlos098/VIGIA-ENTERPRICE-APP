@@ -1,7 +1,8 @@
 'use strict';
-/* Prueba de lanzamiento: un solo mes gratis por cliente, vencimiento que
-   bloquea guardar, salud publica reducida, CORS cerrado, webhook PayPal
-   live sin verificar rechazado y respaldo descargable. */
+/* Prueba de lanzamiento: version Basica gratis con limites, un solo mes
+   gratis con funciones extras, al vencer baja a Basica sin perder obras,
+   salud publica reducida, CORS cerrado, webhook PayPal live sin verificar
+   rechazado y respaldo descargable. */
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -96,9 +97,11 @@ async function main() {
       { Authorization: 'Bearer token-nuevo', 'X-Vigia-Version': '0' });
     assert.strictEqual(r.status, 200, JSON.stringify(r.json));
     assert.strictEqual(r.json.acceso.enPrueba, true);
+    assert.strictEqual(r.json.acceso.nivel, 'profesional');
+    assert.strictEqual(r.json.acceso.limites.extras, true);
     assert.strictEqual(r.json.acceso.pruebaHasta, sumarUnMes(hoy));
     const clienteNuevo = await almacen.getRecord('nexgile_clients', idCliente('usuario-nuevo'));
-    assert.strictEqual(clienteNuevo.value.plan, 'Prueba gratuita');
+    assert.strictEqual(clienteNuevo.value.plan, 'Profesional · mes gratis');
     assert.strictEqual(clienteNuevo.value.expiry, sumarUnMes(hoy));
 
     /* Borrar su ficha no le regala otro mes. */
@@ -118,16 +121,42 @@ async function main() {
     }, admin);
     assert.strictEqual(r.status, 400);
 
-    /* Cliente vencido: puede leer, no guardar. */
+    /* Cliente vencido: baja a Basica gratis, conserva y guarda dentro
+       del limite; crecer por encima exige pagar los extras. */
     r = await pedir(puerto, 'GET', '/api/estado', null,
       { Authorization: 'Bearer token-vencido' });
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.json.acceso.vencido, true);
+    assert.strictEqual(r.json.acceso.nivel, 'basico');
+    assert.strictEqual(r.json.acceso.permitido, true);
+    assert.strictEqual(r.json.acceso.limites.obras, 2);
+    assert.strictEqual(r.json.acceso.limites.fotos, 20);
+    assert.strictEqual(r.json.acceso.limites.extras, false);
     assert.strictEqual(r.json.acceso.vencimiento, '2026-02-01');
-    r = await pedir(puerto, 'PUT', '/api/estado', estadoVacio,
+    const tresObras = { obras: [1, 2, 3].map((n) => ({
+      id: 'O' + n, name: 'Obra ' + n, fotos: []
+    })), entradas: [], lugares: [] };
+    r = await pedir(puerto, 'PUT', '/api/estado', tresObras,
       { Authorization: 'Bearer token-vencido', 'X-Vigia-Version': '0' });
     assert.strictEqual(r.status, 402, JSON.stringify(r.json));
-    assert.ok(r.json.error.includes('mes gratis'));
+    assert.ok(r.json.error.includes('Básica gratis'));
+    const dosObras = { obras: [1, 2].map((n) => ({
+      id: 'O' + n, name: 'Obra ' + n, fotos: []
+    })), entradas: [], lugares: [] };
+    r = await pedir(puerto, 'PUT', '/api/estado', dosObras,
+      { Authorization: 'Bearer token-vencido', 'X-Vigia-Version': '0' });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    const muchasFotos = { obras: [{ id: 'O1', name: 'Obra 1',
+      fotos: Array.from({ length: 21 }, (_, i) => ({ id: 'F' + i, src: '/api/fotos/f' + 'a'.repeat(36) }))
+    }], entradas: [], lugares: [] };
+    r = await pedir(puerto, 'PUT', '/api/estado', muchasFotos,
+      { Authorization: 'Bearer token-vencido', 'X-Vigia-Version': '1' });
+    assert.strictEqual(r.status, 402, JSON.stringify(r.json));
+    assert.ok(r.json.error.includes('20'));
+    /* La Basica no se vende: solo Profesional y Empresa. */
+    r = await pedir(puerto, 'POST', '/api/pagos/paypal/crear-orden',
+      { plan: 'basico' }, { Authorization: 'Bearer token-vencido' });
+    assert.strictEqual(r.status, 400, JSON.stringify(r.json));
 
     /* Webhook live sin PAYPAL_WEBHOOK_ID: rechazado. */
     r = await pedir(puerto, 'POST', '/api/pagos/paypal/webhook',
@@ -149,7 +178,7 @@ async function main() {
     assert.ok(Array.isArray(r.json.records.nexgile_clients));
     assert.strictEqual(r.json.records.nexgile_respaldos, undefined);
 
-    console.log('OK: mes gratis unico, vencimiento 402, salud, CORS, webhook live y respaldo.');
+    console.log('OK: basica gratis con limites, mes gratis con extras, salud, CORS, webhook live y respaldo.');
   } finally {
     servidor.close();
   }

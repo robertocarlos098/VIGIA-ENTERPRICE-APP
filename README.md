@@ -5,6 +5,12 @@ Un solo backend sirve y comunica las dos aplicaciones sin mezclarlas:
 - / area publica VIGIA. El cliente entra con su sesion de Supabase.
 - /instalar misma area publica con la opcion Instalar VIGIA. Este es
   el link para compartir con clientes y poner en la pagina web.
+- Registro de usuarios: POST /api/registro crea la cuenta confirmada
+  en Supabase desde el backend (SUPABASE_SERVICE_ROLE_KEY) y devuelve
+  la sesion. No depende del correo de confirmacion.
+- Icono de app: la pala roja de 02-Frontend/03-Compartido/icon-192.png,
+  icon-512.png e icon-maskable-512.png. Es el que se ve al instalar
+  desde el navegador y en la pestana. El logo interno no cambia.
 - /privada area privada Nexgile ConstructIQ. Primero aparece la sesion
   VIGIA ADMIN; el usuario y la contrasena se verifican en el servidor.
 - Las dos apps tienen un solo boton visible Cerrar sesion en la barra
@@ -43,7 +49,7 @@ obra, no destruye datos.
 - 05-Content-View/01-guia-despliegue.md: pasos para subir hoy.
 - 05-Content-View/02-auditoria-api-real.md: auditoria de la API real.
 - 06-Pruebas/prueba-comunicacion.js: prueba real de ida y vuelta.
-- 06-Pruebas/prueba-lanzamiento.js: mes gratis, vencimiento y respaldo.
+- 06-Pruebas/prueba-lanzamiento.js: basica gratis con limites, mes gratis con extras y respaldo.
 - 06-Pruebas/prueba-estabilidad.js: 70 ingenieros en paralelo y fotos
   fuera del estado/HTML.
 - render.yaml: despliegue en Render. Procfile y Dockerfile: Railway,
@@ -59,14 +65,22 @@ En produccion el servidor se niega a arrancar si faltan DATABASE_URL,
 SUPABASE_URL, SUPABASE_ANON_KEY o el acceso del administrador, para no
 desplegar una app a medias.
 
-## Lanzamiento: mes gratis, cobro y respaldo
+## Lanzamiento: version Basica gratis, extras, cobro y respaldo
 
-- Cada cliente nuevo tiene un solo mes gratis desde su primer ingreso,
-  guardado en el servidor. Al vencer puede ver y exportar, pero no
-  guardar cambios hasta renovar en Ajustes > Alquiler de VIGIA.
+- La version Basica es gratis siempre: 2 obras activas, 20 fotos y
+  adjuntos, bitacora y GPS.
+- Cada cliente nuevo tiene un solo mes gratis con las funciones extras
+  (Profesional) desde su primer ingreso, guardado en el servidor. Al
+  vencer baja a Basica sin perder sus obras: solo no puede crear mas
+  obras, subir mas fotos ni usar los extras hasta pagar.
+- Profesional: 15 obras, 500 fotos, cronograma y vencimientos, informe
+  diario PDF y exportacion CSV/Excel. Empresa: obras y fotos sin limite
+  practico, con todas las funciones extras.
 - El cobro es PayPal en modo live: credenciales y webhook en Render >
-  Environment, precios en VIGIA ADMIN > Configuracion > Cobro PayPal.
-  Al pagar, el alquiler se activa solo y se suma al tiempo restante.
+  Environment, precios de Profesional y Empresa en VIGIA ADMIN >
+  Configuracion > Cobro PayPal. Al pagar, el plan se activa solo y se
+  suma al tiempo restante. Los limites se aplican en pantalla y en el
+  servidor al guardar y al subir fotos.
 - Registro de clientes nuevos: VIGIA_REGISTRO_ABIERTO=true/false.
 - Respaldo automatico diario en la base (ultimas 3 copias) y descarga
   completa en Configuracion > Respaldo de datos.

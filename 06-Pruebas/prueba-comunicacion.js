@@ -9,7 +9,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const assert = require('assert');
-const { crearServidor, AlmacenArchivo, parseMonto, normalizarDatabaseUrl } = require('../01-Backend/server.js');
+const { crearServidor, AlmacenArchivo, parseMonto, normalizarDatabaseUrl,
+  registrarUsuarioSupabase } = require('../01-Backend/server.js');
 
 function pedir(puerto, metodo, ruta, cuerpo, headers) {
   return new Promise((resolve, reject) => {
@@ -84,6 +85,56 @@ async function main() {
   await new Promise((r) => paypalFalso.listen(0, '127.0.0.1', r));
   const puertoPaypal = paypalFalso.address().port;
 
+  // Supabase Auth simulado: registro por backend sin correo de confirmacion.
+  const registroVisto = { creadoConfirmado: false, confirmadoDespues: false };
+  const supabaseFalso = http.createServer((req, res) => {
+    let cuerpo = '';
+    req.on('data', (c) => { cuerpo += c; });
+    req.on('end', () => {
+      const datos = cuerpo ? JSON.parse(cuerpo) : {};
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (req.method === 'POST' && req.url === '/auth/v1/admin/users') {
+        if (datos.email === 'viejo@ejemplo.com') {
+          res.writeHead(422);
+          return res.end(JSON.stringify({ msg: 'A user with this email address has already been registered' }));
+        }
+        registroVisto.creadoConfirmado = datos.email_confirm === true;
+        return res.end(JSON.stringify({ id: 'nuevo-1', email: datos.email }));
+      }
+      if (req.method === 'GET' && req.url.startsWith('/auth/v1/admin/users')) {
+        return res.end(JSON.stringify({ users: [
+          { id: 'viejo-1', email: 'viejo@ejemplo.com', email_confirmed_at: null }
+        ] }));
+      }
+      if (req.method === 'PUT' && req.url === '/auth/v1/admin/users/viejo-1') {
+        registroVisto.confirmadoDespues = datos.email_confirm === true;
+        return res.end(JSON.stringify({ id: 'viejo-1' }));
+      }
+      if (req.method === 'POST' && req.url.startsWith('/auth/v1/token')) {
+        return res.end(JSON.stringify({
+          access_token: 'token-nuevo', refresh_token: 'refresh-nuevo', expires_in: 3600,
+          user: { id: 'nuevo-1', email: datos.email }
+        }));
+      }
+      res.writeHead(404); res.end('{}');
+    });
+  });
+  await new Promise((r) => supabaseFalso.listen(0, '127.0.0.1', r));
+  const envRegistro = {
+    SUPABASE_URL: 'http://127.0.0.1:' + supabaseFalso.address().port,
+    SUPABASE_ANON_KEY: 'anon-prueba', SUPABASE_SERVICE_ROLE_KEY: 'servicio-prueba'
+  };
+  let sesionNueva = await registrarUsuarioSupabase(envRegistro, 'nuevo@ejemplo.com', 'clave123');
+  assert.strictEqual(sesionNueva.access_token, 'token-nuevo', 'registro devuelve sesion lista');
+  assert.ok(registroVisto.creadoConfirmado, 'la cuenta se crea ya confirmada, sin correo');
+  sesionNueva = await registrarUsuarioSupabase(envRegistro, 'viejo@ejemplo.com', 'clave123');
+  assert.strictEqual(sesionNueva.access_token, 'token-nuevo', 'cuenta trabada sin confirmar entra');
+  assert.ok(registroVisto.confirmadoDespues, 'la cuenta anterior se confirma sola');
+  await assert.rejects(
+    registrarUsuarioSupabase({ SUPABASE_URL: envRegistro.SUPABASE_URL }, 'x@ejemplo.com', 'clave123'),
+    /SUPABASE_SERVICE_ROLE_KEY/, 'sin clave de servicio avisa claro');
+  supabaseFalso.close();
+
   const temporal = fs.mkdtempSync(path.join(os.tmpdir(), 'nexgile-vigia-'));
   const almacen = new AlmacenArchivo(path.join(temporal, 'datos.json'));
   await almacen.init();
@@ -115,6 +166,12 @@ async function main() {
     assert.strictEqual(r.json.supabaseConfigurado, undefined, 'salud publica no expone configuracion');
     assert.strictEqual(r.json.baseDatos, undefined, 'salud publica no expone la base');
 
+    r = await pedir(puerto, 'POST', '/api/registro',
+      { email: 'nuevo@ejemplo.com', password: 'clave123' });
+    assert.strictEqual(r.status, 503, 'sin clave de servicio el registro avisa 503');
+    r = await pedir(puerto, 'POST', '/api/registro',
+      { email: 'no-es-correo', password: 'clave123' });
+    assert.strictEqual(r.status, 400, 'correo invalido se rechaza');
     r = await pedir(puerto, 'POST', '/api/admin/login',
       { usuario: 'admin', contrasena: 'incorrecta', mantener: true });
     assert.strictEqual(r.status, 401, 'contrasena admin incorrecta debe dar 401');
@@ -325,6 +382,10 @@ async function main() {
     assert.strictEqual(r.status, 200);
     assert.ok(r.texto.includes('VIGIA'));
     assert.ok(r.texto.includes('vigia-login'), 'la publica conserva su sesion Supabase');
+    assert.ok(r.texto.includes('justify-content:flex-start;align-items:center;gap:12px'),
+      'dashboard compacto: Ajustes pegado al logo');
+    assert.ok(!r.texto.includes('<div><b>VIGIA</b><small>Control legal de obra</small></div>'),
+      'sin el texto VIGIA / Control legal de obra en el dashboard');
     r = await pedir(puerto, 'GET', '/03-Compartido/01-configuracion.js');
     assert.strictEqual(r.status, 200);
     assert.ok(r.texto.includes('supabaseUrl'));
@@ -345,6 +406,16 @@ async function main() {
     r = await pedir(puerto, 'GET', '/03-Compartido/icon-192.png');
     assert.strictEqual(r.status, 200);
     assert.ok(r.texto.length > 1000, 'icono instalable presente');
+    for (const rutaIcono of ['/03-Compartido/icon-512.png',
+      '/03-Compartido/icon-maskable-512.png', '/03-Compartido/logo-vigia.png',
+      '/favicon.ico', '/apple-touch-icon.png']) {
+      r = await pedir(puerto, 'GET', rutaIcono);
+      assert.strictEqual(r.status, 200, rutaIcono + ' se sirve');
+      assert.ok(r.texto.length > 1000, rutaIcono + ' trae su imagen');
+    }
+    r = await pedir(puerto, 'GET', '/03-Compartido/manifest.webmanifest');
+    assert.ok(r.json.icons.some((i) => i.purpose === 'maskable'),
+      'el manifiesto trae icono maskable para Android');
 
     // Seguridad: el servidor no lista carpetas ni entrega archivos internos.
     const privadaHtml = (await pedir(puerto, 'GET', '/privada')).texto;

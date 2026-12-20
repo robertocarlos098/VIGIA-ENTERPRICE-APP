@@ -42,7 +42,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '2.2.1';
+const VERSION = '2.2.7';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -433,29 +433,42 @@ async function accesoCliente(almacen, usuario, crearPrueba) {
   const estado = String((cliente && cliente.status) || 'Activo');
   const suspendido = /suspend|cancel|inactiv/i.test(estado);
   const vencido = !!vencimiento && vencimiento < hoy;
+  /* Modelo de lanzamiento: la version Basica es gratis siempre, con
+     limites. El primer mes regala las funciones extras (Profesional);
+     despues, o al vencer un pago, la cuenta baja a Basica sin perder
+     sus obras: solo no puede crecer ni usar los extras hasta pagar. */
+  const planTexto = String((cliente && cliente.plan) || '').toLowerCase();
+  const pagado = !!(cliente && (cliente.ultimoPago || cliente.activacionManual)) &&
+    !vencido;
+  let nivel = 'basico';
+  if (pagado && planTexto.includes('empresa')) nivel = 'empresa';
+  else if (pagado) nivel = 'profesional';
+  else if (gratis && !vencido) nivel = 'profesional';
+  const enPrueba = gratis && !vencido && !pagado;
+  const nombrePlan = nivel === 'empresa' ? 'Empresa'
+    : nivel === 'profesional'
+      ? (enPrueba ? 'Profesional · mes gratis' : 'Profesional')
+      : 'Básica gratis';
   return {
     clienteId, cliente, prueba,
-    enPrueba: gratis && !vencido,
+    enPrueba,
     pruebaHasta: prueba ? prueba.pruebaHasta : '',
-    plan: cliente && cliente.plan ? cliente.plan : 'Prueba gratuita',
+    plan: nombrePlan, nivel, limites: limitesPlan(nivel),
     estado, vencimiento, vencido, suspendido,
-    permitido: !suspendido && !vencido
+    permitido: !suspendido
   };
 }
 function mensajeAcceso(acceso) {
   if (acceso.suspendido) {
     return 'Tu cuenta está suspendida. Comunícate con el administrador de VIGIA.';
   }
-  if (acceso.prueba && esPlanGratis(acceso.cliente)) {
-    return 'Tu mes gratis terminó el ' + acceso.vencimiento +
-      '. Renueva en Ajustes > Alquiler de VIGIA para seguir guardando. Tus obras siguen guardadas.';
-  }
-  return 'Tu plan venció el ' + acceso.vencimiento +
-    '. Renueva en Ajustes > Alquiler de VIGIA para seguir guardando. Tus obras siguen guardadas.';
+  return 'Estás en la versión Básica gratis. Paga Profesional o Empresa ' +
+    'en Ajustes > Alquiler de VIGIA para subir más fotos y usar las funciones extras. Tus obras siguen guardadas.';
 }
 function resumenAcceso(acceso) {
   return {
-    plan: acceso.plan, enPrueba: acceso.enPrueba, pruebaHasta: acceso.pruebaHasta,
+    plan: acceso.plan, nivel: acceso.nivel, limites: acceso.limites,
+    enPrueba: acceso.enPrueba, pruebaHasta: acceso.pruebaHasta,
     vencimiento: acceso.vencimiento, vencido: acceso.vencido, permitido: acceso.permitido
   };
 }
@@ -1056,7 +1069,7 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
     id: clienteId,
     name: texto(usuario.nombre || usuario.email, 160),
     email: texto(usuario.email, 200),
-    plan: acceso.enPrueba || !previoCliente ? 'Prueba gratuita' : (previoCliente.plan || 'Básico'),
+    plan: acceso.nivel === 'basico' || acceso.enPrueba ? acceso.plan : (previoCliente.plan || acceso.plan),
     start: (previoCliente && previoCliente.start) || (acceso.prueba && acceso.prueba.inicio) || hoy,
     expiry: acceso.vencimiento || sumarUnMes(hoy),
     status: acceso.suspendido ? acceso.estado : 'Activo',
@@ -1439,7 +1452,7 @@ function pedirJson(url, headers, opciones) {
   const transporte = String(url).startsWith('http://') ? http : https;
   return new Promise((resolve, reject) => {
     const req = transporte.request(url, {
-      method: opts.method || 'GET', headers: cabeceras, timeout: 8000
+      method: opts.method || 'GET', headers: cabeceras, timeout: opts.timeout || 8000
     }, (res) => {
       let cuerpo = '';
       res.on('data', (c) => { cuerpo += c; if (cuerpo.length > 1024 * 1024) req.destroy(); });
@@ -1488,6 +1501,94 @@ function pedirBinario(url, headers, opciones) {
   });
 }
 
+/* ------------------------- registro de usuarios -------------------------
+   El registro NO va del navegador directo a Supabase: ese camino depende
+   del correo de confirmacion (SMTP de Supabase, con limite de envios) y
+   se quedaba esperando hasta dar "Supabase tardo demasiado".
+   Aqui el backend crea la cuenta ya confirmada con la clave de servicio
+   y devuelve la sesion lista: el usuario entra de una vez, sin correo.
+   Si la cuenta ya existia sin confirmar por un intento anterior, se
+   confirma y se intenta entrar con la contrasena escrita. */
+async function registrarUsuarioSupabase(env, correo, contrasena) {
+  const e = env || {};
+  const url = String(e.SUPABASE_URL || '').replace(/\/+$/, '');
+  const servicio = String(e.SUPABASE_SERVICE_ROLE_KEY || e.SUPABASE_SECRET_KEY || '').trim();
+  const anon = String(e.SUPABASE_ANON_KEY || '').trim();
+  if (!url || !servicio) {
+    throw new ErrorHttp(503, 'Falta SUPABASE_SERVICE_ROLE_KEY en Render para registrar sin esperar el correo de confirmacion.');
+  }
+  const cabecerasAdmin = { apikey: servicio, Authorization: 'Bearer ' + servicio };
+  let creado = null;
+  for (let intento = 1; intento <= 2 && !creado; intento += 1) {
+    let r;
+    try {
+      r = await pedirJson(url + '/auth/v1/admin/users', cabecerasAdmin, {
+        method: 'POST', timeout: 20000,
+        body: {
+          email: correo, password: contrasena, email_confirm: true,
+          user_metadata: { nombre: correo.split('@')[0] }
+        }
+      });
+    } catch (err) {
+      if (intento < 2) { await new Promise((res) => setTimeout(res, 700)); continue; }
+      break;
+    }
+    const datos = r.datos || {};
+    const textoError = String(datos.msg || datos.message || datos.error_description || datos.error || '');
+    if (r.status === 200 || r.status === 201) { creado = datos; break; }
+    if (/already.*(registered|exists)|email.*exists|duplicate/i.test(textoError)) {
+      creado = { yaExistia: true };
+      break;
+    }
+    if (/password/i.test(textoError)) {
+      throw new ErrorHttp(400, 'La contrasena es muy corta o debil. Usa al menos 6 caracteres.');
+    }
+    if (/email/i.test(textoError) && r.status < 500) {
+      throw new ErrorHttp(400, 'Ese correo no es valido para Supabase. Revisalo y vuelve a probar.');
+    }
+    if ((r.status === 429 || r.status >= 500) && intento < 2) {
+      await new Promise((res) => setTimeout(res, 700));
+      continue;
+    }
+    throw new ErrorHttp(502, 'Supabase rechazo el registro (' + r.status + '). Intenta otra vez en unos segundos.');
+  }
+  if (!creado) {
+    throw new ErrorHttp(502, 'Supabase no respondio al registrar. Espera unos segundos e inicia sesion; si no entra, intenta registrarte otra vez.');
+  }
+  if (creado.yaExistia) {
+    /* Cuenta de un intento anterior que quedo sin confirmar: se confirma
+       para que no quede trabada esperando un correo que no llego. */
+    try {
+      const lista = await pedirJson(url + '/auth/v1/admin/users?page=1&per_page=1000',
+        cabecerasAdmin, { timeout: 20000 });
+      const usuarios = lista.datos && Array.isArray(lista.datos.users) ? lista.datos.users : [];
+      const previo = usuarios.find((u) => String(u.email || '').toLowerCase() === correo);
+      if (previo && previo.id && !previo.email_confirmed_at) {
+        await pedirJson(url + '/auth/v1/admin/users/' + encodeURIComponent(previo.id),
+          cabecerasAdmin, { method: 'PUT', timeout: 20000, body: { email_confirm: true } });
+      }
+    } catch (err) { /* si no se pudo confirmar, el login de abajo lo dira */ }
+  }
+  let sesion;
+  try {
+    sesion = await pedirJson(url + '/auth/v1/token?grant_type=password',
+      { apikey: anon || servicio },
+      { method: 'POST', timeout: 20000, body: { email: correo, password: contrasena } });
+  } catch (err) {
+    return { ok: true, creado: true };
+  }
+  if (sesion.status === 200 && sesion.datos && sesion.datos.access_token) {
+    const datos = sesion.datos;
+    if (!datos.expires_at && datos.expires_in) {
+      datos.expires_at = Math.floor(Date.now() / 1000) + Number(datos.expires_in);
+    }
+    return datos;
+  }
+  if (creado.yaExistia) {
+    throw new ErrorHttp(409, 'Ese correo ya esta registrado. Inicia sesion con tu contrasena.');
+  }
+  return { ok: true, creado: true };
+}
 function crearValidadorSupabase(env) {
   const cache = new Map();
   return async function validar(token) {
@@ -1707,10 +1808,47 @@ function leerHtml(ruta) {
 
 /* ------------------------- cobro PayPal (alquiler) ------------------------- */
 const PLANES_ALQUILER = [
-  { id: 'basico', nombre: 'Básico' },
-  { id: 'profesional', nombre: 'Profesional' },
-  { id: 'empresa', nombre: 'Empresa' }
+  { id: 'basico', nombre: 'Básica', gratis: true,
+    limites: { obras: 2, fotos: 20, extras: false },
+    descripcion: 'Gratis: 2 obras, 20 fotos, bitácora y GPS.' },
+  { id: 'profesional', nombre: 'Profesional',
+    limites: { obras: 15, fotos: 500, extras: true },
+    descripcion: '15 obras, 500 fotos, cronograma, informe PDF y exportación CSV.' },
+  { id: 'empresa', nombre: 'Empresa',
+    limites: { obras: 500, fotos: 20000, extras: true },
+    descripcion: 'Obras y fotos sin límite práctico, con todas las funciones extras.' }
 ];
+function limitesPlan(nivel) {
+  const plan = PLANES_ALQUILER.find((x) => x.id === nivel) || PLANES_ALQUILER[0];
+  return Object.assign({}, plan.limites);
+}
+function contarUsoEstado(estado) {
+  const obras = Array.isArray(estado && estado.obras) ? estado.obras : [];
+  let fotos = 0;
+  for (const obra of obras) {
+    if (!esObjeto(obra)) continue;
+    fotos += (Array.isArray(obra.fotos) ? obra.fotos : []).length;
+    fotos += (Array.isArray(obra.incidencias) ? obra.incidencias : [])
+      .filter((x) => esObjeto(x) && esObjeto(x.foto)).length;
+    fotos += (Array.isArray(obra.evidencias) ? obra.evidencias : [])
+      .filter((x) => esObjeto(x) && esObjeto(x.adjunto)).length;
+  }
+  fotos += (Array.isArray(estado && estado.entradas) ? estado.entradas : [])
+    .filter((x) => esObjeto(x) && esObjeto(x.adjunto)).length;
+  return {
+    obras: obras.filter((o) => esObjeto(o) && !o.archivada).length,
+    fotos
+  };
+}
+function mensajeLimite(acceso, uso) {
+  const lim = acceso.limites;
+  if (uso.obras > lim.obras) {
+    return 'Tu versión ' + acceso.plan + ' permite ' + lim.obras +
+      ' obras activas. Paga Profesional o Empresa en Ajustes > Alquiler de VIGIA para crear más obras.';
+  }
+  return 'Tu versión ' + acceso.plan + ' permite ' + lim.fotos +
+    ' fotos y adjuntos. Paga Profesional o Empresa en Ajustes > Alquiler de VIGIA para subir más fotos y usar las funciones extras.';
+}
 function configCobroDefecto() {
   return {
     id: 'main', proveedor: 'PayPal', activo: true, modo: 'sandbox',
@@ -1799,9 +1937,10 @@ function configCobroPublica(env, config) {
     paypalConfigurado: paypalConfigurado(env),
     clientId: paypalConfigurado(env) ? String(env.PAYPAL_CLIENT_ID).trim() : '',
     planes: PLANES_ALQUILER.map((plan) => ({
-      id: plan.id, nombre: plan.nombre,
-      precio: config.planes[plan.id].precio,
-      dias: config.planes[plan.id].dias
+      id: plan.id, nombre: plan.nombre, gratis: !!plan.gratis,
+      limites: plan.limites, descripcion: plan.descripcion,
+      precio: plan.gratis ? 0 : config.planes[plan.id].precio,
+      dias: plan.gratis ? 0 : config.planes[plan.id].dias
     }))
   };
 }
@@ -2077,6 +2216,25 @@ function crearServidor(opciones) {
           ok: true, servicio: 'Nexgile + VIGIA', version: VERSION, hora: ahora()
         });
       }
+      if (ruta === '/api/registro' && req.method === 'POST') {
+        /* Registro por el backend: crea la cuenta confirmada en Supabase
+           y devuelve la sesion. Sin esperar correo de confirmacion. */
+        if (String(env.VIGIA_REGISTRO_ABIERTO || '').toLowerCase() === 'false') {
+          throw new ErrorHttp(403, 'El registro esta cerrado por ahora. Si ya tienes cuenta, inicia sesion.');
+        }
+        limitar(req, 'registro', 12);
+        const cuerpo = await leerJson(req);
+        const correo = texto(cuerpo.email, 200).trim().toLowerCase();
+        const contrasena = String(cuerpo.password || '');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+          throw new ErrorHttp(400, 'Escribe un correo completo y valido.');
+        }
+        if (contrasena.length < 6) {
+          throw new ErrorHttp(400, 'La contrasena debe tener al menos 6 caracteres.');
+        }
+        limitar(req, 'registro:' + correo, 6);
+        return responder(res, 200, await registrarUsuarioSupabase(env, correo, contrasena));
+      }
       if (ruta === '/api/admin/salud' && req.method === 'GET') {
         const sesion = await exigirAdmin(req);
         return responder(res, 200, {
@@ -2173,8 +2331,13 @@ function crearServidor(opciones) {
           fs.readFileSync(path.join(RAIZ, '02-Frontend', '03-Compartido', 'service-worker.js'), 'utf8'),
           { 'Content-Type': 'application/javascript; charset=utf-8', 'Service-Worker-Allowed': '/' });
       }
-      if (ruta === '/03-Compartido/icon-192.png' || ruta === '/03-Compartido/icon-512.png') {
-        const icono = ruta.endsWith('512.png') ? 'icon-512.png' : 'icon-192.png';
+      if (ruta === '/03-Compartido/icon-192.png' || ruta === '/03-Compartido/icon-512.png' ||
+          ruta === '/03-Compartido/icon-maskable-512.png' ||
+          ruta === '/03-Compartido/logo-vigia.png' ||
+          ruta === '/favicon.ico' || ruta === '/apple-touch-icon.png') {
+        const icono = ruta.endsWith('icon-maskable-512.png') ? 'icon-maskable-512.png'
+          : ruta.endsWith('logo-vigia.png') ? 'logo-vigia.png'
+          : ruta.endsWith('512.png') ? 'icon-512.png' : 'icon-192.png';
         return responder(res, 200,
           fs.readFileSync(path.join(RAIZ, '02-Frontend', '03-Compartido', icono)),
           { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
@@ -2201,6 +2364,9 @@ function crearServidor(opciones) {
         if (!config.activo) throw new ErrorHttp(503, 'El cobro por PayPal esta desactivado en Configuracion.');
         const plan = PLANES_ALQUILER.find((x) => x.id === String(cuerpo.plan || '').toLowerCase());
         if (!plan) throw new ErrorHttp(400, 'Plan de alquiler no valido.');
+        if (plan.gratis) {
+          throw new ErrorHttp(400, 'La version Basica es gratis. Elige Profesional o Empresa para las funciones extras.');
+        }
         const precio = config.planes[plan.id].precio;
         const dias = config.planes[plan.id].dias;
         if (!(precio > 0)) throw new ErrorHttp(503, 'El precio del plan ' + plan.nombre + ' todavia no esta puesto en Configuracion > Cobro PayPal.');
@@ -2361,7 +2527,13 @@ function crearServidor(opciones) {
           throw new ErrorHttp(400, 'Falta el archivo en formato imagen o PDF.');
         }
         const acceso = await accesoCliente(almacen, usuario, true);
-        if (!acceso.permitido) throw new ErrorHttp(402, mensajeAcceso(acceso));
+        if (!acceso.permitido) throw new ErrorHttp(403, mensajeAcceso(acceso));
+        const estadoActual = await almacen.getEstado(usuario.id).catch(() => null);
+        if (contarUsoEstado(estadoActual && estadoActual.estado).fotos >=
+            acceso.limites.fotos) {
+          throw new ErrorHttp(402, mensajeLimite(acceso,
+            { obras: 0, fotos: acceso.limites.fotos + 1 }));
+        }
         const guardada = await guardarArchivo(almacen, env, usuario, {
           clave: texto(cuerpo.clave, 240) || crypto.randomUUID(),
           obraId: texto(cuerpo.obraId, 120),
@@ -2399,7 +2571,19 @@ function crearServidor(opciones) {
           throw new ErrorHttp(413, 'El estado supera el tamano permitido.');
         }
         const acceso = await accesoCliente(almacen, usuario, true);
-        if (!acceso.permitido) throw new ErrorHttp(402, mensajeAcceso(acceso));
+        if (!acceso.permitido) throw new ErrorHttp(403, mensajeAcceso(acceso));
+        const usoNuevo = contarUsoEstado(estado);
+        if (usoNuevo.obras > acceso.limites.obras ||
+            usoNuevo.fotos > acceso.limites.fotos) {
+          const anterior = await almacen.getEstado(usuario.id).catch(() => null);
+          const usoAnterior = contarUsoEstado(anterior && anterior.estado);
+          /* Quien ya tenia mas datos conserva todo y puede editar; el
+             limite frena crecer por encima de lo que ya tenia. */
+          if (usoNuevo.obras > Math.max(acceso.limites.obras, usoAnterior.obras) ||
+              usoNuevo.fotos > Math.max(acceso.limites.fotos, usoAnterior.fotos)) {
+            throw new ErrorHttp(402, mensajeLimite(acceso, usoNuevo));
+          }
+        }
         const mapaArchivos = {};
         const archivosExtraidos = await extraerArchivosDelEstado(almacen, env, usuario, estado, mapaArchivos);
         const versionEsperada = numero(req.headers['x-vigia-version'], 0);
@@ -2534,5 +2718,5 @@ module.exports = {
   sumarUnMes, accesoCliente, crearRespaldo, datosRespaldo,
   extraerFotosDelEstado, guardarFoto, extraerArchivosDelEstado, guardarArchivo,
   aplicarUrlsArchivo, extraerArchivoDeDocumento, obtenerArchivo,
-  configStorage, supabaseStorageConfigurado, VERSION
+  configStorage, supabaseStorageConfigurado, registrarUsuarioSupabase, VERSION
 };

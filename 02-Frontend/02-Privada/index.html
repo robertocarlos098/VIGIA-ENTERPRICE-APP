@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VIGIA · Área Administrativa</title>
-<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png">
-<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png">
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=2.2.7">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=2.2.7">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -64,7 +64,7 @@ nav button.activo{background:var(--rojo);font-weight:700}
 .salir{border-top:1px solid rgba(255,255,255,.14);padding:14px 0 22px}
 main{margin-left:216px;min-height:100vh;display:flex;flex-direction:column}
 .barra{background:#fff;border-bottom:1px solid var(--borde);display:flex;align-items:center;gap:14px;padding:10px 22px;position:sticky;top:0;z-index:10}
-.barra .hamb{background:none;border:0;font-size:22px;line-height:1}
+.barra .hamb svg,.campana svg{width:20px;height:20px;display:block}.hamb{background:none;border:0;font-size:22px;line-height:1}
 .barra .derecha{margin-left:auto;display:flex;align-items:center;gap:20px}
 .campana{position:relative;background:none;border:0;font-size:21px}
 .campana b{position:absolute;top:-7px;right:-9px;background:var(--rojo);color:#fff;font-size:10px;min-width:17px;height:17px;border-radius:99px;display:flex;align-items:center;justify-content:center;padding:0 4px}
@@ -80,7 +80,7 @@ main{margin-left:216px;min-height:100vh;display:flex;flex-direction:column}
 .tarjetas{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
 .tarjeta{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:17px;box-shadow:0 2px 8px rgba(16,24,40,.04)}
 .tarjeta .fila{display:flex;align-items:center;gap:18px}
-.tarjeta .icono{font-size:30px;line-height:1}
+.tarjeta .icono{font-size:30px;line-height:1;color:#374151}.tarjeta .icono svg{width:32px;height:32px;display:block}
 .tarjeta .num{font-size:25px;font-weight:800;line-height:1}
 .tarjeta .eti{color:#4b5563;font-size:13px;margin-top:5px}
 .barrita{height:4px;background:#eceef1;border-radius:99px;margin-top:13px;overflow:hidden}
@@ -100,7 +100,7 @@ main{margin-left:216px;min-height:100vh;display:flex;flex-direction:column}
 .acciones{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:14px}
 .accion{background:#fff;border:1px solid var(--borde);border-radius:11px;padding:17px 10px;font-size:14px;font-weight:700;line-height:1.35}
 .accion:hover{border-color:var(--rojo);color:var(--rojo)}
-.accion .icono{display:block;font-size:27px;margin-bottom:7px;font-weight:400}
+.accion .icono{display:block;font-size:27px;margin-bottom:7px;font-weight:400}.accion .icono svg{width:28px;height:28px;margin:0 auto}
 .sistema{background:#fff;border:1px solid var(--borde);border-radius:12px;padding:15px 19px;display:flex;align-items:center;gap:16px}
 .sistema .ok{width:38px;height:38px;border-radius:50%;background:#16a34a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
 .sistema .ok.mal{background:var(--rojo)}
@@ -197,7 +197,7 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
 <section id="login">
   <form class="login-caja" id="form-login">
     <div class="login-top">
-      <img class="logo-vigia" src="../03-Compartido/icon-512.png" alt="VIGIA · Control Legal de Obra">
+      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png" alt="VIGIA · Control Legal de Obra">
       <h1>ADMINISTRACIÓN <span>DE VIGIA</span></h1>
       <p>Panel de Administración</p>
     </div>
@@ -233,10 +233,10 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
   </aside>
   <main>
     <div class="barra">
-      <button class="hamb" id="btn-actualizar" title="Actualizar datos">☰</button>
+      <button class="hamb" id="btn-actualizar" title="Actualizar datos" aria-label="Actualizar datos"></button>
       <div class="derecha">
         <div class="desplegable">
-          <button class="campana" id="campana" title="Notificaciones">🔔<b id="campana-num" style="display:none">0</b></button>
+          <button class="campana" id="campana" title="Notificaciones" aria-label="Notificaciones"><span id="campana-icono"></span><b id="campana-num" style="display:none">0</b></button>
           <div class="menu-flotante" id="panel-notificaciones"></div>
         </div>
         <div class="desplegable">
@@ -281,6 +281,15 @@ var MENU = [
  ['reportes','Reportes'],['configuracion','Configuración']
 ];
 
+var ICONO={
+ proyectos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+ inventario:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>',
+ equipos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 16a8 8 0 0 1 6-7.7V6h4v2.3A8 8 0 0 1 20 16"/><path d="M2 16h20v3H2z"/></svg>',
+ personal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.5a3.5 3.5 0 0 1 0 6.4M18.5 15.4c1.6.7 2.7 2.2 3 4.6"/></svg>',
+ reportes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
+ actualizar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4"/></svg>',
+ campana:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>'
+};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function dinero(n){return 'RD$ '+Number(n||0).toLocaleString('es-DO',{maximumFractionDigits:0})}
 function aviso(t){var a=document.getElementById('aviso');a.textContent=t;a.style.display='block';setTimeout(function(){a.style.display='none'},3400)}
@@ -399,20 +408,20 @@ function pendientes(){
 function encabezado(titulo,sub){
  var f=fechaHora();
  return '<div class="encabezado"><div><h2>'+esc(titulo)+'</h2><p>'+esc(sub)+'</p></div>'+
- '<div class="fecha"><b>📅 '+f.fecha+'</b>'+f.hora+'</div></div>';
+ '<div class="fecha"><b>'+f.fecha+'</b>'+f.hora+'</div></div>';
 }
 
 function notificaciones(){
  var items=[];
  datos.documentos.forEach(function(d){var v=d.value;
-  if(v.type==='Incidencia')items.push({icono:'⚠️',color:'#e30613',titulo:'Incidencia: '+v.name,
+  if(v.type==='Incidencia')items.push({icono:'!',color:'#e30613',titulo:'Incidencia: '+v.name,
    detalle:nombreProyecto(v.project),fecha:d.updated_at||v.date,proyecto:v.project});
-  else if(/pendiente/i.test(v.status||''))items.push({icono:'🕐',color:'#f59e0b',titulo:'Pendiente: '+v.name,
+  else if(/pendiente/i.test(v.status||''))items.push({icono:'P',color:'#f59e0b',titulo:'Pendiente: '+v.name,
    detalle:nombreProyecto(v.project)+' · '+v.type,fecha:d.updated_at||v.date,proyecto:v.project});
-  else if(v.type==='Foto')items.push({icono:'📷',color:'#0ea5e9',titulo:'Foto nueva: '+v.name,
+  else if(v.type==='Foto')items.push({icono:'F',color:'#0ea5e9',titulo:'Foto nueva: '+v.name,
    detalle:nombreProyecto(v.project),fecha:d.updated_at||v.date,proyecto:v.project});
  });
- datos.clientes.forEach(function(c){items.push({icono:'👥',color:'#8b5cf6',
+ datos.clientes.forEach(function(c){items.push({icono:'C',color:'#8b5cf6',
   titulo:'Cliente conectado: '+(c.value.name||c.value.email),detalle:'App pública',fecha:c.updated_at,proyecto:null})});
  return items.sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''))}).slice(0,12);
 }
@@ -447,9 +456,9 @@ function pintarMenuUsuario(){
  document.getElementById('menu-usuario').innerHTML=
   '<div class="cab"><b>'+esc(sesionInfo.usuario)+'</b><span>Administrador · sesión activa'+
   (sesionInfo.expiraEn?' hasta '+esc(String(sesionInfo.expiraEn).slice(0,16).replace('T',' ')):'')+'</span></div>'+
-  '<button id="mu-config">⚙️ Configuración</button>'+
-  '<button id="mu-actualizar">🔄 Actualizar datos</button>'+
-  '<button id="mu-salir">🚪 Cerrar Sesión</button>';
+  '<button id="mu-config">Configuración</button>'+
+  '<button id="mu-actualizar">Actualizar datos</button>'+
+  '<button id="mu-salir">Cerrar Sesión</button>';
  document.getElementById('mu-config').onclick=function(){cerrarFlotantes();vista='configuracion';pintar()};
  document.getElementById('mu-actualizar').onclick=function(){cerrarFlotantes();
   cargar().then(function(){aviso('Datos actualizados.')}).catch(function(e){aviso(e.message)})};
@@ -459,6 +468,10 @@ function cerrarFlotantes(){
  document.querySelectorAll('.menu-flotante').forEach(function(m){m.classList.remove('abierto')});
 }
 function pintarMenu(){
+ var ba=document.getElementById('btn-actualizar');
+ if(ba&&!ba.innerHTML)ba.innerHTML=ICONO.actualizar;
+ var ci=document.getElementById('campana-icono');
+ if(ci&&!ci.innerHTML)ci.innerHTML=ICONO.campana;
  document.getElementById('menu').innerHTML=MENU.map(function(m){
   return '<button data-vista="'+m[0]+'" class="'+(vista===m[0]?'activo':'')+'">'+ICONOS[m[0]]+'<span>'+m[1]+'</span></button>';
  }).join('');
@@ -477,19 +490,19 @@ function pintar(){
 }
 function actividadReciente(){
  var items=[];
- datos.proyectos.forEach(function(p){items.push({icono:'📁',color:'#2563eb',titulo:'Proyecto recibido',
+ datos.proyectos.forEach(function(p){items.push({icono:'P',color:'#2563eb',titulo:'Proyecto recibido',
   detalle:p.value.name,fecha:p.updated_at||p.value.date})});
  datos.documentos.forEach(function(d){var v=d.value;
-  var mapa={Foto:['📷','#0ea5e9','Foto recibida'],Equipo:['🦺','#16a34a','Equipo registrado'],
-   Herramienta:['🔧','#16a34a','Herramienta registrada'],'Almacén':['📦','#f59e0b','Inventario actualizado'],
-   Incidencia:['⚠️','#e30613','Incidencia reportada'],Evidencia:['✅','#f97316','Bitácora actualizada'],
-   Nota:['📝','#8b5cf6','Nota de obra']};
-  var m=mapa[v.type]||['📄','#64748b','Documento recibido'];
+  var mapa={Foto:['F','#0ea5e9','Foto recibida'],Equipo:['E','#16a34a','Equipo registrado'],
+   Herramienta:['H','#16a34a','Herramienta registrada'],'Almacén':['A','#f59e0b','Inventario actualizado'],
+   Incidencia:['!','#e30613','Incidencia reportada'],Evidencia:['B','#f97316','Bitácora actualizada'],
+   Nota:['N','#8b5cf6','Nota de obra']};
+  var m=mapa[v.type]||['D','#64748b','Documento recibido'];
   items.push({icono:m[0],color:m[1],titulo:m[2],detalle:v.name+' · '+nombreProyecto(v.project),fecha:d.updated_at||v.date});
  });
- datos.tareas.forEach(function(t){items.push({icono:'📋',color:'#f97316',titulo:'Bitácora actualizada',
+ datos.tareas.forEach(function(t){items.push({icono:'B',color:'#f97316',titulo:'Bitácora actualizada',
   detalle:t.value.title||'Entrada de bitácora',fecha:t.updated_at||t.value.date})});
- datos.clientes.forEach(function(c){items.push({icono:'👥',color:'#8b5cf6',titulo:'Cliente conectado',
+ datos.clientes.forEach(function(c){items.push({icono:'C',color:'#8b5cf6',titulo:'Cliente conectado',
   detalle:c.value.name||c.value.email,fecha:c.updated_at})});
  return items.sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''))}).slice(0,5);
 }
@@ -508,20 +521,20 @@ function vDashboard(){
  var enLinea=!!(salud&&salud.ok);
  return encabezado('Área Administrativa','Control y gestión de tu plataforma VIGIA')+
  '<div class="tarjetas">'+
-  tarjeta('📁',activos,'Proyectos Activos',true)+tarjeta('💼',inventario,'Inventario Total')+
-  tarjeta('⛑️',equipos,'Equipos en Uso')+tarjeta('👥',miembros,'Miembros del Equipo')+
+  tarjeta(ICONO.proyectos,activos,'Proyectos Activos',true)+tarjeta(ICONO.inventario,inventario,'Inventario Total')+
+  tarjeta(ICONO.equipos,equipos,'Equipos en Uso')+tarjeta(ICONO.personal,miembros,'Miembros del Equipo')+
  '</div><div class="columnas">'+
- '<div class="caja"><h3><span class="rojo">📈</span> Actividad Reciente'+
+ '<div class="caja"><h3><span class="rojo"></span> Actividad Reciente'+
  '<button class="ver-todo" data-ir="bitacora">Ver Todo →</button></h3>'+
  (act.length?act.map(function(a){
    return '<div class="actividad"><div class="circulo" style="background:'+a.color+'">'+a.icono+'</div>'+
    '<div><b>'+esc(a.titulo)+'</b><span>'+esc(a.detalle)+'</span></div><time>'+hace(a.fecha)+'</time></div>';
   }).join(''):'<p class="vacio">Todavía no llega actividad de la app pública.</p>')+
  '</div><div class="caja"><h3><span class="rojo">★</span> Acciones Rápidas</h3><div class="acciones">'+
- '<button class="accion" data-ir="proyectos"><span class="icono">📁</span>Gestionar<br>Proyectos</button>'+
- '<button class="accion" data-ir="inventario"><span class="icono">📦</span>Ver Inventario</button>'+
- '<button class="accion" data-ir="equipos"><span class="icono">⛑️</span>Equipos de Trabajo</button>'+
- '<button class="accion" data-ir="reportes"><span class="icono">📊</span>Generar Reporte</button>'+
+ '<button class="accion" data-ir="proyectos"><span class="icono">'+ICONO.proyectos+'</span>Gestionar<br>Proyectos</button>'+
+ '<button class="accion" data-ir="inventario"><span class="icono">'+ICONO.inventario+'</span>Ver Inventario</button>'+
+ '<button class="accion" data-ir="equipos"><span class="icono">'+ICONO.equipos+'</span>Equipos de Trabajo</button>'+
+ '<button class="accion" data-ir="reportes"><span class="icono">'+ICONO.reportes+'</span>Generar Reporte</button>'+
  '</div></div></div>'+
  '<div class="sistema"><div class="ok'+(enLinea?'':' mal')+'">'+(enLinea?'✓':'!')+'</div>'+
  '<div><b>'+(enLinea?'Sistema en línea':'Sistema sin conexión')+'</b><span>'+
@@ -555,7 +568,7 @@ function vProyectos(){
   if(r)detalle=detalleProyecto(r);
  }
  return encabezado('Proyectos','Medición y control de cada obra recibida de la app pública')+
- '<div class="caja" style="margin-bottom:16px"><h3>➕ Nuevo proyecto</h3><div class="formulario">'+
+ '<div class="caja" style="margin-bottom:16px"><h3>Nuevo proyecto</h3><div class="formulario">'+
  '<label>Nombre<input id="np-nombre" placeholder="Nombre de la obra"></label>'+
  '<label>Cliente<input id="np-cliente" list="lista-clientes" placeholder="Cliente"><datalist id="lista-clientes">'+opcionesCliente()+'</datalist></label>'+
  '<label>Zona<input id="np-zona" placeholder="Ciudad / zona"></label>'+
@@ -576,7 +589,7 @@ function detalleProyecto(r){
  var fotos=docs.filter(function(d){return d.value.type==='Foto'&&d.value.src&&d.value.formato!=='PDF'&&d.value.mime!=='application/pdf'});
  var otros=docs.filter(function(d){return !(d.value.type==='Foto'&&d.value.src&&d.value.formato!=='PDF'&&d.value.mime!=='application/pdf')});
  var gps=datos.gps.find(function(g){return g.value.project===p.id});
- return '<div class="caja" style="margin-top:20px"><h3>📁 '+esc(p.name)+
+ return '<div class="caja" style="margin-top:20px"><h3>'+esc(p.name)+
  '<button class="ver-todo" id="cerrar-detalle">Cerrar ✕</button></h3>'+
  '<p style="color:var(--gris);margin-top:6px">'+esc(p.client||'')+' · '+esc(p.region||p.location||'')+
  (p.manager?' · Responsable: '+esc(p.manager):'')+
@@ -606,12 +619,12 @@ function detalleProyecto(r){
  '<label>Estado<select id="subir-estado"><option>Pendiente</option><option>En Revisión</option><option>Aprobado</option><option>Recibida</option></select></label>'+
  '<label>Nota<input id="subir-nota" placeholder="Descripción breve"></label>'+
  '<button class="btn primario" id="subir-documento">Subir a la obra</button></div>'+
- '<h3 style="margin-top:22px">📷 Fotos de la obra ('+fotos.length+')</h3>'+
+ '<h3 style="margin-top:22px">Fotos de la obra ('+fotos.length+')</h3>'+
  (fotos.length?'<div class="galeria">'+fotos.map(function(d){var v=d.value;
    return '<figure><img src="'+v.src+'" alt="'+esc(v.name)+'" data-foto="'+esc(d.id)+'"><figcaption><b>'+esc(v.name)+
    '</b>'+esc(v.formato||'JPG')+' · '+esc(v.size||'')+' · '+esc(v.date||'')+'</figcaption></figure>'}).join('')+'</div>'
   :'<p class="vacio">Esta obra todavía no tiene fotos.</p>')+
- '<h3 style="margin-top:26px">📄 Documentos y control ('+otros.length+')</h3>'+
+ '<h3 style="margin-top:26px">Documentos y control ('+otros.length+')</h3>'+
  tablaDocumentos(otros)+'</div>';
 }
 function tablaDocumentos(lista){
@@ -638,7 +651,7 @@ function vBitacora(){
   titulo:d.value.name,detalle:nombreProyecto(d.value.project)+' · '+d.value.type,estado:d.value.status,tipo:d.value.type,coleccion:'nexgile_documents',id:d.id})});
  items.sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''))});
  return encabezado('Bitácora','Entradas, evidencias, notas e incidencias de todas las obras')+
- '<div class="caja" style="margin-bottom:16px"><h3>➕ Nueva entrada de bitácora</h3><div class="formulario">'+
+ '<div class="caja" style="margin-bottom:16px"><h3>Nueva entrada de bitácora</h3><div class="formulario">'+
  '<label>Proyecto<select id="nb-proyecto">'+opcionesProyecto()+'</select></label>'+
  '<label>Entrada<input id="nb-titulo" placeholder="Qué se hizo / se revisó"></label>'+
  '<label>Responsable<input id="nb-responsable" placeholder="Responsable"></label>'+
@@ -648,7 +661,7 @@ function vBitacora(){
  '<p class="mini">Si el proyecto vino de la pública, la entrada también llega a la bitácora del cliente.</p></div>'+
  '<div class="caja">'+(items.length?items.map(function(i){
   return '<div class="actividad"><div class="circulo" style="background:'+
-  (i.tipo==='Incidencia'?'#e30613':'#f97316')+'">'+(i.tipo==='Incidencia'?'⚠️':'📋')+'</div>'+
+  (i.tipo==='Incidencia'?'#e30613':'#f97316')+'">'+(i.tipo==='Incidencia'?'!':'B')+'</div>'+
   '<div><b>'+esc(i.titulo)+'</b><span>'+esc(i.detalle)+'</span></div>'+
   '<div style="margin-left:auto;display:flex;gap:12px;align-items:center">'+badgeEstado(i.estado)+
   '<time>'+hace(i.fecha)+'</time><button class="btn peligro" data-borrar="'+i.coleccion+'|'+esc(i.id)+'">Borrar</button></div></div>'}).join('')
@@ -657,19 +670,19 @@ function vBitacora(){
 function vInventario(){
  var lista=docsDe(['Almacén','Herramienta']);
  return encabezado('Inventario','Materiales de almacén y herramientas por obra')+
- '<div class="caja" style="margin-bottom:16px"><h3>➕ Nuevo registro de inventario</h3><div class="formulario">'+
+ '<div class="caja" style="margin-bottom:16px"><h3>Nuevo registro de inventario</h3><div class="formulario">'+
  '<label>Proyecto<select id="ni-proyecto">'+opcionesProyecto()+'</select></label>'+
  '<label>Material / herramienta<input id="ni-nombre" placeholder="Ej. Cemento x50 fundas"></label>'+
  '<label>Tipo<select id="ni-tipo"><option>Almacén</option><option>Herramienta</option></select></label>'+
  '<label>Estado<select id="ni-estado"><option>Recibido</option><option>Buena</option><option>Pendiente</option><option>Alta</option><option>Media</option><option>Baja</option></select></label>'+
  '<button class="btn primario" id="crear-inventario">Guardar registro</button></div></div>'+
- '<div class="caja"><h3>📦 Inventario Total: '+lista.length+' registro(s)</h3><div style="height:14px"></div>'+
+ '<div class="caja"><h3>Inventario Total: '+lista.length+' registro(s)</h3><div style="height:14px"></div>'+
  tablaDocumentos(lista)+'</div>';
 }
 function vEquipos(){
  var lista=docsDe(['Equipo','Herramienta']);
  return encabezado('Equipos','Equipos de trabajo y herramientas en uso')+
- '<div class="caja" style="margin-bottom:16px"><h3>➕ Nuevo equipo / herramienta</h3><div class="formulario">'+
+ '<div class="caja" style="margin-bottom:16px"><h3>Nuevo equipo / herramienta</h3><div class="formulario">'+
  '<label>Proyecto<select id="ne-proyecto">'+opcionesProyecto()+'</select></label>'+
  '<label>Equipo / herramienta<input id="ne-nombre" placeholder="Ej. Cuadrilla A · Estructura"></label>'+
  '<label>Tipo<select id="ne-tipo"><option>Equipo</option><option>Herramienta</option></select></label>'+
@@ -681,7 +694,7 @@ function vEquipos(){
 function vPersonal(){
  var equipos=docsDe(['Equipo']);
  return encabezado('Personal','Clientes conectados y equipos de trabajo')+
- '<div class="caja" style="margin-bottom:16px"><h3>➕ Nuevo cliente</h3><div class="formulario">'+
+ '<div class="caja" style="margin-bottom:16px"><h3>Nuevo cliente</h3><div class="formulario">'+
  '<label>Nombre<input id="nc-nombre" placeholder="Nombre del cliente"></label>'+
  '<label>Correo<input id="nc-email" type="email" placeholder="correo@ejemplo.com"></label>'+
  '<label>Plan<select id="nc-plan"><option>Básico</option><option>Profesional</option><option>Empresa</option></select></label>'+
@@ -689,9 +702,9 @@ function vPersonal(){
  '<label>Vence<input id="nc-vence" type="date"></label>'+
  '<button class="btn primario" id="crear-cliente">Crear cliente</button></div>'+
  '<p class="mini">Los clientes que se registran en la app pública aparecen aquí solos. Este formulario es para clientes que das de alta tú.</p></div>'+
- '<div class="columnas"><div class="caja"><h3>👥 Clientes ('+datos.clientes.length+')</h3>'+
+ '<div class="columnas"><div class="caja"><h3>Clientes ('+datos.clientes.length+')</h3>'+
  (datos.clientes.length?datos.clientes.map(function(c){var v=c.value;
-  return '<div class="actividad" style="align-items:flex-start"><div class="circulo" style="background:#8b5cf6">👤</div><div style="flex:1"><b>'+
+  return '<div class="actividad" style="align-items:flex-start"><div class="circulo" style="background:#8b5cf6">'+esc(String(c.value.name||c.value.email||'C').charAt(0).toUpperCase())+'</div><div style="flex:1"><b>'+
   esc(v.name||v.email)+'</b><span>'+esc(v.email||'')+' · '+(v.vigia?v.vigia.obras:0)+' obra(s)'+
   (v.expiry?' · '+(v.plan==='Prueba gratuita'?'Mes gratis hasta ':'Vence ')+esc(String(v.expiry).slice(0,10)):'')+'</span>'+
   '<div class="cliente-control"><select data-cliente-plan="'+esc(c.id)+'">'+
@@ -702,9 +715,9 @@ function vPersonal(){
   '<button class="btn" data-guardar-cliente="'+esc(c.id)+'">Guardar</button>'+
   '<button class="btn peligro" data-borrar="nexgile_clients|'+esc(c.id)+'">Borrar</button></div></div>'+
   badgeEstado(v.expiry&&String(v.expiry).slice(0,10)<hoyISO()&&v.status!=='Suspendido'?'Vencido':(v.status||'Activo'))+'</div>'}).join(''):'<p class="vacio">Todavía no se conecta ningún cliente.</p>')+
- '</div><div class="caja"><h3>🦺 Equipos ('+equipos.length+')</h3>'+
+ '</div><div class="caja"><h3>Equipos ('+equipos.length+')</h3>'+
  (equipos.length?equipos.map(function(d){
-  return '<div class="actividad"><div class="circulo" style="background:#16a34a">🦺</div><div><b>'+
+  return '<div class="actividad"><div class="circulo" style="background:#16a34a">E</div><div><b>'+
   esc(d.value.name)+'</b><span>'+esc(nombreProyecto(d.value.project))+'</span></div>'+
   '<button class="btn peligro" style="margin-left:auto" data-borrar="nexgile_documents|'+esc(d.id)+'">Borrar</button></div>'}).join('')
   :'<p class="vacio">Todavía no llegan equipos.</p>')+'</div></div>';
@@ -752,7 +765,7 @@ function vConfiguracion(){
    '<label>Días '+nombre+'<input id="pp-dias-'+id+'" type="number" min="1" max="3650" value="'+
    esc(pl.dias||30)+'"></label>';
  }
- var tarjetaCobro='<div class="caja"><h3>💳 Cobro PayPal · Alquiler app pública</h3>'+
+ var tarjetaCobro='<div class="caja"><h3>Cobro PayPal · Alquiler app pública</h3>'+
  '<div class="actividad"><div><b>Recibir pagos</b><span>'+
  (salud&&salud.paypalConfigurado?'PayPal conectado · modo '+esc(salud.paypalModo||cobro.modo||'sandbox')
   :'Listo para conectar: faltan PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET en Render')+
@@ -765,9 +778,9 @@ function vConfiguracion(){
  '<label>Moneda<select id="pp-moneda"><option value="USD"'+(cobro.moneda!=='EUR'?' selected':'')+'>USD</option>'+
  '<option value="EUR"'+(cobro.moneda==='EUR'?' selected':'')+'>EUR</option></select></label>'+
  '<label>Correo PayPal receptor<input id="pp-correo" type="email" placeholder="tu-correo@paypal.com" value="'+esc(cobro.correoReceptor||'')+'"></label>'+
- campoPlan('basico','Básico')+campoPlan('profesional','Profesional')+campoPlan('empresa','Empresa')+
+ campoPlan('profesional','Profesional · extras')+campoPlan('empresa','Empresa · extras')+
  '<button class="btn primario" id="guardar-cobro">Guardar cobro PayPal</button></div>'+
- '<p class="mini">El cliente elige el plan en Ajustes de la app pública y paga con PayPal. '+
+ '<p class="mini">La versión Básica es gratis: 2 obras, 20 fotos, bitácora y GPS. '+'El cliente paga Profesional o Empresa en Ajustes de la app pública para subir más fotos y usar las funciones extras. '+
  'Al completarse el cobro, su alquiler se activa solo y el pago queda registrado aquí. '+
  'La clave secreta de PayPal nunca va en esta pantalla: va en Render &gt; Environment.</p>'+
  '<h3 style="margin-top:18px">Pagos recibidos</h3>'+
@@ -776,7 +789,7 @@ function vConfiguracion(){
   Number(v.monto||0).toFixed(2)+'</b><span>'+esc([v.email||v.nombre,v.estado].filter(Boolean).join(' · '))+
   '</span></div><time>'+hace(x.updated_at||v.completadoEn||v.fecha)+'</time></div>'}).join('')
   :'<p class="vacio">Todavía no hay pagos de alquiler registrados.</p>')+'</div>';
- var tarjetaRespaldo='<div class="caja"><h3>💾 Respaldo de datos</h3>'+
+ var tarjetaRespaldo='<div class="caja"><h3>Respaldo de datos</h3>'+
  '<div class="actividad"><div><b>Copia automática</b><span>El servidor guarda una copia diaria de clientes, obras, fotos y pagos. Se conservan las últimas 3.</span></div></div>'+
  '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">'+
  '<button class="btn primario" id="btn-respaldo-descargar">Descargar respaldo</button>'+
@@ -787,7 +800,7 @@ function vConfiguracion(){
  var entornoTxt=(salud&&salud.entorno)==='production'?'Producción':
   (salud&&salud.entorno)==='development'?'Desarrollo':((salud&&salud.entorno)||'—');
  var tarjetaSistema='<div class="caja sistema"><div class="sistema-cab">'+
- '<h3>⚙️ Ajustes del sistema</h3>'+badgeEstado(enLinea?'Activo':'Incidencia')+'</div>'+
+ '<h3>Ajustes del sistema</h3>'+badgeEstado(enLinea?'Activo':'Incidencia')+'</div>'+
  '<div class="sistema-grid">'+
  datoSistema('Usuario',(salud&&salud.usuario)||sesionInfo.usuario||'Administrador')+
  datoSistema('Rol',(salud&&salud.rol)||'Administrador')+
@@ -798,7 +811,7 @@ function vConfiguracion(){
  '<div class="dato"><span>Hora del servidor</span><b id="hora-servidor">'+esc(horaServidorTexto())+'</b></div>'+
  datoSistema('Base de datos',(comunicacion&&comunicacion.baseDatos)||(salud&&salud.baseDatos)||'—')+
  datoSistema('Sesión vence',sesionInfo.expiraEn?String(sesionInfo.expiraEn).slice(0,16).replace('T',' '):'—')+
- '</div><div class="llaves"><h4>🔑 Llaves de API</h4><div class="llaves-grid">'+
+ '</div><div class="llaves"><h4>Llaves de API</h4><div class="llaves-grid">'+
  llaveApi('DATABASE_URL',okLlave('DATABASE_URL',salud&&salud.baseDatos==='postgres'))+
  llaveApi('SUPABASE_URL',okLlave('SUPABASE_URL',salud&&salud.supabaseConfigurado))+
  llaveApi('SUPABASE_ANON_KEY',okLlave('SUPABASE_ANON_KEY',salud&&salud.supabaseConfigurado))+
@@ -810,7 +823,7 @@ function vConfiguracion(){
  '</div><p class="mini" style="margin-top:9px">Por seguridad aquí solo se ve si cada llave está configurada. '+
  'Los valores nunca se muestran en esta pantalla: se cambian en Render &gt; Environment, según 03-API-Keys.</p></div></div>';
  return encabezado('Configuración','Usuario, conexión, llaves de API, cobro PayPal y auditoría')+tarjetaSistema+
- '<div class="columnas"><div class="caja"><h3>🔌 Conexión Área Pública</h3>'+
+ '<div class="columnas"><div class="caja"><h3>Conexión Área Pública</h3>'+
  '<div class="actividad"><div><b>Servidor</b><span>'+(enLinea?'En línea':'Sin conexión')+'</span></div>'+
  '<div style="margin-left:auto">'+badgeEstado(enLinea?'Activo':'Incidencia')+'</div></div>'+
  '<div class="actividad"><div><b>API real</b><span>/api/admin/acciones · versión '+esc((salud&&salud.version)||'—')+'</span></div></div>'+
@@ -823,7 +836,7 @@ function vConfiguracion(){
  '<div class="actividad"><div><b>Última sincronización</b><span>'+esc((comunicacion&&comunicacion.ultimaSync)||'Sin datos todavía')+'</span></div></div>'+
  '<div style="margin-top:16px"><button class="btn primario" id="btn-recargar">Actualizar datos ahora</button></div></div>'+
  tarjetaCobro+tarjetaRespaldo+
- '<div class="caja"><h3>🛡️ Auditoría reciente</h3>'+
+ '<div class="caja"><h3>Auditoría reciente</h3>'+
  (datos.auditoria.length?datos.auditoria.slice(0,8).map(function(a){var v=a.value;
   return '<div class="actividad"><div><b>'+esc(v.action||v.accion||'Actividad')+'</b><span>'+
   esc([v.module,v.detail||v.detalle,v.by].filter(Boolean).join(' · '))+'</span></div><time>'+hace(a.updated_at||v.time)+'</time></div>'}).join('')
@@ -865,7 +878,7 @@ function enlazar(){
    modo:document.getElementById('pp-modo').value,
    moneda:document.getElementById('pp-moneda').value,
    correoReceptor:document.getElementById('pp-correo').value.trim(),
-   planes:{basico:plan('basico'),profesional:plan('profesional'),empresa:plan('empresa')},
+   planes:{basico:{precio:0,dias:0},profesional:plan('profesional'),empresa:plan('empresa')},
    actualizadoEn:new Date().toISOString()
   })},'Cobro PayPal guardado. La app pública ya ve estos precios.');
  };
