@@ -756,16 +756,21 @@ function vConfiguracion(){
  var enLinea=!!(salud&&salud.ok);
 
  var cobro=datos.cobro||{activo:true,modo:'sandbox',moneda:'USD',correoReceptor:'',
-  planes:{basico:{precio:0,dias:30},profesional:{precio:0,dias:30},empresa:{precio:0,dias:30}}};
+  planes:{basico:{precio:0,precioVisibleRD:0,dias:30},
+   profesional:{precio:0,precioVisibleRD:0,dias:30},
+   empresa:{precio:0,precioVisibleRD:3000,dias:30}}};
  var planesCobro=cobro.planes||{};
  function campoPlan(id,nombre){
-  var pl=planesCobro[id]||{precio:0,dias:30};
-  return '<label>Precio '+nombre+'<input id="pp-precio-'+id+'" type="number" min="0" step="0.01" value="'+
+  var pl=planesCobro[id]||{precio:0,precioVisibleRD:id==='empresa'?3000:0,dias:30};
+  var visible=pl.precioVisibleRD==null?(id==='empresa'?3000:0):pl.precioVisibleRD;
+  return '<label>'+nombre+' · Precio en la app RD$<input id="pp-visible-'+id+'" type="number" min="0" step="0.01" value="'+
+   esc(visible)+'"></label>'+
+   '<label>'+nombre+' · Cobro tarjeta/PayPal<input id="pp-precio-'+id+'" type="number" min="0" step="0.01" value="'+
    esc(pl.precio||0)+'"></label>'+
-   '<label>Días '+nombre+'<input id="pp-dias-'+id+'" type="number" min="1" max="3650" value="'+
+   '<label>'+nombre+' · Días del plan<input id="pp-dias-'+id+'" type="number" min="1" max="3650" value="'+
    esc(pl.dias||30)+'"></label>';
  }
- var tarjetaCobro='<div class="caja"><h3>Cobro PayPal · Alquiler app pública</h3>'+
+ var tarjetaCobro='<div class="caja"><h3>Cobro con tarjeta y PayPal · Planes app pública</h3>'+
  '<div class="actividad"><div><b>Recibir pagos</b><span>'+
  (salud&&salud.paypalConfigurado?'PayPal conectado · modo '+esc(salud.paypalModo||cobro.modo||'sandbox')
   :'Listo para conectar: faltan PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET en Render')+
@@ -778,10 +783,13 @@ function vConfiguracion(){
  '<label>Moneda<select id="pp-moneda"><option value="USD"'+(cobro.moneda!=='EUR'?' selected':'')+'>USD</option>'+
  '<option value="EUR"'+(cobro.moneda==='EUR'?' selected':'')+'>EUR</option></select></label>'+
  '<label>Correo PayPal receptor<input id="pp-correo" type="email" placeholder="tu-correo@paypal.com" value="'+esc(cobro.correoReceptor||'')+'"></label>'+
- campoPlan('profesional','Profesional · extras')+campoPlan('empresa','Empresa · extras')+
- '<button class="btn primario" id="guardar-cobro">Guardar cobro PayPal</button></div>'+
- '<p class="mini">La versión Básica es gratis: 2 obras, 20 fotos, bitácora y GPS. '+'El cliente paga Profesional o Empresa en Ajustes de la app pública para subir más fotos y usar las funciones extras. '+
- 'Al completarse el cobro, su alquiler se activa solo y el pago queda registrado aquí. '+
+ campoPlan('profesional','Plan Profesional')+campoPlan('empresa','Plan Avanzado')+
+ '<button class="btn primario" id="guardar-cobro">Aplicar precios en la app</button></div>'+
+ '<p class="mini">La versión Básica es gratis: 2 obras, 20 fotos, bitácora y GPS. '+
+ 'El Plan Avanzado se muestra en RD$3,000.00 por 30 días. PayPal no cobra en pesos dominicanos: '+
+ 'en Plan Avanzado · Cobro tarjeta/PayPal pon el equivalente en la moneda elegida para activar tarjeta y PayPal. '+
+ 'El cliente despliega los precios en Ajustes &gt; Planes y pagos y paga con tarjeta o PayPal. '+
+ 'Al completarse el cobro, su plan se activa solo y el pago queda registrado aquí. '+
  'La clave secreta de PayPal nunca va en esta pantalla: va en Render &gt; Environment.</p>'+
  '<h3 style="margin-top:18px">Pagos recibidos</h3>'+
  (datos.pagos.length?datos.pagos.slice(0,8).map(function(x){var v=x.value;
@@ -870,7 +878,9 @@ function enlazar(){
  };
  var gc=document.getElementById('guardar-cobro');
  if(gc)gc.onclick=function(){
-  function plan(id){return {precio:Math.max(0,Number(document.getElementById('pp-precio-'+id).value||0)),
+  function plan(id){return {
+   precio:Math.max(0,Number(document.getElementById('pp-precio-'+id).value||0)),
+   precioVisibleRD:Math.max(0,Number(document.getElementById('pp-visible-'+id).value||0)),
    dias:Math.max(1,Number(document.getElementById('pp-dias-'+id).value||30))}}
   ejecutar(gc,'Guardando…',function(){return guardar('nexgile_payment_method','main',{
    id:'main',proveedor:'PayPal',
@@ -878,9 +888,10 @@ function enlazar(){
    modo:document.getElementById('pp-modo').value,
    moneda:document.getElementById('pp-moneda').value,
    correoReceptor:document.getElementById('pp-correo').value.trim(),
-   planes:{basico:{precio:0,dias:0},profesional:plan('profesional'),empresa:plan('empresa')},
+   planes:{basico:{precio:0,precioVisibleRD:0,dias:0},
+    profesional:plan('profesional'),empresa:plan('empresa')},
    actualizadoEn:new Date().toISOString()
-  })},'Cobro PayPal guardado. La app pública ya ve estos precios.');
+  })},'Precios aplicados. Ya salen en Ajustes > Planes y pagos de la app pública.');
  };
  document.querySelectorAll('[data-borrar]').forEach(function(b){
   b.onclick=function(ev){ev.stopPropagation();

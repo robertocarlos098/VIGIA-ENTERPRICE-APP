@@ -1318,36 +1318,90 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 <script>
 (function(){
  'use strict';
- /* Alquiler de VIGIA con PayPal: el cliente paga desde Ajustes y el
-    backend captura el cobro y activa su plan. Sin credenciales de
-    PayPal en el servidor, la opcion queda visible y lista para conectar. */
+ /* Planes y pagos de VIGIA: el cliente despliega los precios en
+    Ajustes, elige plan y paga con tarjeta o PayPal. El backend crea
+    la orden, captura el cobro y activa el plan. El precio visible en
+    pesos dominicanos lo pone el administrador; PayPal cobra el
+    equivalente en la moneda configurada porque no cobra en DOP. */
  if(document.getElementById('vigia-alquiler-paypal')) return;
  var formulario=document.getElementById('f-ajustes');
  if(!formulario) return;
+ var estilo=document.createElement('style');
+ estilo.id='vigia-pagos-css';
+ estilo.textContent=
+  '#pp-panel{display:flex;flex-direction:column;gap:10px;margin-top:4px}'+
+  '#pp-panel[hidden]{display:none}'+
+  '.pp-planes{display:flex;flex-direction:column;gap:8px}'+
+  '.pp-plan{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;text-align:left;border:1px solid #dbe3ef;background:#fff;border-radius:12px;padding:11px 12px;cursor:pointer;font-family:inherit;color:#111827}'+
+  '.pp-plan small{display:block;font-size:12px;line-height:1.4;color:#4b5563;margin-top:2px}'+
+  '.pp-plan strong{text-align:right;white-space:nowrap;font-size:15px}'+
+  '.pp-plan strong small{text-align:right}'+
+  '.pp-plan.seleccionado{border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.18)}'+
+  '.pp-plan:disabled{cursor:default;opacity:.82}'+
+  '.pp-metodo{border:1px solid #e5e7eb;border-radius:12px;padding:11px 12px;background:#fff}'+
+  '.pp-metodo>b{display:block;font-size:14px}'+
+  '.pp-metodo>small{display:block;font-size:12px;color:#4b5563;margin:2px 0 9px}'+
+  '.pp-vencido{position:fixed;inset:0;z-index:10004;background:rgba(15,23,42,.62);display:flex;align-items:center;justify-content:center;padding:16px}'+
+  '.pp-vencido[hidden]{display:none}'+
+  '.pp-vencido-caja{background:#fff;color:#111827;border-radius:16px;max-width:440px;width:100%;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.32)}'+
+  '.pp-vencido-caja h3{font-size:20px;margin:0 0 8px}'+
+  '.pp-vencido-caja p{font-size:14px;line-height:1.5;color:#374151}'+
+  '.pp-vencido-precio{font-size:18px!important;font-weight:800;color:#111827!important}'+
+  '.pp-vencido-botones{display:flex;flex-direction:column;gap:9px;margin-top:16px}'+
+  '.pp-vencido-botones .btn{justify-content:center}'+
+  'body.dark .pp-plan,body.dark .pp-metodo{background:#17233a;color:#f1f5f9;border-color:#334155}'+
+  'body.dark .pp-plan small,body.dark .pp-metodo>small{color:#cbd5e1}'+
+  'body.dark .pp-vencido-caja{background:#17233a;color:#f1f5f9}'+
+  'body.dark .pp-vencido-caja p{color:#cbd5e1}'+
+  'body.dark .pp-vencido-precio{color:#fff!important}';
+ document.head.appendChild(estilo);
  var seccion=document.createElement('section');
  seccion.className='set-sec'; seccion.id='vigia-alquiler-paypal';
- seccion.innerHTML='<h4>Alquiler de VIGIA · PayPal</h4>'+
-  '<div class="set-row"><div><b id="pp-actual">Tu versión: Básica gratis</b>'+
-  '<small>2 obras, 20 fotos, bitácora y GPS. Paga un plan para subir más fotos y usar las funciones extras.</small></div></div>'+
-  '<div id="pp-planes" class="note"></div>'+
-  '<label class="set-row"><div><b>Plan con funciones extras</b>'+
-  '<small>Elige el plan y paga con tu cuenta PayPal o tarjeta</small></div>'+
-  '<select class="sel" id="pp-plan"></select></label>'+
-  '<div class="set-row"><div><b id="pp-precio">Cargando precios…</b>'+
+ seccion.innerHTML='<h4>Planes y pagos</h4>'+
+  '<div class="set-info"><div><b id="pp-actual">Tu versión: Básica gratis</b>'+
+  '<small id="pp-actual-detalle">2 obras, 20 fotos, bitácora y GPS. Las funciones extras se activan con un plan pago.</small></div></div>'+
+  '<button type="button" class="btn blue" id="pp-desplegar" aria-expanded="false" aria-controls="pp-panel">Ver planes y precios</button>'+
+  '<div id="pp-panel" hidden>'+
+  '<div id="pp-planes" class="pp-planes"></div>'+
+  '<div class="set-info"><div><b id="pp-precio">Cargando precios…</b>'+
   '<small id="pp-detalle">Consultando la configuración de cobro</small></div></div>'+
-  '<div id="pp-botones" style="margin-top:10px"></div>'+
-  '<p class="note" id="pp-estado"></p>';
+  '<div class="pp-metodo"><b>Pagar con tarjeta de crédito o débito</b>'+
+  '<small>Pasarela segura de PayPal. No necesitas tener cuenta PayPal.</small>'+
+  '<div id="pp-boton-tarjeta"></div></div>'+
+  '<div class="pp-metodo"><b>Pagar con PayPal</b>'+
+  '<small>Con tu cuenta o saldo de PayPal.</small>'+
+  '<div id="pp-boton-paypal"></div></div>'+
+  '<p class="note" id="pp-estado"></p></div>';
  var privacidad=null;
  Array.prototype.slice.call(formulario.querySelectorAll('section h4')).forEach(function(h){
   if(h.textContent.trim()==='Privacidad') privacidad=h.closest('section');
  });
  if(privacidad) formulario.insertBefore(seccion,privacidad); else formulario.appendChild(seccion);
- var sel=document.getElementById('pp-plan');
+ var aviso=document.createElement('div');
+ aviso.className='pp-vencido'; aviso.id='pp-vencido'; aviso.hidden=true;
+ aviso.innerHTML='<div class="pp-vencido-caja" role="dialog" aria-modal="true" aria-labelledby="pp-vencido-titulo">'+
+  '<h3 id="pp-vencido-titulo">Tus días con funciones extras terminaron</h3>'+
+  '<p id="pp-vencido-texto"></p>'+
+  '<p class="pp-vencido-precio" id="pp-vencido-precio"></p>'+
+  '<div class="pp-vencido-botones">'+
+  '<button type="button" class="btn blue" id="pp-vencido-pagar">Ver Plan Avanzado y pagar</button>'+
+  '<button type="button" class="btn" id="pp-vencido-seguir">Seguir en Básica gratis</button>'+
+  '</div></div>';
+ document.body.appendChild(aviso);
+ var elActual=document.getElementById('pp-actual');
+ var elActualDetalle=document.getElementById('pp-actual-detalle');
+ var botonDesplegar=document.getElementById('pp-desplegar');
+ var panel=document.getElementById('pp-panel');
+ var elPlanes=document.getElementById('pp-planes');
  var elPrecio=document.getElementById('pp-precio');
  var elDetalle=document.getElementById('pp-detalle');
  var elEstado=document.getElementById('pp-estado');
- var elBotones=document.getElementById('pp-botones');
+ var elTarjeta=document.getElementById('pp-boton-tarjeta');
+ var elPaypal=document.getElementById('pp-boton-paypal');
  var config=null;
+ var planSeleccionado='empresa';
+ var sdkCargando=false;
+ var botonesMontados=false;
  function base(){ return location.protocol.indexOf('http')===0 ? '' : 'http://localhost:3000'; }
  function token(){
   try{
@@ -1369,92 +1423,232 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     });
    });
  }
- function planActual(){
+ function seguro(texto){
+  return String(texto||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ }
+ function formatoRD(valor){
+  return 'RD$'+Number(valor||0).toLocaleString('es-DO',{
+   minimumFractionDigits:2,maximumFractionDigits:2});
+ }
+ function planPorId(id){
   if(!config) return null;
-  return config.planes.filter(function(x){return x.id===sel.value})[0]||config.planes[0]||null;
+  return config.planes.filter(function(x){return x.id===id})[0]||null;
+ }
+ function planActual(){
+  return planPorId(planSeleccionado)||planPorId('empresa')||
+   (config?config.planes.filter(function(x){return !x.gratis})[0]:null);
+ }
+ function precioTexto(plan){
+  if(plan.gratis) return 'Gratis';
+  if(plan.precioVisibleRD>0) return formatoRD(plan.precioVisibleRD);
+  if(plan.precio>0) return config.moneda+' '+Number(plan.precio).toFixed(2);
+  return 'Precio por definir';
+ }
+ function desplegar(abrir){
+  panel.hidden=!abrir;
+  botonDesplegar.setAttribute('aria-expanded',abrir?'true':'false');
+  botonDesplegar.textContent=abrir?'Ocultar planes y precios':'Ver planes y precios';
+ }
+ botonDesplegar.addEventListener('click',function(){
+  var abrir=panel.hidden;
+  desplegar(abrir);
+  if(abrir) cargarConfig();
+ });
+ function pintarPlanes(){
+  if(!config) return;
+  elPlanes.innerHTML=config.planes.map(function(plan){
+   var seleccionado=plan.id===planSeleccionado;
+   return '<button type="button" class="pp-plan'+(seleccionado?' seleccionado':'')+
+    '" data-plan="'+seguro(plan.id)+'"'+(plan.gratis?' disabled':'')+
+    ' aria-pressed="'+(seleccionado?'true':'false')+'">'+
+    '<span><b>'+(plan.gratis?'':'Plan ')+seguro(plan.nombre)+'</b>'+
+    '<small>'+seguro(plan.descripcion||'')+'</small></span>'+
+    '<strong>'+seguro(precioTexto(plan))+
+    '<small>'+(plan.gratis?'siempre':plan.dias+' días')+'</small></strong></button>';
+  }).join('');
+ }
+ elPlanes.addEventListener('click',function(e){
+  var boton=e.target.closest('[data-plan]');
+  if(!boton||boton.disabled) return;
+  seleccionarPlan(boton.dataset.plan,false);
+ });
+ function seleccionarPlan(id,abrir){
+  var plan=planPorId(id);
+  if(plan&&!plan.gratis) planSeleccionado=id;
+  pintarPlanes(); pintarPrecio();
+  if(abrir) desplegar(true);
+ }
+ function detalleAcceso(){
+  var acceso=config&&config.acceso;
+  if(!acceso) return 'Al pagar, las funciones extras se activan solas.';
+  if(acceso.enPrueba) return 'Tu mes gratis con funciones extras va hasta el '+
+   acceso.pruebaHasta+'. Al pagar, el tiempo se suma.';
+  if(acceso.nivel&&acceso.nivel!=='basico') return 'Tu plan '+acceso.plan+
+   ' está activo hasta el '+acceso.vencimiento+'. Al pagar, el tiempo se suma.';
+  if(acceso.vencido) return 'Tus días con funciones extras terminaron el '+
+   acceso.vencimiento+'. Tus obras siguen guardadas en la Básica gratis.';
+  return 'Estás en la Básica gratis. Al pagar, las funciones extras se activan solas.';
  }
  function pintarPrecio(){
   var plan=planActual(); if(!plan) return;
+  elPrecio.textContent='Plan '+plan.nombre+' · '+precioTexto(plan)+' · '+plan.dias+' días';
+  var detalle=(plan.descripcion?plan.descripcion+' ':'')+detalleAcceso();
   if(plan.precio>0){
-   elPrecio.textContent=config.moneda+' '+Number(plan.precio).toFixed(2)+' · '+plan.dias+' días';
-   var acceso=config.acceso;
-   elDetalle.textContent=(plan.descripcion?plan.descripcion+' ':'')+(acceso&&acceso.enPrueba
-    ?'Tu mes gratis con funciones extras va hasta el '+acceso.pruebaHasta+'. Al pagar, el tiempo se suma.'
-    :acceso&&acceso.nivel&&acceso.nivel!=='basico'
-    ?'Tu plan '+acceso.plan+' está activo hasta el '+acceso.vencimiento+'. Al pagar, el tiempo se suma.'
-    :'Estás en la Básica gratis. Al pagar, las funciones extras se activan solas.');
+   detalle+=' Cobro por tarjeta o PayPal: '+config.moneda+' '+
+    Number(plan.precio).toFixed(2)+'.';
+  }else if(plan.precioVisibleRD>0){
+   detalle+=' PayPal no cobra en pesos dominicanos: falta poner el equivalente en '+
+    config.moneda+' en el panel privado para activar tarjeta y PayPal.';
   }else{
-   elPrecio.textContent='Precio pendiente';
-   elDetalle.textContent='El administrador todavía no puso el precio del plan '+plan.nombre+'.';
+   detalle+=' El administrador todavía no puso el precio de este plan.';
   }
+  elDetalle.textContent=detalle;
  }
  function cargarSdk(){
   if(!config||!config.paypalConfigurado||!config.clientId) return;
   if(window.paypal&&window.paypal.Buttons){ montarBotones(); return; }
+  if(sdkCargando) return;
+  sdkCargando=true;
   var sdk=document.createElement('script');
   sdk.src='https://www.paypal.com/sdk/js?client-id='+encodeURIComponent(config.clientId)+
-   '&currency='+encodeURIComponent(config.moneda)+'&intent=capture';
+   '&currency='+encodeURIComponent(config.moneda)+
+   '&intent=capture&components=buttons,funding-eligibility&enable-funding=card';
   sdk.onload=montarBotones;
-  sdk.onerror=function(){ elEstado.textContent='No se pudo cargar PayPal. Revisa tu conexión.'; };
+  sdk.onerror=function(){
+   sdkCargando=false;
+   elEstado.textContent='No se pudo cargar la pasarela de PayPal. Revisa tu conexión.';
+  };
   document.head.appendChild(sdk);
  }
- function montarBotones(){
-  if(!window.paypal||!window.paypal.Buttons) return;
-  elBotones.innerHTML='';
-  window.paypal.Buttons({
-   style:{layout:'vertical',color:'gold',shape:'rect',label:'paypal'},
-   createOrder:function(){
-    var plan=planActual();
-    if(!plan||!(plan.precio>0)) return Promise.reject(new Error('Este plan todavía no tiene precio.'));
-    elEstado.textContent='Creando tu orden de alquiler…';
-    return pedir('/api/pagos/paypal/crear-orden',{plan:plan.id}).then(function(j){
-     elEstado.textContent='Orden creada. Completa el pago en PayPal.';
-     return j.ordenId;
-    }).catch(function(e){ elEstado.textContent=e.message; throw e; });
-   },
-   onApprove:function(datos){
-    elEstado.textContent='Confirmando tu pago con PayPal…';
-    return pedir('/api/pagos/paypal/capturar',{ordenId:datos.orderID}).then(function(j){
-     elEstado.textContent='Pago recibido. Tu alquiler '+j.alquiler.plan+
-      ' quedó activo hasta el '+j.alquiler.vencimiento+'.';
-     cargarConfig();
-    }).catch(function(e){ elEstado.textContent=e.message; });
-   },
-   onCancel:function(){ elEstado.textContent='Pago cancelado. No se hizo ningún cobro.'; },
-   onError:function(){ elEstado.textContent='PayPal no completó el pago. Inténtalo de nuevo.'; }
-  }).render(elBotones);
+ function crearOrden(){
+  var plan=planActual();
+  if(!plan||!(plan.precio>0)){
+   var mensaje=plan&&plan.precioVisibleRD>0
+    ?'El Plan '+plan.nombre+' cuesta '+formatoRD(plan.precioVisibleRD)+
+     ', pero todavía falta el equivalente en '+config.moneda+
+     ' para cobrarlo por tarjeta o PayPal.'
+    :'Este plan todavía no tiene precio de cobro.';
+   elEstado.textContent=mensaje;
+   return Promise.reject(new Error(mensaje));
+  }
+  elEstado.textContent='Creando tu orden del Plan '+plan.nombre+'…';
+  return pedir('/api/pagos/paypal/crear-orden',{plan:plan.id}).then(function(j){
+   elEstado.textContent='Orden creada. Completa el pago en la pasarela segura.';
+   return j.ordenId;
+  }).catch(function(e){ elEstado.textContent=e.message; throw e; });
  }
- sel.addEventListener('change',pintarPrecio);
+ function aprobarPago(datos){
+  elEstado.textContent='Confirmando tu pago…';
+  return pedir('/api/pagos/paypal/capturar',{ordenId:datos.orderID}).then(function(j){
+   elEstado.textContent='Pago recibido. Tu Plan '+j.alquiler.plan+
+    ' quedó activo hasta el '+j.alquiler.vencimiento+'.';
+   cargarConfig();
+  }).catch(function(e){ elEstado.textContent=e.message; });
+ }
+ function montarBoton(fuente,contenedor,esTarjeta){
+  var boton=window.paypal.Buttons({
+   fundingSource:fuente,
+   style:esTarjeta
+    ?{layout:'vertical',color:'black',shape:'rect',label:'pay'}
+    :{layout:'vertical',color:'gold',shape:'rect',label:'paypal'},
+   createOrder:crearOrden,
+   onApprove:aprobarPago,
+   onCancel:function(){ elEstado.textContent='Pago cancelado. No se hizo ningún cobro.'; },
+   onError:function(){ elEstado.textContent='La pasarela no completó el pago. Inténtalo de nuevo.'; }
+  });
+  if(boton.isEligible()){
+   var resultado=boton.render(contenedor);
+   if(resultado&&resultado.catch) resultado.catch(function(){
+    contenedor.innerHTML='<p class="note">Este método no se pudo cargar. Revisa tu conexión.</p>';
+   });
+  }else{
+   contenedor.innerHTML='<p class="note">Este método no está disponible para esta cuenta o país en PayPal.</p>';
+  }
+ }
+ function montarBotones(){
+  if(botonesMontados||!window.paypal||!window.paypal.Buttons||!window.paypal.FUNDING) return;
+  botonesMontados=true;
+  elTarjeta.innerHTML=''; elPaypal.innerHTML='';
+  montarBoton(window.paypal.FUNDING.CARD,elTarjeta,true);
+  montarBoton(window.paypal.FUNDING.PAYPAL,elPaypal,false);
+ }
+ function abrirPagos(id){
+  seleccionarPlan(id||'empresa',true);
+  cargarConfig();
+  var modal=document.getElementById('m-ajustes');
+  if(!modal||!modal.classList.contains('open')){
+   var boton=document.querySelector('[data-act="ajustes"]');
+   if(boton) boton.click();
+  }
+  setTimeout(function(){
+   seccion.scrollIntoView({behavior:'smooth',block:'start'});
+  },350);
+ }
+ document.addEventListener('vigia-abrir-pagos',function(e){
+  abrirPagos(e.detail&&e.detail.plan);
+ });
+ function cerrarAvisoVencido(){
+  aviso.hidden=true;
+  try{
+   var acceso=config&&config.acceso;
+   if(acceso) sessionStorage.setItem('vigia-aviso-vencido-'+acceso.vencimiento,'1');
+  }catch(e){}
+ }
+ document.getElementById('pp-vencido-seguir').addEventListener('click',cerrarAvisoVencido);
+ document.getElementById('pp-vencido-pagar').addEventListener('click',function(){
+  cerrarAvisoVencido();
+  abrirPagos('empresa');
+ });
+ function mostrarAvisoVencido(){
+  var acceso=config&&config.acceso;
+  if(!acceso||!acceso.vencido||acceso.nivel!=='basico') return;
+  try{
+   if(sessionStorage.getItem('vigia-aviso-vencido-'+acceso.vencimiento)) return;
+  }catch(e){}
+  var avanzado=planPorId('empresa');
+  document.getElementById('pp-vencido-titulo').textContent=
+   acceso.tipoVencimiento==='pago'
+    ?'Tu plan venció'
+    :'Tu mes gratis con funciones extras terminó';
+  document.getElementById('pp-vencido-texto').textContent=
+   'Terminó el '+acceso.vencimiento+'. Ahora estás en la Básica gratis: '+
+   '2 obras, 20 fotos, bitácora y GPS. Tus obras siguen guardadas. '+
+   'Paga el Plan Avanzado para recuperar las funciones extras y subir más fotos.';
+  document.getElementById('pp-vencido-precio').textContent=avanzado
+   ?'Plan Avanzado · '+precioTexto(avanzado)+' · '+avanzado.dias+' días'
+   :'Plan Avanzado';
+  setTimeout(function(){ aviso.hidden=false; },600);
+ }
  function cargarConfig(){
- pedir('/api/pagos/config').then(function(j){
+  pedir('/api/pagos/config').then(function(j){
    config=j;
+   if(!planPorId(planSeleccionado)) planSeleccionado='empresa';
    if(j.acceso){
     document.dispatchEvent(new CustomEvent('vigia-plan',{detail:j.acceso}));
-    var actual=document.getElementById('pp-actual');
-    if(actual) actual.textContent='Tu versión: '+j.acceso.plan+
+    elActual.textContent='Tu versión: '+j.acceso.plan+
      (j.acceso.vencimiento&&j.acceso.nivel!=='basico'?' hasta el '+j.acceso.vencimiento:'');
+    elActualDetalle.textContent=detalleAcceso();
    }
-   var lista=document.getElementById('pp-planes');
-   if(lista) lista.innerHTML=config.planes.map(function(plan){
-    return '<div><b>'+plan.nombre+(plan.gratis?' · gratis':'')+':</b> '+(plan.descripcion||'')+'</div>';
-   }).join('');
-   sel.innerHTML=config.planes.filter(function(plan){return !plan.gratis;}).map(function(plan){
-    return '<option value="'+plan.id+'">'+plan.nombre+'</option>';
-   }).join('');
-  pintarPrecio();
-  if(!config.activo){
-   elEstado.textContent='El cobro por PayPal está pausado por el administrador.';
-  }else if(!config.paypalConfigurado){
-   elEstado.textContent='PayPal está listo para conectar. En cuanto el administrador conecte su cuenta, aquí aparecerá el botón de pago.';
-  }else{
-   elEstado.textContent=config.modo==='sandbox'
-    ?'Modo de pruebas de PayPal (sandbox).':'Paga seguro con PayPal.';
-   cargarSdk();
-  }
- }).catch(function(){
-  elPrecio.textContent='Alquiler no disponible';
-  elDetalle.textContent='No se pudo consultar la configuración de cobro.';
- });
+   pintarPlanes();
+   pintarPrecio();
+   if(!config.activo){
+    elEstado.textContent='El cobro con tarjeta y PayPal está pausado por el administrador.';
+   }else if(!config.paypalConfigurado){
+    elEstado.textContent='Tarjeta y PayPal están listos para conectar. Falta conectar la cuenta PayPal del administrador en Render.';
+   }else if(!config.planes.some(function(plan){return plan.precio>0;})){
+    elEstado.textContent='Falta poner el equivalente en '+config.moneda+
+     ' en el panel privado: PayPal no cobra en pesos dominicanos.';
+   }else{
+    elEstado.textContent=config.modo==='sandbox'
+     ?'Modo de pruebas de PayPal (sandbox).'
+     :'Pago seguro con tarjeta o PayPal.';
+    cargarSdk();
+   }
+   mostrarAvisoVencido();
+  }).catch(function(){
+   elPrecio.textContent='Planes no disponibles';
+   elDetalle.textContent='No se pudo consultar la configuración de cobro.';
+  });
  }
  cargarConfig();
  document.addEventListener('vigia-usuario',cargarConfig);
@@ -9453,7 +9647,7 @@ body.modal-open #vigia-instalar{display:none!important}
 <script>
 /* vigia-plan-basica: la version Basica es gratis con limites; las
    funciones extras y subir mas fotos se desbloquean pagando
-   Profesional o Empresa en Ajustes > Alquiler de VIGIA. El servidor
+   Profesional o Avanzado en Ajustes > Planes y pagos. El servidor
    aplica los mismos limites al guardar. */
 (function(){
   'use strict';
@@ -9475,19 +9669,16 @@ body.modal-open #vigia-instalar{display:none!important}
   function abrirAlquiler(mensaje){
     var V=window.VIGIA;
     if(V && V.avisar) V.avisar(mensaje);
-    var boton=document.querySelector('[data-act="ajustes"]');
-    if(boton) boton.click();
-    setTimeout(function(){
-      var seccion=document.getElementById('vigia-alquiler-paypal');
-      if(seccion) seccion.scrollIntoView({behavior:'smooth',block:'start'});
-    },350);
+    document.dispatchEvent(new CustomEvent('vigia-abrir-pagos',{
+      detail:{plan:'empresa'}
+    }));
   }
   var EXTRAS='[data-inf="abrir"],[data-act="pdf"],#bit-csv,#bit-excel,#asi-exportar,[data-cron]';
   function marcarExtras(){
     document.querySelectorAll(EXTRAS).forEach(function(b){
       if(esBasica() && !b.dataset.extraMarcado){
         b.dataset.extraMarcado='1';
-        b.title='Función extra: disponible en Profesional y Empresa';
+        b.title='Función extra: disponible en Profesional y Avanzado';
         if(!/Extra$/.test(b.textContent.trim())) b.textContent=b.textContent.trim()+' · Extra';
       }
     });
@@ -9501,7 +9692,7 @@ body.modal-open #vigia-instalar{display:none!important}
     var extra=e.target.closest(EXTRAS);
     if(extra){
       e.preventDefault(); e.stopPropagation();
-      abrirAlquiler('Esa es una función extra. Paga Profesional o Empresa en Ajustes > Alquiler de VIGIA para usarla.');
+      abrirAlquiler('Esa es una función extra. Paga Profesional o Avanzado en Ajustes > Planes y pagos para usarla.');
     }
   },true);
   document.addEventListener('submit',function(e){
@@ -9511,7 +9702,7 @@ body.modal-open #vigia-instalar{display:none!important}
     if(uso().obras>=limites().obras){
       e.preventDefault(); e.stopPropagation();
       abrirAlquiler('Tu versión Básica gratis permite '+limites().obras+
-        ' obras activas. Paga Profesional o Empresa para crear más obras.');
+        ' obras activas. Paga Profesional o Avanzado para crear más obras.');
     }
   },true);
   document.addEventListener('change',function(e){
@@ -9523,7 +9714,7 @@ body.modal-open #vigia-instalar{display:none!important}
     if(uso().fotos+input.files.length>limites().fotos){
       input.value='';
       abrirAlquiler('Tu versión Básica gratis permite '+limites().fotos+
-        ' fotos y adjuntos. Paga Profesional o Empresa para subir más fotos.');
+        ' fotos y adjuntos. Paga Profesional o Avanzado para subir más fotos.');
     }
   },true);
 })();

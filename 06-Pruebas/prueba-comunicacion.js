@@ -432,11 +432,21 @@ async function main() {
     }
 
     // Cobro PayPal: admin pone precios, cliente alquila y paga.
-    assert.ok((await pedir(puerto, 'GET', '/privada')).texto.includes('Cobro PayPal'),
-      'Configuracion del admin trae la opcion de cobro PayPal');
+    const privadaPreciosHtml = (await pedir(puerto, 'GET', '/privada')).texto;
+    assert.ok(privadaPreciosHtml.includes('Cobro con tarjeta y PayPal'),
+      'Configuracion del admin trae precios y cobro con tarjeta y PayPal');
+    assert.ok(privadaPreciosHtml.includes("campoPlan('empresa','Plan Avanzado')") &&
+      privadaPreciosHtml.includes(' · Precio en la app RD$'),
+      'El admin pone el precio visible del Plan Avanzado');
+    assert.ok(privadaPreciosHtml.includes('Aplicar precios en la app'),
+      'El admin aplica los precios para la app publica');
     const publicaHtml = (await pedir(puerto, 'GET', '/')).texto;
-    assert.ok(publicaHtml.includes('Alquiler de VIGIA'),
-      'Ajustes de la publica trae el alquiler con PayPal');
+    assert.ok(publicaHtml.includes('Ver planes y precios'),
+      'Ajustes de la publica despliega planes y precios');
+    assert.ok(publicaHtml.includes('Pagar con tarjeta de crédito o débito'),
+      'La publica trae pasarela de tarjeta');
+    assert.ok(publicaHtml.includes('Tu mes gratis con funciones extras terminó'),
+      'La publica avisa cuando se agotan los dias gratis');
     assert.ok(!publicaHtml.includes('var Wm="\n<script>'),
       'el alquiler no debe quedar dentro de la libreria Excel');
     r = await pedir(puerto, 'GET', '/api/admin/salud', null, admin);
@@ -449,8 +459,8 @@ async function main() {
         correoReceptor: 'cobros@ejemplo.com',
         planes: {
           basico: { precio: 10, dias: 30 },
-          profesional: { precio: 25, dias: 30 },
-          empresa: { precio: 50, dias: 30 }
+          profesional: { precio: 25, precioVisibleRD: 1500, dias: 30 },
+          empresa: { precio: 50, precioVisibleRD: 3000, dias: 30 }
         }
       } }
     }, admin);
@@ -459,6 +469,10 @@ async function main() {
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.json.paypalConfigurado, true);
     assert.strictEqual(r.json.planes.find((x) => x.id === 'profesional').precio, 25);
+    assert.strictEqual(r.json.planes.find((x) => x.id === 'profesional').precioVisibleRD, 1500);
+    const avanzado = r.json.planes.find((x) => x.id === 'empresa');
+    assert.strictEqual(avanzado.nombre, 'Avanzado');
+    assert.strictEqual(avanzado.precioVisibleRD, 3000);
     r = await pedir(puerto, 'POST', '/api/pagos/paypal/crear-orden',
       { plan: 'profesional' }, sesion);
     assert.strictEqual(r.status, 201, JSON.stringify(r.json));

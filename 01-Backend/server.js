@@ -441,17 +441,22 @@ async function accesoCliente(almacen, usuario, crearPrueba) {
   const pagado = !!(cliente && (cliente.ultimoPago || cliente.activacionManual)) &&
     !vencido;
   let nivel = 'basico';
-  if (pagado && planTexto.includes('empresa')) nivel = 'empresa';
+  if (pagado && (planTexto.includes('empresa') || planTexto.includes('avanzado'))) {
+    nivel = 'empresa';
+  }
   else if (pagado) nivel = 'profesional';
   else if (gratis && !vencido) nivel = 'profesional';
   const enPrueba = gratis && !vencido && !pagado;
-  const nombrePlan = nivel === 'empresa' ? 'Empresa'
+  const nombrePlan = nivel === 'empresa' ? 'Avanzado'
     : nivel === 'profesional'
       ? (enPrueba ? 'Profesional · mes gratis' : 'Profesional')
       : 'Básica gratis';
+  const tipoVencimiento = vencido
+    ? ((cliente && (cliente.ultimoPago || cliente.activacionManual)) ? 'pago' : 'prueba')
+    : '';
   return {
     clienteId, cliente, prueba,
-    enPrueba,
+    enPrueba, tipoVencimiento,
     pruebaHasta: prueba ? prueba.pruebaHasta : '',
     plan: nombrePlan, nivel, limites: limitesPlan(nivel),
     estado, vencimiento, vencido, suspendido,
@@ -462,14 +467,15 @@ function mensajeAcceso(acceso) {
   if (acceso.suspendido) {
     return 'Tu cuenta está suspendida. Comunícate con el administrador de VIGIA.';
   }
-  return 'Estás en la versión Básica gratis. Paga Profesional o Empresa ' +
-    'en Ajustes > Alquiler de VIGIA para subir más fotos y usar las funciones extras. Tus obras siguen guardadas.';
+  return 'Estás en la versión Básica gratis. Paga Profesional o Avanzado ' +
+    'en Ajustes > Planes y pagos para subir más fotos y usar las funciones extras. Tus obras siguen guardadas.';
 }
 function resumenAcceso(acceso) {
   return {
     plan: acceso.plan, nivel: acceso.nivel, limites: acceso.limites,
     enPrueba: acceso.enPrueba, pruebaHasta: acceso.pruebaHasta,
-    vencimiento: acceso.vencimiento, vencido: acceso.vencido, permitido: acceso.permitido
+    vencimiento: acceso.vencimiento, vencido: acceso.vencido,
+    tipoVencimiento: acceso.tipoVencimiento || '', permitido: acceso.permitido
   };
 }
 
@@ -1814,9 +1820,9 @@ const PLANES_ALQUILER = [
   { id: 'profesional', nombre: 'Profesional',
     limites: { obras: 15, fotos: 500, extras: true },
     descripcion: '15 obras, 500 fotos, cronograma, informe PDF y exportación CSV.' },
-  { id: 'empresa', nombre: 'Empresa',
+  { id: 'empresa', nombre: 'Avanzado',
     limites: { obras: 500, fotos: 20000, extras: true },
-    descripcion: 'Obras y fotos sin límite práctico, con todas las funciones extras.' }
+    descripcion: 'Funciones extras, hasta 500 obras y 20,000 fotos y adjuntos.' }
 ];
 function limitesPlan(nivel) {
   const plan = PLANES_ALQUILER.find((x) => x.id === nivel) || PLANES_ALQUILER[0];
@@ -1855,8 +1861,8 @@ function configCobroDefecto() {
     moneda: 'USD', correoReceptor: '',
     planes: {
       basico: { precio: 0, dias: 30 },
-      profesional: { precio: 0, dias: 30 },
-      empresa: { precio: 0, dias: 30 }
+      profesional: { precio: 0, precioVisibleRD: 0, dias: 30 },
+      empresa: { precio: 0, precioVisibleRD: 3000, dias: 30 }
     }
   };
 }
@@ -1868,6 +1874,10 @@ function normalizarConfigCobro(valor) {
     const p = esObjeto(planes[plan.id]) ? planes[plan.id] : {};
     base.planes[plan.id] = {
       precio: Math.max(0, Math.round(numero(p.precio, 0) * 100) / 100),
+      precioVisibleRD: Math.max(0, Math.round(numero(
+        p.precioVisibleRD != null
+          ? p.precioVisibleRD
+          : base.planes[plan.id].precioVisibleRD, 0) * 100) / 100),
       dias: Math.max(1, Math.min(3650, Math.round(numero(p.dias, 30)) || 30))
     };
   }
@@ -1940,6 +1950,7 @@ function configCobroPublica(env, config) {
       id: plan.id, nombre: plan.nombre, gratis: !!plan.gratis,
       limites: plan.limites, descripcion: plan.descripcion,
       precio: plan.gratis ? 0 : config.planes[plan.id].precio,
+      precioVisibleRD: plan.gratis ? 0 : config.planes[plan.id].precioVisibleRD,
       dias: plan.gratis ? 0 : config.planes[plan.id].dias
     }))
   };
@@ -2365,11 +2376,19 @@ function crearServidor(opciones) {
         const plan = PLANES_ALQUILER.find((x) => x.id === String(cuerpo.plan || '').toLowerCase());
         if (!plan) throw new ErrorHttp(400, 'Plan de alquiler no valido.');
         if (plan.gratis) {
-          throw new ErrorHttp(400, 'La version Basica es gratis. Elige Profesional o Empresa para las funciones extras.');
+          throw new ErrorHttp(400, 'La version Basica es gratis. Elige Profesional o Avanzado para las funciones extras.');
         }
         const precio = config.planes[plan.id].precio;
         const dias = config.planes[plan.id].dias;
-        if (!(precio > 0)) throw new ErrorHttp(503, 'El precio del plan ' + plan.nombre + ' todavia no esta puesto en Configuracion > Cobro PayPal.');
+        if (!(precio > 0)) {
+          const visibleRD = config.planes[plan.id].precioVisibleRD;
+          throw new ErrorHttp(503, visibleRD > 0
+            ? 'El Plan ' + plan.nombre + ' cuesta RD$' + visibleRD.toFixed(2) +
+              ', pero PayPal no cobra en pesos dominicanos. Falta poner el equivalente en ' +
+              config.moneda + ' en Configuracion > Cobro con tarjeta y PayPal.'
+            : 'El precio del plan ' + plan.nombre +
+              ' todavia no esta puesto en Configuracion > Cobro con tarjeta y PayPal.');
+        }
         if (!paypalConfigurado(env)) {
           throw new ErrorHttp(503, 'PayPal esta listo pero falta conectar PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET en Render > Environment.');
         }
@@ -2401,7 +2420,9 @@ function crearServidor(opciones) {
           ordenId: String(respuesta.datos.id), clienteId,
           usuarioId: usuario.id, email: texto(usuario.email, 200),
           nombre: texto(usuario.nombre, 160), plan: plan.nombre, planId: plan.id,
-          monto: precio, moneda: config.moneda, dias, fecha: ahora()
+          monto: precio, moneda: config.moneda,
+          precioVisibleRD: config.planes[plan.id].precioVisibleRD,
+          dias, fecha: ahora()
         };
         await almacen.upsertRecord('nexgile_payments', pagoId, pago, 'publica');
         return responder(res, 201, {

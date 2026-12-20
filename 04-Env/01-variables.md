@@ -47,8 +47,8 @@ Environment o se restablece en Supabase > Settings > Database.
 2. Copia Client ID y Secret a Render > Environment como PAYPAL_CLIENT_ID y
    PAYPAL_CLIENT_SECRET. PAYPAL_MODE=sandbox para pruebas; live para cobrar
    de verdad con las credenciales Live de la misma app.
-3. En VIGIA ADMIN > Configuracion > Cobro PayPal pon el correo receptor,
-   los precios y dias de cada plan, y guarda.
+3. En VIGIA ADMIN > Configuracion > Cobro con tarjeta y PayPal pon el correo receptor,
+   el precio visible en RD$ y el cobro PayPal equivalente en USD/EUR de cada plan, y guarda. El Plan Avanzado se muestra en RD$3,000.00 por 30 dias; PayPal no cobra en pesos dominicanos.
 4. El cliente entra a la app publica > Ajustes > Alquiler de VIGIA, elige
    plan y paga con PayPal. Al completarse, el backend activa su alquiler,
    extiende el vencimiento y el pago aparece en Configuracion > Pagos

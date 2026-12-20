@@ -133,6 +133,16 @@ async function main() {
     assert.strictEqual(r.json.acceso.limites.fotos, 20);
     assert.strictEqual(r.json.acceso.limites.extras, false);
     assert.strictEqual(r.json.acceso.vencimiento, '2026-02-01');
+    assert.strictEqual(r.json.acceso.tipoVencimiento, 'prueba');
+    r = await pedir(puerto, 'GET', '/api/pagos/config', null,
+      { Authorization: 'Bearer token-vencido' });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.json.acceso.vencido, true);
+    assert.strictEqual(r.json.acceso.tipoVencimiento, 'prueba');
+    const avanzado = r.json.planes.find((x) => x.id === 'empresa');
+    assert.strictEqual(avanzado.nombre, 'Avanzado');
+    assert.strictEqual(avanzado.precioVisibleRD, 3000);
+    assert.strictEqual(avanzado.dias, 30);
     const tresObras = { obras: [1, 2, 3].map((n) => ({
       id: 'O' + n, name: 'Obra ' + n, fotos: []
     })), entradas: [], lugares: [] };
@@ -153,7 +163,7 @@ async function main() {
       { Authorization: 'Bearer token-vencido', 'X-Vigia-Version': '1' });
     assert.strictEqual(r.status, 402, JSON.stringify(r.json));
     assert.ok(r.json.error.includes('20'));
-    /* La Basica no se vende: solo Profesional y Empresa. */
+    /* La Basica no se vende: solo Profesional y Avanzado. */
     r = await pedir(puerto, 'POST', '/api/pagos/paypal/crear-orden',
       { plan: 'basico' }, { Authorization: 'Bearer token-vencido' });
     assert.strictEqual(r.status, 400, JSON.stringify(r.json));

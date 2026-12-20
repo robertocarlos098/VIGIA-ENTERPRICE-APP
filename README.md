@@ -74,11 +74,11 @@ desplegar una app a medias.
   vencer baja a Basica sin perder sus obras: solo no puede crear mas
   obras, subir mas fotos ni usar los extras hasta pagar.
 - Profesional: 15 obras, 500 fotos, cronograma y vencimientos, informe
-  diario PDF y exportacion CSV/Excel. Empresa: obras y fotos sin limite
+  diario PDF y exportacion CSV/Excel. Avanzado: obras y fotos sin limite
   practico, con todas las funciones extras.
 - El cobro es PayPal en modo live: credenciales y webhook en Render >
-  Environment, precios de Profesional y Empresa en VIGIA ADMIN >
-  Configuracion > Cobro PayPal. Al pagar, el plan se activa solo y se
+  Environment, precios de Profesional y Avanzado en VIGIA ADMIN >
+  Configuracion > Cobro con tarjeta y PayPal. Al pagar, el plan se activa solo y se
   suma al tiempo restante. Los limites se aplican en pantalla y en el
   servidor al guardar y al subir fotos.
 - Registro de clientes nuevos: VIGIA_REGISTRO_ABIERTO=true/false.

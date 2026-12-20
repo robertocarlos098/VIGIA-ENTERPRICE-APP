@@ -70,7 +70,7 @@ Configuracion, donde debe decir la base PostgreSQL y su host pooler.
 - Cobro PayPal: pon las credenciales Live en Render, PAYPAL_MODE=live,
   crea el webhook de PayPal hacia /api/pagos/paypal/webhook y guarda su
   ID en PAYPAL_WEBHOOK_ID. Los precios se ponen en VIGIA ADMIN >
-  Configuracion > Cobro PayPal.
+  Configuracion > Cobro con tarjeta y PayPal.
 - Cada cliente nuevo tiene un solo mes gratis desde su primer ingreso.
   Al vencer no puede guardar cambios hasta renovar; sus obras no se
   borran. Para cerrar el registro de clientes nuevos pon
