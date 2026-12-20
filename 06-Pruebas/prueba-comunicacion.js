@@ -443,8 +443,14 @@ async function main() {
     const publicaHtml = (await pedir(puerto, 'GET', '/')).texto;
     assert.ok(publicaHtml.includes('Ver planes y precios'),
       'Ajustes de la publica despliega planes y precios');
-    assert.ok(publicaHtml.includes('Pagar con tarjeta de crédito o débito'),
+    assert.ok(publicaHtml.includes('Agregar tarjeta de crédito o débito'),
       'La publica trae pasarela de tarjeta');
+    assert.ok(publicaHtml.includes('id="pp-metodo-tarjeta"') &&
+      publicaHtml.includes('id="pp-boton-tarjeta"') &&
+      publicaHtml.includes('id="pp-boton-paypal"'),
+      'La pasarela sale desplegada dentro de las opciones de pago');
+    assert.ok(publicaHtml.includes('onClick:validarAntesDePagar'),
+      'La pasarela valida el precio antes de abrir el cobro');
     assert.ok(publicaHtml.includes('Tu mes gratis con funciones extras terminó'),
       'La publica avisa cuando se agotan los dias gratis');
     assert.ok(!publicaHtml.includes('var Wm="\n<script>'),

@@ -1365,12 +1365,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   '<div id="pp-planes" class="pp-planes"></div>'+
   '<div class="set-info"><div><b id="pp-precio">Cargando precios…</b>'+
   '<small id="pp-detalle">Consultando la configuración de cobro</small></div></div>'+
-  '<div class="pp-metodo"><b>Pagar con tarjeta de crédito o débito</b>'+
-  '<small>Pasarela segura de PayPal. No necesitas tener cuenta PayPal.</small>'+
-  '<div id="pp-boton-tarjeta"></div></div>'+
-  '<div class="pp-metodo"><b>Pagar con PayPal</b>'+
+  '<div class="pp-metodo" id="pp-metodo-tarjeta"><b>Agregar tarjeta de crédito o débito</b>'+
+  '<small>Toca el botón y escribe la tarjeta en la pasarela segura de PayPal. No necesitas cuenta PayPal y VIGIA no guarda el número.</small>'+
+  '<div id="pp-boton-tarjeta"><p class="note">Cargando pasarela de tarjeta…</p></div></div>'+
+  '<div class="pp-metodo" id="pp-metodo-paypal"><b>Pagar con PayPal</b>'+
   '<small>Con tu cuenta o saldo de PayPal.</small>'+
-  '<div id="pp-boton-paypal"></div></div>'+
+  '<div id="pp-boton-paypal"><p class="note">Cargando PayPal…</p></div></div>'+
   '<p class="note" id="pp-estado"></p></div>';
  var privacidad=null;
  Array.prototype.slice.call(formulario.querySelectorAll('section h4')).forEach(function(h){
@@ -1444,6 +1444,22 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   if(plan.precio>0) return config.moneda+' '+Number(plan.precio).toFixed(2);
   return 'Precio por definir';
  }
+ function pintarPasarelaPendiente(mensaje){
+  if(botonesMontados) return;
+  elTarjeta.innerHTML='<p class="note">'+seguro(mensaje)+'</p>';
+  elPaypal.innerHTML='<p class="note">'+seguro(mensaje)+'</p>';
+ }
+ function validarAntesDePagar(datos,acciones){
+  var plan=planActual();
+  if(plan&&plan.precio>0) return acciones.resolve();
+  var mensaje=plan&&plan.precioVisibleRD>0
+   ?'El Plan '+plan.nombre+' cuesta '+formatoRD(plan.precioVisibleRD)+
+    ', pero todavía falta el equivalente en '+((config&&config.moneda)||'USD')+
+    ' para cobrarlo por tarjeta o PayPal.'
+   :'Este plan todavía no tiene precio de cobro.';
+  elEstado.textContent=mensaje;
+  return acciones.reject();
+ }
  function desplegar(abrir){
   panel.hidden=!abrir;
   botonDesplegar.setAttribute('aria-expanded',abrir?'true':'false');
@@ -1471,6 +1487,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   var boton=e.target.closest('[data-plan]');
   if(!boton||boton.disabled) return;
   seleccionarPlan(boton.dataset.plan,false);
+  cargarConfig();
+  setTimeout(function(){
+   var metodo=document.getElementById('pp-metodo-tarjeta');
+   if(metodo) metodo.scrollIntoView({behavior:'smooth',block:'center'});
+  },250);
  });
  function seleccionarPlan(id,abrir){
   var plan=planPorId(id);
@@ -1516,6 +1537,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   sdk.onload=montarBotones;
   sdk.onerror=function(){
    sdkCargando=false;
+   pintarPasarelaPendiente('No se pudo cargar la pasarela. Revisa tu conexión y vuelve a desplegar los planes.');
    elEstado.textContent='No se pudo cargar la pasarela de PayPal. Revisa tu conexión.';
   };
   document.head.appendChild(sdk);
@@ -1551,6 +1573,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
    style:esTarjeta
     ?{layout:'vertical',color:'black',shape:'rect',label:'pay'}
     :{layout:'vertical',color:'gold',shape:'rect',label:'paypal'},
+   onClick:validarAntesDePagar,
    createOrder:crearOrden,
    onApprove:aprobarPago,
    onCancel:function(){ elEstado.textContent='Pago cancelado. No se hizo ningún cobro.'; },
@@ -1566,7 +1589,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
  }
  function montarBotones(){
-  if(botonesMontados||!window.paypal||!window.paypal.Buttons||!window.paypal.FUNDING) return;
+  if(botonesMontados) return;
+  if(!window.paypal||!window.paypal.Buttons||!window.paypal.FUNDING){
+   pintarPasarelaPendiente('La pasarela no terminó de cargar. Cierra y vuelve a desplegar los planes.');
+   return;
+  }
   botonesMontados=true;
   elTarjeta.innerHTML=''; elPaypal.innerHTML='';
   montarBoton(window.paypal.FUNDING.CARD,elTarjeta,true);
@@ -1581,8 +1608,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
    if(boton) boton.click();
   }
   setTimeout(function(){
-   seccion.scrollIntoView({behavior:'smooth',block:'start'});
-  },350);
+   var metodo=document.getElementById('pp-metodo-tarjeta');
+   if(metodo) metodo.scrollIntoView({behavior:'smooth',block:'center'});
+   else seccion.scrollIntoView({behavior:'smooth',block:'start'});
+  },450);
  }
  document.addEventListener('vigia-abrir-pagos',function(e){
   abrirPagos(e.detail&&e.detail.plan);
@@ -1632,12 +1661,15 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
    pintarPlanes();
    pintarPrecio();
    if(!config.activo){
+    pintarPasarelaPendiente('Pasarela pausada por el administrador.');
     elEstado.textContent='El cobro con tarjeta y PayPal está pausado por el administrador.';
    }else if(!config.paypalConfigurado){
-    elEstado.textContent='Tarjeta y PayPal están listos para conectar. Falta conectar la cuenta PayPal del administrador en Render.';
+    pintarPasarelaPendiente('Pasarela pendiente de conectar en Render.');
+    elEstado.textContent='Falta conectar PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET en Render para habilitar tarjeta y PayPal.';
    }else if(!config.planes.some(function(plan){return plan.precio>0;})){
-    elEstado.textContent='Falta poner el equivalente en '+config.moneda+
-     ' en el panel privado: PayPal no cobra en pesos dominicanos.';
+    elEstado.textContent='La pasarela está desplegada. Falta poner el equivalente en '+config.moneda+
+     ' en el panel privado para completar el cobro: PayPal no cobra en pesos dominicanos.';
+    cargarSdk();
    }else{
     elEstado.textContent=config.modo==='sandbox'
      ?'Modo de pruebas de PayPal (sandbox).'
