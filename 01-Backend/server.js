@@ -4,6 +4,7 @@
  *
  * Sirve las dos apps sin mezclarlas:
  *   /          -> area publica VIGIA (clientes, sesion Supabase)
+ *   /instalar  -> misma area publica, con la opcion Instalar VIGIA
  *   /privada   -> area privada Nexgile (sesion real del servidor: admin
  *                  principal, personal autorizado o correo Supabase)
  *
@@ -41,7 +42,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '2.2.0';
+const VERSION = '2.2.1';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -2136,7 +2137,7 @@ function crearServidor(opciones) {
         });
       }
 
-      if (ruta === '/' || ruta === '/publica') {
+      if (ruta === '/' || ruta === '/publica' || ruta === '/instalar') {
         return responder(res, 200, leerHtml(RUTA_PUBLICA));
       }
       if (ruta === '/privada' || ruta === '/admin') {

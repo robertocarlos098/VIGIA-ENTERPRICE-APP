@@ -3,6 +3,8 @@
 Un solo backend sirve y comunica las dos aplicaciones sin mezclarlas:
 
 - / area publica VIGIA. El cliente entra con su sesion de Supabase.
+- /instalar misma area publica con la opcion Instalar VIGIA. Este es
+  el link para compartir con clientes y poner en la pagina web.
 - /privada area privada Nexgile ConstructIQ. Primero aparece la sesion
   VIGIA ADMIN; el usuario y la contrasena se verifican en el servidor.
 - Las dos apps tienen un solo boton visible Cerrar sesion en la barra

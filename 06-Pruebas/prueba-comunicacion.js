@@ -331,6 +331,11 @@ async function main() {
     r = await pedir(puerto, 'GET', '/');
     assert.ok(r.texto.includes('Fondo ejecutivo'), 'la publica conserva los wallpapers');
     assert.ok(r.texto.toLowerCase().includes('clima'), 'la publica conserva el clima');
+    r = await pedir(puerto, 'GET', '/instalar');
+    assert.strictEqual(r.status, 200, 'el link de instalacion abre la publica');
+    assert.ok(r.texto.includes('Instalar VIGIA'), 'la opcion de instalar esta presente');
+    assert.ok(r.texto.includes('beforeinstallprompt'),
+      'el boton usa la ventana nativa de instalacion del navegador');
     r = await pedir(puerto, 'GET', '/03-Compartido/manifest.webmanifest');
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.json.short_name, 'VIGIA');
