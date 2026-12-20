@@ -1665,8 +1665,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     pintarPasarelaPendiente('Pasarela pausada por el administrador.');
     elEstado.textContent='El cobro con tarjeta y PayPal está pausado por el administrador.';
    }else if(!config.paypalConfigurado){
-    pintarPasarelaPendiente('Pasarela pendiente de conectar en Render.');
-    elEstado.textContent='Falta conectar PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET en Render para habilitar tarjeta y PayPal.';
+    pintarPasarelaPendiente('Pasarela de pago en activación.');
+    elEstado.textContent='El pago con tarjeta y PayPal se está activando. Inténtalo más tarde o comunícate con el administrador de VIGIA.';
    }else if(!config.planes.some(function(plan){return plan.precio>0;})){
     elEstado.textContent='La pasarela está desplegada. Falta poner el equivalente en '+config.moneda+
      ' en el panel privado para completar el cobro: PayPal no cobra en pesos dominicanos.';
@@ -9124,35 +9124,49 @@ body.vigia-login-abierto{overflow:hidden}
 .vl-cancelar{width:100%;margin-top:10px;border:0;background:transparent;color:#475569;cursor:pointer;
   font:800 14px/1.3 "Sora",ui-sans-serif,system-ui,sans-serif;padding:8px}
 @media(max-width:640px){
-  #vigia-login{padding:16px;box-sizing:border-box}
+  #vigia-login{padding:20px;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   .vl-panel,.vl-panel *{box-sizing:border-box}
-  .vl-panel{width:min(360px,100%);height:auto;max-height:calc(100dvh - 32px);border-radius:20px;
-    padding:18px 20px 20px;margin:auto}
-  .vl-logo{width:118px;height:84px;margin-bottom:0}
-  .vl-marca{font-size:36px;margin-top:0}
-  .vl-sub{margin-top:5px;font-size:13.5px;letter-spacing:0;gap:8px}
-  .vl-sub::before,.vl-sub::after{width:18px}
-  .vl-form{margin-top:18px}
-  .vl-estado{margin:14px auto 0;min-height:0;gap:8px}
-  .vl-estado svg{width:22px;height:22px}
-  .vl-estado b{font-size:14.5px}
-  .vl-estado span{font-size:12.5px;line-height:1.35}
-  .vl-caja{gap:12px}
-  .vl-campo{min-height:50px;padding:0 14px;gap:10px;border-radius:14px}
-  .vl-campo svg{width:20px;height:20px}
-  .vl-campo input{padding:11px 0;font-size:16px}
-  .vl-ojo{padding:5px}.vl-ojo svg{width:20px;height:20px}
-  .vl-recordar{margin:12px 2px 13px;font-size:13px;gap:8px}
-  .vl-recordar input{width:20px;height:20px}
-  .vl-entrar{min-height:52px;font-size:16.5px;gap:9px;border-radius:14px}
-  .vl-entrar svg{width:20px;height:20px}
-  .vl-enlaces{gap:8px;margin-top:14px}
-  .vl-enlaces button{font-size:12.5px;gap:5px}
-  .vl-enlaces svg{width:17px;height:17px}
-  .vl-divisor{height:20px}
-  .vl-conectar{margin-top:10px}
+  .vl-panel{width:min(332px,100%);height:auto;max-height:calc(100dvh - 40px);border-radius:20px;
+    padding:16px 18px 18px;margin:auto;box-shadow:0 14px 34px rgba(15,23,42,.20);
+    overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  .vl-panel button,.vl-panel input{touch-action:manipulation}
+  .vl-logo{width:86px;height:61px;margin-bottom:0}
+  .vl-marca{font-size:30px;margin-top:0}
+  .vl-sub{margin-top:4px;font-size:12.5px;letter-spacing:0;gap:8px}
+  .vl-sub::before,.vl-sub::after{width:16px}
+  .vl-form{margin-top:14px}
+  .vl-estado{margin:10px auto 0;min-height:0;gap:7px}
+  .vl-estado svg{width:19px;height:19px}
+  .vl-estado b{font-size:13.5px}
+  .vl-estado span{font-size:11.5px;line-height:1.3}
+  .vl-caja{gap:10px}
+  .vl-campo{min-height:46px;padding:0 13px;gap:9px;border-radius:13px}
+  .vl-campo svg{width:18px;height:18px}
+  .vl-campo input{padding:10px 0;font-size:16px}
+  .vl-ojo{padding:5px}.vl-ojo svg{width:19px;height:19px}
+  .vl-recordar{margin:10px 2px 11px;font-size:12.5px;gap:8px}
+  .vl-recordar input{width:19px;height:19px}
+  .vl-entrar{min-height:47px;font-size:15.5px;gap:8px;border-radius:13px;box-shadow:0 8px 18px rgba(185,28,28,.26)}
+  .vl-entrar svg{width:19px;height:19px}
+  .vl-enlaces{gap:7px;margin-top:11px}
+  .vl-enlaces button{font-size:12px;gap:5px;padding:5px 2px}
+  .vl-enlaces svg{width:16px;height:16px}
+  .vl-divisor{height:18px}
+  .vl-error{font-size:12.5px;padding:10px 12px;margin-bottom:12px}
+  .vl-conectar{margin-top:8px;font-size:12px}
+  .vl-setup label{margin:10px 0 5px;font-size:12px}
+  .vl-setup input{padding:11px 12px;font-size:16px}
+  .vl-setup .vl-entrar{min-height:47px;font-size:15px;margin-top:14px}
 }
-
+@media(max-width:640px) and (max-height:700px){
+  #vigia-login{padding:14px 20px}
+  .vl-panel{max-height:calc(100dvh - 28px);padding:12px 18px 14px}
+  .vl-logo{width:66px;height:47px}
+  .vl-marca{font-size:26px}
+  .vl-sub{font-size:11.5px;margin-top:3px}
+  .vl-estado{margin-top:8px}
+  .vl-form{margin-top:11px}
+}
 </style>
 <script>
 (function(){
@@ -9235,13 +9249,13 @@ body.vigia-login-abierto{overflow:hidden}
           '<rect x="5" y="10" width="14" height="10" rx="2" fill="currentColor" stroke="none"/>'+
           '<path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>¿Olvidó su Contraseña?</button>'+
       '</div>'+
-      '<button class="vl-conectar" id="vl-conectar" type="button">Conectar Supabase</button>'+
+      '<button class="vl-conectar" id="vl-conectar" type="button">Configuración de acceso</button>'+
     '</form>'+
     '<form class="vl-setup" id="vl-setup">'+
-      '<div class="vl-error visible">Este HTML todavía no trae la conexión de Supabase. Pégala una vez aquí o déjala fija en la configuración compartida.</div>'+
-      '<label for="vl-supa-url">Project URL de Supabase</label>'+
-      '<input id="vl-supa-url" inputmode="url" placeholder="https://tu-proyecto.supabase.co" required>'+
-      '<label for="vl-supa-key">Clave pública anon / publishable</label>'+
+      '<div class="vl-error visible">Falta la conexión segura de acceso. Complétala una vez aquí.</div>'+
+      '<label for="vl-supa-url">Dirección del servidor de acceso</label>'+
+      '<input id="vl-supa-url" inputmode="url" placeholder="https://tu-servidor-de-acceso" required>'+
+      '<label for="vl-supa-key">Clave pública de acceso</label>'+
       '<input id="vl-supa-key" autocomplete="off" placeholder="sb_publishable_... o clave anon" required>'+
       '<p>Nunca pegues la clave <b>service_role</b> ni una clave secreta. La seguridad de los datos la ponen Auth y las políticas RLS de tu SQL.</p>'+
       '<button class="vl-entrar" type="submit">Guardar conexión</button>'+
@@ -9280,7 +9294,7 @@ body.vigia-login-abierto{overflow:hidden}
   }
   function listo(){
     if(!configurada()){
-      estado('Falta conectar Supabase','Toca Conectar Supabase para activar el acceso',false);
+      estado('Acceso en activación','Toca Configuración de acceso para completar la conexión',false);
       elConectar.classList.add('visible');
     }else{
       estado('Acceso Seguro','',false);
@@ -9298,10 +9312,10 @@ body.vigia-login-abierto{overflow:hidden}
     if(/invalid login credentials/i.test(t)) return 'Usuario o contraseña incorrectos.';
     if(/email not confirmed/i.test(t)) return 'Tu correo todavía no está confirmado. Revisa tu bandeja de entrada.';
     if(/user already registered/i.test(t)) return 'Ese usuario ya está registrado. Inicia sesión.';
-    if(/password.*(least|short|weak)/i.test(t)) return 'La contraseña es muy corta o débil para Supabase.';
+    if(/password.*(least|short|weak)/i.test(t)) return 'La contraseña es muy corta o débil.';
     if(/rate limit|too many/i.test(t)) return 'Demasiados intentos. Espera un momento y vuelve a probar.';
-    if(status===401 || status===403) return 'Supabase rechazó el acceso. Revisa el usuario, la contraseña y las políticas RLS.';
-    return t || 'No se pudo completar la operación con Supabase.';
+    if(status===401 || status===403) return 'Acceso rechazado. Revisa tu usuario y contraseña.';
+    return t || 'No se pudo completar la operación.';
   }
   function pedir(ruta,opciones){
     var cfg=config();
@@ -9329,8 +9343,8 @@ body.vigia-login-abierto{overflow:hidden}
       });
     }).catch(function(e){
       if(temporizadorPedir) clearTimeout(temporizadorPedir);
-      if(e && e.name==='AbortError') throw new Error('Supabase tardó demasiado en responder. Espera unos segundos y vuelve a probar.');
-      if(e instanceof TypeError) throw new Error('No hay conexión con Supabase. Revisa internet y la Project URL.');
+      if(e && e.name==='AbortError') throw new Error('El servidor tardó demasiado en responder. Espera unos segundos y vuelve a probar.');
+      if(e instanceof TypeError) throw new Error('No hay conexión con el servidor. Revisa tu internet.');
       throw e;
     });
   }
@@ -9420,7 +9434,7 @@ body.vigia-login-abierto{overflow:hidden}
     var usuario=String((perfil&&(perfil.usuario||perfil.email))||(user&&user.email)||'').trim().toLowerCase();
     var nombre=String((perfil&&(perfil.nombre||perfil.nombre_completo))||meta.nombre||meta.full_name||meta.name||usuario);
     var rol=String((perfil&&perfil.rol)||meta.rol||meta.role||'');
-    if(!usuario) throw new Error('Supabase no devolvió el usuario.');
+    if(!usuario) throw new Error('El servidor no devolvió el usuario.');
     if(!rolPermitido(rol)){
       borrarSesion();
       throw new Error('Este usuario no tiene acceso a esta área de VIGIA.');
@@ -9480,7 +9494,7 @@ body.vigia-login-abierto{overflow:hidden}
   function abrirSetup(){
     elForm.style.display='none';
     elSetup.classList.add('visible');
-    estado('Conectar Supabase','Project URL y clave pública',false);
+    estado('Configuración de acceso','Dirección y clave pública del servidor',false);
   }
   function cerrarSetup(){
     elSetup.classList.remove('visible');
@@ -9535,7 +9549,7 @@ body.vigia-login-abierto{overflow:hidden}
     var clave=String(document.getElementById('vl-supa-key').value||'').trim();
     var cfg={url:url,anonKey:clave};
     if(esClaveSecreta(clave)){
-      estado('Clave no permitida','Usa solo anon o publishable, nunca service_role',false);
+      estado('Clave no permitida','Usa solo la clave pública de acceso',false);
       return;
     }
     if(!configurada(cfg)){
@@ -9545,7 +9559,7 @@ body.vigia-login-abierto{overflow:hidden}
     guardarJSON(localStorage,CLAVE_CONFIG,cfg);
     cerrarSetup();
     error('');
-    estado('Supabase Conectado','Ahora inicia sesión con tu usuario',false);
+    estado('Conexión lista','Ahora inicia sesión con tu usuario',false);
   });
   function registrarEnBackend(dir,clave){
     /* El backend crea la cuenta confirmada y devuelve la sesion: no se
@@ -9586,7 +9600,7 @@ body.vigia-login-abierto{overflow:hidden}
     }
     var dir=correo();
     if(!dir){
-      error('Supabase inicia sesión con correo. Escribe tu correo completo o configura el dominio de usuarios.');
+      error('Escribe tu correo completo para iniciar sesión.');
       elUsuario.focus();
       return;
     }

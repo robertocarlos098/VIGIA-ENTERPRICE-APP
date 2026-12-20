@@ -132,7 +132,7 @@ async function main() {
   assert.ok(registroVisto.confirmadoDespues, 'la cuenta anterior se confirma sola');
   await assert.rejects(
     registrarUsuarioSupabase({ SUPABASE_URL: envRegistro.SUPABASE_URL }, 'x@ejemplo.com', 'clave123'),
-    /SUPABASE_SERVICE_ROLE_KEY/, 'sin clave de servicio avisa claro');
+    /en activación/, 'sin clave de servicio avisa sin exponer la configuracion');
   supabaseFalso.close();
 
   const temporal = fs.mkdtempSync(path.join(os.tmpdir(), 'nexgile-vigia-'));
@@ -185,7 +185,7 @@ async function main() {
     assert.strictEqual(r.json.usuario, 'admin');
     r = await pedir(puerto, 'POST', '/api/admin/recuperar', { usuario: 'admin' });
     assert.strictEqual(r.status, 200);
-    assert.ok(r.json.mensaje.includes('ADMIN_PASSWORD'));
+    assert.ok(r.json.mensaje.includes('enlace de recuperación'));
 
     r = await pedir(puerto, 'POST', '/api/admin/logout', {}, admin);
     assert.strictEqual(r.status, 200);

@@ -42,7 +42,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '2.2.9';
+const VERSION = '2.2.10';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -1583,7 +1583,7 @@ async function registrarUsuarioSupabase(env, correo, contrasena) {
   const servicio = String(e.SUPABASE_SERVICE_ROLE_KEY || e.SUPABASE_SECRET_KEY || '').trim();
   const anon = String(e.SUPABASE_ANON_KEY || '').trim();
   if (!url || !servicio) {
-    throw new ErrorHttp(503, 'Falta SUPABASE_SERVICE_ROLE_KEY en Render para registrar sin esperar el correo de confirmacion.');
+    throw new ErrorHttp(503, 'El registro directo está en activación.');
   }
   const cabecerasAdmin = { apikey: servicio, Authorization: 'Bearer ' + servicio };
   let creado = null;
@@ -2188,7 +2188,7 @@ function crearServidor(opciones) {
     await recuperarAdminSupabase(env, usuario);
     return responder(res, 200, {
       ok: true,
-      mensaje: 'Si el usuario es un correo autorizado de Supabase, recibiras el enlace de recuperacion. Si entras con el usuario admin de Render, cambia ADMIN_PASSWORD en Environment.'
+      mensaje: 'Si el correo está autorizado, recibirás el enlace de recuperación.'
     });
   }
 
@@ -2454,7 +2454,7 @@ function crearServidor(opciones) {
               ' todavia no esta puesto en Configuracion > Cobro con tarjeta y PayPal.');
         }
         if (!paypalConfigurado(env)) {
-          throw new ErrorHttp(503, 'PayPal esta listo pero falta conectar PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET en Render > Environment.');
+          throw new ErrorHttp(503, 'La pasarela de pago está en activación. Inténtalo más tarde.');
         }
         limitar(req, 'paypal:' + usuario.id, 20);
         const modo = paypalModo(env, config);
@@ -2513,7 +2513,7 @@ function crearServidor(opciones) {
           return responder(res, 200, { ok: true, yaEstaba: true, pago });
         }
         if (!paypalConfigurado(env)) {
-          throw new ErrorHttp(503, 'PayPal esta listo pero falta conectar PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET en Render > Environment.');
+          throw new ErrorHttp(503, 'La pasarela de pago está en activación. Inténtalo más tarde.');
         }
         const modo = pago.modo === 'live' ? 'live' : 'sandbox';
         const respuesta = await paypalPedir(env, modo,
@@ -2578,7 +2578,7 @@ function crearServidor(opciones) {
         const webhookId = String(env.PAYPAL_WEBHOOK_ID || '').trim();
         const configWebhook = await leerConfigCobro(almacen);
         if (paypalModo(env, configWebhook) === 'live' && !webhookId) {
-          throw new ErrorHttp(401, 'Webhook de PayPal sin configurar: falta PAYPAL_WEBHOOK_ID en Render.');
+          throw new ErrorHttp(401, 'Webhook de PayPal sin configurar: falta configurar el webhook.');
         }
         if (webhookId && paypalConfigurado(env)) {
           const verificacion = await paypalPedir(env, paypalModo(env, configWebhook),

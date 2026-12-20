@@ -50,6 +50,25 @@ input,select{font-family:inherit}
 .volver{display:block;text-align:center;border:1px solid rgba(255,255,255,.4);color:#fff;text-decoration:none;
  border-radius:10px;padding:11px;font-size:13.5px;font-weight:700}
 .login-pie{text-align:center;color:#e8eaf0;font-size:12px;font-weight:600;padding:0 0 18px}
+@media(max-width:640px){
+  #login{min-height:100dvh;padding:20px;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  .login-caja{max-width:332px;border-radius:18px;box-shadow:0 14px 34px rgba(15,23,42,.28)}
+  .login-caja button,.login-caja input{touch-action:manipulation}
+  .login-top{padding:16px 20px 12px}
+  .login-top .logo-vigia{width:62px;height:62px;border-radius:15px;margin-bottom:5px}
+  .login-top h1{font-size:20px;margin-top:4px}
+  .login-top p{font-size:12px;margin-top:4px}
+  .login-cuerpo{padding:15px 18px 16px}
+  .login-cuerpo h2{font-size:17px}
+  .login-cuerpo .sub{font-size:11.5px;margin:2px 0 12px}
+  .login-cuerpo input[type=text],.login-cuerpo input[type=password]{padding:10px 12px;font-size:16px;margin-bottom:9px;box-sizing:border-box}
+  .clave-wrap button{top:6px}
+  .login-fila{font-size:11px;margin:1px 0 11px}
+  #login-error{font-size:12px;padding:9px 11px;margin-bottom:11px}
+  .login-cuerpo .btn-rojo{padding:11px 16px;font-size:14px}
+  .login-o{margin:11px 0;font-size:11.5px}
+  .login-pie{font-size:11.5px;padding:0 0 14px}
+}
 /* ---------- estructura ---------- */
 #panel{display:none;min-height:100vh}
 aside{position:fixed;inset:0 auto 0 0;width:216px;background:linear-gradient(180deg,var(--oscuro2),var(--oscuro));color:#fff;display:flex;flex-direction:column;z-index:20}
@@ -1137,7 +1156,7 @@ if(location.protocol==='file:'){
     sus carpetas. Volver debe quedarse dentro del proyecto. */
  document.getElementById('volver-inicio').href='../01-Publica/index.html';
  var errSuelto=document.getElementById('login-error');
- errSuelto.textContent='Para entrar, abre la aplicación desde Render en /privada; el archivo suelto no tiene servidor que valide la contraseña.';
+ errSuelto.textContent='Para entrar, abre la aplicación desde su enlace oficial; el archivo suelto no puede validar la contraseña.';
  errSuelto.style.display='block';
 }
 setInterval(function(){
