@@ -41,13 +41,13 @@ postgres, tomando la referencia desde SUPABASE_URL. No puede corregir una
 clave equivocada ni [YOUR-PASSWORD] sin sustituir: eso se cambia en Render >
 Environment o se restablece en Supabase > Settings > Database.
 
-## Cobro PayPal del alquiler
+## Cobro del alquiler: PayPal, tarjeta y bancos
 
 1. En developer.paypal.com crea una app (primero en Sandbox para probar).
 2. Copia Client ID y Secret a Render > Environment como PAYPAL_CLIENT_ID y
    PAYPAL_CLIENT_SECRET. PAYPAL_MODE=sandbox para pruebas; live para cobrar
    de verdad con las credenciales Live de la misma app.
-3. En VIGIA ADMIN > Configuracion > Cobro con tarjeta y PayPal pon el correo receptor,
+3. En VIGIA ADMIN > Configuracion > Cobro con tarjeta, PayPal y bancos pon el correo receptor,
    el precio visible en RD$ y el cobro PayPal equivalente en USD/EUR de cada plan, y guarda. El Plan Avanzado se muestra en RD$3,000.00 por 30 dias; PayPal no cobra en pesos dominicanos.
 4. El cliente entra a la app publica > Ajustes > Alquiler de VIGIA, elige
    plan y paga con PayPal. Al completarse, el backend activa su alquiler,
@@ -56,6 +56,21 @@ Environment o se restablece en Supabase > Settings > Database.
 5. Crea un webhook en PayPal hacia
    https://TU-DOMINIO/api/pagos/paypal/webhook y pon su ID en
    PAYPAL_WEBHOOK_ID. En modo live es obligatorio para aceptar avisos.
+
+## Cobro por transferencia bancaria (pesos dominicanos)
+
+No lleva llaves ni variables en Render. En VIGIA ADMIN > Configuracion >
+Cobro, en "Cuentas bancarias para transferencia", pon hasta 3 cuentas
+tuyas (banco, tipo, numero, titular y cedula/RNC) y pulsa "Aplicar
+precios y bancos en la app". El precio que se transfiere es el precio
+visible en RD$ de cada plan.
+
+El cliente ve tus cuentas en la app publica > Ajustes > Planes y pagos >
+Pagar por transferencia bancaria, transfiere, y reporta con el numero de
+referencia o una foto/PDF del comprobante. El pago queda "Pendiente de
+aprobacion" en Configuracion > Pagos recibidos; cuando veas el deposito
+en tu banco pulsa "Aprobar y activar" y su plan se activa sumando los
+dias. Si el deposito no llego, pulsa "Rechazar".
 
 ## Mes gratis y vencimiento
 

@@ -449,14 +449,18 @@ async function main() {
 
     // Cobro PayPal: admin pone precios, cliente alquila y paga.
     const privadaPreciosHtml = (await pedir(puerto, 'GET', '/privada')).texto;
-    assert.ok(privadaPreciosHtml.includes('Cobro con tarjeta y PayPal'),
-      'Configuracion del admin trae precios y cobro con tarjeta y PayPal');
+    assert.ok(privadaPreciosHtml.includes('Cobro con tarjeta, PayPal y bancos') &&
+      privadaPreciosHtml.includes('Cuentas bancarias para transferencia'),
+      'Configuracion del admin trae precios, tarjeta, PayPal y bancos');
     assert.ok(privadaPreciosHtml.includes("campoPlan('empresa','Plan Avanzado')") &&
       privadaPreciosHtml.includes(' · Precio en la app RD$'),
       'El admin pone el precio visible del Plan Avanzado');
-    assert.ok(privadaPreciosHtml.includes('Aplicar precios en la app'),
-      'El admin aplica los precios para la app publica');
+    assert.ok(privadaPreciosHtml.includes('Aplicar precios y bancos en la app'),
+      'El admin aplica los precios y bancos para la app publica');
     const publicaHtml = (await pedir(puerto, 'GET', '/')).texto;
+    assert.ok(publicaHtml.includes('Pagar por transferencia bancaria') &&
+      publicaHtml.includes('pp-banco-reportar'),
+      'La publica trae el metodo de transferencia bancaria');
     assert.ok(publicaHtml.includes('Ver planes y precios'),
       'Ajustes de la publica despliega planes y precios');
     assert.ok(publicaHtml.includes('Agregar tarjeta de crédito o débito'),

@@ -22,3 +22,24 @@ el servidor. Aun asi se configura en Render, no se escribe en el codigo.
 
 Para trabajar local: copia .env.example como .env en la raiz, completa los
 valores y no lo subas; .gitignore ya lo excluye.
+
+## PayPal paso a paso
+
+1. Entra a developer.paypal.com con tu cuenta PayPal de negocio y crea una
+   app en "Apps & Credentials". Primero en Sandbox para probar; para cobrar
+   de verdad usa la pestaña Live de la misma app.
+2. Copia el Client ID y el Secret de ese modo a Render > Environment como
+   PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET. PAYPAL_MODE debe decir sandbox
+   si las llaves son de Sandbox, y live si son de Live. Llaves de un modo
+   con PAYPAL_MODE del otro no funcionan.
+3. Crea el webhook de la app hacia
+   https://TU-DOMINIO.onrender.com/api/pagos/paypal/webhook y pon su ID en
+   PAYPAL_WEBHOOK_ID.
+4. Guarda en Render y espera el despliegue. En VIGIA ADMIN > Configuracion
+   debe decir que PayPal esta configurado; pon precios y guarda.
+
+## Bancos
+
+La transferencia bancaria no usa llaves: tus cuentas se escriben en
+VIGIA ADMIN > Configuracion > Cobro > Cuentas bancarias para
+transferencia, y se guardan en la base de datos, no en Render.

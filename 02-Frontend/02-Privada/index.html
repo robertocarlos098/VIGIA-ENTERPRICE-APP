@@ -774,7 +774,7 @@ function llaveApi(nombre,ok){
 function vConfiguracion(){
  var enLinea=!!(salud&&salud.ok);
 
- var cobro=datos.cobro||{activo:true,modo:'sandbox',moneda:'USD',correoReceptor:'',
+ var cobro=datos.cobro||{activo:true,modo:'sandbox',moneda:'USD',correoReceptor:'',bancos:[],
   planes:{basico:{precio:0,precioVisibleRD:0,dias:30},
    profesional:{precio:0,precioVisibleRD:0,dias:30},
    empresa:{precio:0,precioVisibleRD:3000,dias:30}}};
@@ -789,7 +789,17 @@ function vConfiguracion(){
    '<label>'+nombre+' · Días del plan<input id="pp-dias-'+id+'" type="number" min="1" max="3650" value="'+
    esc(pl.dias||30)+'"></label>';
  }
- var tarjetaCobro='<div class="caja"><h3>Cobro con tarjeta y PayPal · Planes app pública</h3>'+
+ function campoBanco(i){
+  var b=(cobro.bancos&&cobro.bancos[i-1])||{};
+  return '<label>Banco '+i+' · Nombre<input id="banco-nombre-'+i+'" placeholder="Ej. Banreservas, Banco Popular, BHD" value="'+esc(b.banco||'')+'"></label>'+
+  '<label>Banco '+i+' · Tipo de cuenta<select id="banco-tipo-'+i+'">'+
+  '<option value="Ahorros"'+(b.tipo!=='Corriente'?' selected':'')+'>Ahorros</option>'+
+  '<option value="Corriente"'+(b.tipo==='Corriente'?' selected':'')+'>Corriente</option></select></label>'+
+  '<label>Banco '+i+' · Numero de cuenta<input id="banco-numero-'+i+'" inputmode="numeric" placeholder="Numero de cuenta" value="'+esc(b.numero||'')+'"></label>'+
+  '<label>Banco '+i+' · Titular<input id="banco-titular-'+i+'" placeholder="Nombre del titular" value="'+esc(b.titular||'')+'"></label>'+
+  '<label>Banco '+i+' · Cedula o RNC<input id="banco-documento-'+i+'" placeholder="Cedula / RNC del titular" value="'+esc(b.documento||'')+'"></label>';
+ }
+ var tarjetaCobro='<div class="caja"><h3>Cobro con tarjeta, PayPal y bancos · Planes app pública</h3>'+
  '<div class="actividad"><div><b>Recibir pagos</b><span>'+
  (salud&&salud.paypalConfigurado?'PayPal conectado · modo '+esc(salud.paypalModo||cobro.modo||'sandbox')
   :'Listo para conectar: faltan PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET en Render')+
@@ -803,7 +813,10 @@ function vConfiguracion(){
  '<option value="EUR"'+(cobro.moneda==='EUR'?' selected':'')+'>EUR</option></select></label>'+
  '<label>Correo PayPal receptor<input id="pp-correo" type="email" placeholder="tu-correo@paypal.com" value="'+esc(cobro.correoReceptor||'')+'"></label>'+
  campoPlan('profesional','Plan Profesional')+campoPlan('empresa','Plan Avanzado')+
- '<button class="btn primario" id="guardar-cobro">Aplicar precios en la app</button></div>'+
+ '<h3 style="grid-column:1/-1;margin:10px 0 0">Cuentas bancarias para transferencia</h3>'+
+ '<p class="mini" style="grid-column:1/-1;margin:0">Pon hasta 3 cuentas tuyas. Salen en la app publica en Planes y pagos: el cliente transfiere en pesos, reporta con referencia o comprobante, y tu apruebas el pago aqui abajo para activar su plan. Deja vacio el banco que no uses.</p>'+
+ campoBanco(1)+campoBanco(2)+campoBanco(3)+
+ '<button class="btn primario" id="guardar-cobro">Aplicar precios y bancos en la app</button></div>'+
  '<p class="mini">La versión Básica es gratis: 2 obras, 100 fotos, bitácora y GPS. '+
  'El Plan Avanzado se muestra en RD$3,000.00 por 30 días. PayPal no cobra en pesos dominicanos: '+
  'en Plan Avanzado · Cobro tarjeta/PayPal pon el equivalente en la moneda elegida para activar tarjeta y PayPal. '+
@@ -811,10 +824,21 @@ function vConfiguracion(){
  'Al completarse el cobro, su plan se activa solo y el pago queda registrado aquí. '+
  'La clave secreta de PayPal nunca va en esta pantalla: va en Render &gt; Environment.</p>'+
  '<h3 style="margin-top:18px">Pagos recibidos</h3>'+
- (datos.pagos.length?datos.pagos.slice(0,8).map(function(x){var v=x.value;
-  return '<div class="actividad"><div><b>'+esc(v.plan||'Alquiler')+' · '+esc(v.moneda||'USD')+' '+
-  Number(v.monto||0).toFixed(2)+'</b><span>'+esc([v.email||v.nombre,v.estado].filter(Boolean).join(' · '))+
-  '</span></div><time>'+hace(x.updated_at||v.completadoEn||v.fecha)+'</time></div>'}).join('')
+ (datos.pagos.length?datos.pagos.slice(0,12).map(function(x){var v=x.value;
+  var pendiente=/pendiente/i.test(v.estado||'');
+  var detalle=[v.proveedor,v.email||v.nombre,v.estado,
+   v.banco?('Banco: '+v.banco):'',v.referencia?('Ref: '+v.referencia):'']
+   .filter(Boolean).join(' · ');
+  return '<div class="actividad"><div><b>'+esc(v.plan||'Alquiler')+' · '+
+  (v.moneda==='DOP'?'RD$':'')+esc(v.moneda==='DOP'?'':(v.moneda||'USD')+' ')+
+  Number(v.monto||0).toFixed(2)+'</b><span>'+esc(detalle)+
+  (v.comprobanteUrl?' · <a href="'+esc(v.comprobanteUrl)+'" target="_blank" rel="noopener">Ver comprobante</a>':'')+
+  '</span></div>'+
+  (pendiente?'<div style="display:flex;gap:8px;margin-left:auto">'+
+   '<button class="btn primario" data-aprobar-trf="'+esc(v.id)+'">Aprobar y activar</button>'+
+   '<button class="btn" data-rechazar-trf="'+esc(v.id)+'">Rechazar</button></div>'
+   :'<time>'+hace(x.updated_at||v.completadoEn||v.fecha)+'</time>')+
+  '</div>'}).join('')
   :'<p class="vacio">Todavía no hay pagos de alquiler registrados.</p>')+'</div>';
  var tarjetaRespaldo='<div class="caja"><h3>Respaldo de datos</h3>'+
  '<div class="actividad"><div><b>Copia automática</b><span>El servidor guarda una copia diaria de clientes, obras, fotos y pagos. Se conservan las últimas 3.</span></div></div>'+
@@ -907,11 +931,37 @@ function enlazar(){
    modo:document.getElementById('pp-modo').value,
    moneda:document.getElementById('pp-moneda').value,
    correoReceptor:document.getElementById('pp-correo').value.trim(),
+   bancos:[1,2,3].map(function(i){return {
+    id:'banco-'+i,
+    banco:document.getElementById('banco-nombre-'+i).value.trim(),
+    tipo:document.getElementById('banco-tipo-'+i).value,
+    numero:document.getElementById('banco-numero-'+i).value.trim(),
+    titular:document.getElementById('banco-titular-'+i).value.trim(),
+    documento:document.getElementById('banco-documento-'+i).value.trim()
+   }}).filter(function(b){return b.banco&&b.numero}),
    planes:{basico:{precio:0,precioVisibleRD:0,dias:0},
     profesional:plan('profesional'),empresa:plan('empresa')},
    actualizadoEn:new Date().toISOString()
-  })},'Precios aplicados. Ya salen en Ajustes > Planes y pagos de la app pública.');
+  })},'Precios y bancos aplicados. Ya salen en Ajustes > Planes y pagos de la app pública.');
  };
+ document.querySelectorAll('[data-aprobar-trf]').forEach(function(b){
+  b.onclick=function(){
+   if(!confirm('¿Ya viste el deposito en tu banco? Al aprobar, el plan del cliente se activa.'))return;
+   ejecutar(b,'Aprobando…',function(){
+    return pedir('/api/admin/pagos/transferencia/resolver',{method:'POST',
+     body:JSON.stringify({pagoId:b.dataset.aprobarTrf,decision:'aprobar'})});
+   },'Transferencia aprobada. El plan del cliente quedo activo.');
+  };
+ });
+ document.querySelectorAll('[data-rechazar-trf]').forEach(function(b){
+  b.onclick=function(){
+   if(!confirm('¿Rechazar esta transferencia? El cliente no recibira el plan por este pago.'))return;
+   ejecutar(b,'Rechazando…',function(){
+    return pedir('/api/admin/pagos/transferencia/resolver',{method:'POST',
+     body:JSON.stringify({pagoId:b.dataset.rechazarTrf,decision:'rechazar'})});
+   },'Transferencia rechazada.');
+  };
+ });
  document.querySelectorAll('[data-borrar]').forEach(function(b){
   b.onclick=function(ev){ev.stopPropagation();
    var partes=b.dataset.borrar.split('|');

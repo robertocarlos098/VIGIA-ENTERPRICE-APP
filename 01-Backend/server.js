@@ -42,7 +42,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '2.2.11';
+const VERSION = '2.3.2';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -1922,13 +1922,24 @@ function mensajeLimite(acceso, uso) {
 function configCobroDefecto() {
   return {
     id: 'main', proveedor: 'PayPal', activo: true, modo: 'sandbox',
-    moneda: 'USD', correoReceptor: '',
+    moneda: 'USD', correoReceptor: '', bancos: [],
     planes: {
       basico: { precio: 0, dias: 30 },
       profesional: { precio: 0, precioVisibleRD: 0, dias: 30 },
       empresa: { precio: 0, precioVisibleRD: 3000, dias: 30 }
     }
   };
+}
+function normalizarBancos(valor) {
+  if (!Array.isArray(valor)) return [];
+  return valor.slice(0, 6).map((b, i) => ({
+    id: texto(b && b.id, 40).trim() || ('banco-' + (i + 1)),
+    banco: texto(b && b.banco, 80).trim(),
+    tipo: texto(b && b.tipo, 40).trim() || 'Ahorros',
+    numero: texto(b && b.numero, 40).trim(),
+    titular: texto(b && b.titular, 120).trim(),
+    documento: texto(b && b.documento, 40).trim()
+  })).filter((b) => b.banco && b.numero);
 }
 function normalizarConfigCobro(valor) {
   const base = configCobroDefecto();
@@ -1950,6 +1961,7 @@ function normalizarConfigCobro(valor) {
   base.moneda = ['USD', 'EUR'].includes(String(v.moneda || '').toUpperCase())
     ? String(v.moneda).toUpperCase() : 'USD';
   base.correoReceptor = texto(v.correoReceptor, 200).trim();
+  base.bancos = normalizarBancos(v.bancos);
   return base;
 }
 async function leerConfigCobro(almacen) {
@@ -2009,6 +2021,8 @@ function configCobroPublica(env, config) {
     ok: true, proveedor: 'PayPal', activo: config.activo, modo,
     moneda: config.moneda,
     paypalConfigurado: paypalConfigurado(env),
+    bancos: config.bancos || [],
+    transferenciaActiva: !!(config.activo && config.bancos && config.bancos.length),
     clientId: paypalConfigurado(env) ? String(env.PAYPAL_CLIENT_ID).trim() : '',
     planes: PLANES_ALQUILER.map((plan) => ({
       id: plan.id, nombre: plan.nombre, gratis: !!plan.gratis,
@@ -2018,6 +2032,35 @@ function configCobroPublica(env, config) {
       dias: plan.gratis ? 0 : config.planes[plan.id].dias
     }))
   };
+}
+
+async function activarAlquilerPagado(almacen, pago, usuario, proveedor, ordenId) {
+  const previoCliente = await almacen.getRecord('nexgile_clients', pago.clienteId);
+  const clientePrevio = previoCliente ? previoCliente.value : {};
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const vencimientoPrevio = clientePrevio.expiry
+    ? new Date(clientePrevio.expiry + 'T00:00:00') : null;
+  const baseFecha = vencimientoPrevio && vencimientoPrevio > hoy ? vencimientoPrevio : hoy;
+  const nuevoVencimiento = new Date(baseFecha.getTime() + numero(pago.dias, 30) * 86400000)
+    .toISOString().slice(0, 10);
+  const cliente = Object.assign({}, clientePrevio, {
+    id: pago.clienteId,
+    name: clientePrevio.name || texto((usuario && (usuario.nombre || usuario.email)) ||
+      pago.nombre || pago.email, 160),
+    email: clientePrevio.email || texto((usuario && usuario.email) || pago.email, 200),
+    plan: pago.plan, status: 'Activo',
+    start: clientePrevio.start || hoy.toISOString().slice(0, 10),
+    expiry: nuevoVencimiento,
+    prueba: clientePrevio.prueba
+      ? Object.assign({}, clientePrevio.prueba, { terminada: true }) : undefined,
+    ultimoPago: {
+      id: pago.id, proveedor: proveedor || pago.proveedor || 'PayPal',
+      monto: pago.monto, moneda: pago.moneda,
+      fecha: pago.completadoEn || ahora(), ordenId: ordenId || undefined
+    }
+  });
+  await almacen.upsertRecord('nexgile_clients', pago.clienteId, cliente, 'publica');
+  return nuevoVencimiento;
 }
 
 /* ------------------------------ respaldo ------------------------------ */
@@ -2078,6 +2121,87 @@ function programarRespaldos(almacen, env) {
   const cada = setInterval(revisar, 6 * 3600000);
   if (primero.unref) primero.unref();
   if (cada.unref) cada.unref();
+}
+
+
+/* Buscador de calles del GPS. El autocompletado no puede ir contra el
+   Nominatim publico (su politica lo prohibe y bloquea), por eso la
+   busqueda sale por el backend hacia Photon, hecho para autocompletar,
+   limitada a Republica Dominicana y con prioridad cerca del mapa. */
+const cacheGps = new Map();
+function consultarJsonHttps(url) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, {
+      headers: { Accept: 'application/json', 'User-Agent': 'VIGIA/' + VERSION }
+    }, (res) => {
+      let crudo = '';
+      res.on('data', (c) => { crudo += c; if (crudo.length > 1024 * 1024) req.destroy(); });
+      res.on('end', () => {
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          reject(new ErrorHttp(502, 'El buscador de calles no respondio.'));
+          return;
+        }
+        try { resolve(JSON.parse(crudo)); }
+        catch (e) { reject(new ErrorHttp(502, 'El buscador de calles no respondio.')); }
+      });
+    });
+    req.setTimeout(7000, () => req.destroy(new Error('timeout')));
+    req.on('error', () => reject(new ErrorHttp(502, 'El buscador de calles no respondio.')));
+  });
+}
+function mapearLugarPhoton(f) {
+  const p = (f && f.properties) || {};
+  const coords = f && f.geometry && f.geometry.coordinates;
+  if (!coords || coords.length < 2) return null;
+  const calle = p.street || (p.type === 'street' ? p.name : '') || '';
+  const sector = p.district || '';
+  const ciudad = p.city || p.county || '';
+  const direccion = [calle || p.name, sector, ciudad, p.state]
+    .filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ');
+  return {
+    lat: String(coords[1]), lon: String(coords[0]),
+    display_name: direccion,
+    address: {
+      road: calle, house_number: p.housenumber || '',
+      neighbourhood: sector, city: ciudad, state: p.state || ''
+    }
+  };
+}
+function mapearResultadosPhoton(datos) {
+  const vistos = new Set();
+  const salida = [];
+  for (const f of ((datos && datos.features) || [])) {
+    const lugar = mapearLugarPhoton(f);
+    if (!lugar || !lugar.display_name) continue;
+    const llave = lugar.display_name.toLowerCase() + '|' +
+      Number(lugar.lat).toFixed(3) + '|' + Number(lugar.lon).toFixed(3);
+    if (vistos.has(llave)) continue;
+    vistos.add(llave);
+    salida.push(lugar);
+    if (salida.length >= 6) break;
+  }
+  return salida;
+}
+async function buscarCallesGps(q, lat, lon) {
+  const centroLat = Number.isFinite(lat) ? lat : 18.7357;
+  const centroLon = Number.isFinite(lon) ? lon : -70.1627;
+  const llave = q.toLowerCase() + '|' + centroLat.toFixed(2) + '|' + centroLon.toFixed(2);
+  const guardado = cacheGps.get(llave);
+  if (guardado && Date.now() - guardado.t < 10 * 60 * 1000) return guardado.lista;
+  const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) +
+    '&limit=10&bbox=-74.51,17.36,-68.32,19.98' +
+    '&lat=' + encodeURIComponent(centroLat) + '&lon=' + encodeURIComponent(centroLon);
+  const lista = mapearResultadosPhoton(await consultarJsonHttps(url));
+  if (cacheGps.size > 300) cacheGps.clear();
+  cacheGps.set(llave, { t: Date.now(), lista });
+  return lista;
+}
+async function direccionGps(lat, lon) {
+  const url = 'https://photon.komoot.io/reverse?lat=' + encodeURIComponent(lat) +
+    '&lon=' + encodeURIComponent(lon);
+  const datos = await consultarJsonHttps(url);
+  const lugar = mapearResultadosPhoton(datos)[0];
+  return lugar || { display_name: '', address: {} };
 }
 
 function crearServidor(opciones) {
@@ -2291,6 +2415,24 @@ function crearServidor(opciones) {
           ok: true, servicio: 'Nexgile + VIGIA', version: VERSION, hora: ahora()
         });
       }
+      if (ruta === '/api/gps/buscar' && req.method === 'GET') {
+        limitar(req, 'gps-buscar', 120);
+        const q = texto(url.searchParams.get('q'), 120).trim();
+        if (q.length < 3) return responder(res, 200, []);
+        const lat = Number(url.searchParams.get('lat'));
+        const lon = Number(url.searchParams.get('lon'));
+        return responder(res, 200, await buscarCallesGps(q,
+          Number.isFinite(lat) ? lat : NaN, Number.isFinite(lon) ? lon : NaN));
+      }
+      if (ruta === '/api/gps/direccion' && req.method === 'GET') {
+        limitar(req, 'gps-direccion', 120);
+        const lat = Number(url.searchParams.get('lat'));
+        const lon = Number(url.searchParams.get('lon'));
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+          throw new ErrorHttp(400, 'Coordenadas no validas.');
+        }
+        return responder(res, 200, await direccionGps(lat, lon));
+      }
       if (ruta === '/api/registro' && req.method === 'POST') {
         /* Registro por el backend: crea la cuenta confirmada en Supabase
            y devuelve la sesion. Sin esperar correo de confirmacion. */
@@ -2342,6 +2484,53 @@ function crearServidor(opciones) {
           registroAbierto: String(env.VIGIA_REGISTRO_ABIERTO || '').toLowerCase() !== 'false',
           respaldoAutomatico: String(env.RESPALDO_AUTOMATICO || '').toLowerCase() !== 'false',
           hora: ahora()
+        });
+      }
+      if (ruta === '/api/admin/pagos/transferencia/resolver' && req.method === 'POST') {
+        const sesionAdmin = await exigirAdmin(req);
+        const cuerpo = await leerJson(req);
+        const pagoId = texto(cuerpo.pagoId, 80).trim();
+        const decision = String(cuerpo.decision || '').toLowerCase();
+        if (!pagoId || !['aprobar', 'rechazar'].includes(decision)) {
+          throw new ErrorHttp(400, 'Falta el pago o la decision (aprobar/rechazar).');
+        }
+        const registro = await almacen.getRecord('nexgile_payments', pagoId);
+        if (!registro) throw new ErrorHttp(404, 'Ese pago no existe.');
+        const pago = registro.value;
+        if (!/transferencia/i.test(String(pago.proveedor || ''))) {
+          throw new ErrorHttp(400, 'Ese pago no es una transferencia bancaria.');
+        }
+        if (pago.estado === 'Completado') {
+          return responder(res, 200, { ok: true, yaEstaba: true, pago });
+        }
+        if (decision === 'rechazar') {
+          const rechazado = Object.assign({}, pago, {
+            estado: 'Rechazado', resueltoEn: ahora(),
+            resueltoPor: texto(sesionAdmin.usuario || 'admin', 120)
+          });
+          await almacen.upsertRecord('nexgile_payments', pagoId, rechazado, 'privada');
+          return responder(res, 200, { ok: true, pago: rechazado });
+        }
+        if (!/pendiente/i.test(String(pago.estado || ''))) {
+          throw new ErrorHttp(409, 'Esa transferencia ya fue resuelta: ' + pago.estado);
+        }
+        const pagoCompleto = Object.assign({}, pago, {
+          estado: 'Completado', completadoEn: ahora(),
+          resueltoPor: texto(sesionAdmin.usuario || 'admin', 120)
+        });
+        await almacen.upsertRecord('nexgile_payments', pagoId, pagoCompleto, 'privada');
+        const nuevoVencimiento = await activarAlquilerPagado(
+          almacen, pagoCompleto, null, 'Transferencia bancaria', '');
+        const auditId = 'AUD-' + crypto.randomUUID();
+        await almacen.upsertRecord('nexgile_audit', auditId, {
+          id: auditId, action: 'Transferencia aprobada', module: 'Pagos',
+          detail: pago.plan + ' · RD$' + numero(pago.monto, 0).toFixed(2) +
+            ' · ' + (pago.email || pago.nombre || pago.clienteId),
+          by: texto(sesionAdmin.usuario || 'admin', 160), time: ahora()
+        }, 'privada').catch(() => {});
+        return responder(res, 200, {
+          ok: true, pago: pagoCompleto,
+          alquiler: { plan: pago.plan, estado: 'Activo', vencimiento: nuevoVencimiento }
         });
       }
       if (ruta === '/api/admin/respaldo' && req.method === 'GET') {
@@ -2539,28 +2728,8 @@ function crearServidor(opciones) {
           pagadorId: texto(pagador.payer_id, 120), completadoEn: ahora()
         });
         await almacen.upsertRecord('nexgile_payments', pago.id, pagoCompleto, 'publica');
-        const previoCliente = await almacen.getRecord('nexgile_clients', pago.clienteId);
-        const clientePrevio = previoCliente ? previoCliente.value : {};
-        const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
-        const vencimientoPrevio = clientePrevio.expiry ? new Date(clientePrevio.expiry + 'T00:00:00') : null;
-        const baseFecha = vencimientoPrevio && vencimientoPrevio > hoy ? vencimientoPrevio : hoy;
-        const nuevoVencimiento = new Date(baseFecha.getTime() + numero(pago.dias, 30) * 86400000)
-          .toISOString().slice(0, 10);
-        const cliente = Object.assign({}, clientePrevio, {
-          id: pago.clienteId,
-          name: clientePrevio.name || texto(usuario.nombre || usuario.email, 160),
-          email: clientePrevio.email || texto(usuario.email, 200),
-          plan: pago.plan, status: 'Activo',
-          start: clientePrevio.start || hoy.toISOString().slice(0, 10),
-          expiry: nuevoVencimiento,
-          prueba: clientePrevio.prueba
-            ? Object.assign({}, clientePrevio.prueba, { terminada: true }) : undefined,
-          ultimoPago: {
-            id: pago.id, proveedor: 'PayPal', monto: pago.monto,
-            moneda: pago.moneda, fecha: pagoCompleto.completadoEn, ordenId
-          }
-        });
-        await almacen.upsertRecord('nexgile_clients', pago.clienteId, cliente, 'publica');
+        const nuevoVencimiento = await activarAlquilerPagado(
+          almacen, pagoCompleto, usuario, 'PayPal', ordenId);
         const auditId = 'AUD-' + crypto.randomUUID();
         await almacen.upsertRecord('nexgile_audit', auditId, {
           id: auditId, action: 'Cobro PayPal recibido', module: 'Pagos',
@@ -2572,6 +2741,69 @@ function crearServidor(opciones) {
           ok: true, pago: pagoCompleto,
           alquiler: { plan: pago.plan, estado: 'Activo', vencimiento: nuevoVencimiento }
         });
+      }
+      if (ruta === '/api/pagos/transferencia/reportar' && req.method === 'POST') {
+        const usuario = await usuarioPublico(req);
+        const cuerpo = await leerJson(req);
+        const config = await leerConfigCobro(almacen);
+        if (!config.activo) throw new ErrorHttp(503, 'El cobro esta desactivado en Configuracion.');
+        if (!config.bancos.length) {
+          throw new ErrorHttp(503, 'Todavia no hay cuentas bancarias configuradas para transferencia.');
+        }
+        const plan = PLANES_ALQUILER.find((x) => x.id === String(cuerpo.plan || '').toLowerCase());
+        if (!plan || plan.gratis) throw new ErrorHttp(400, 'Plan de alquiler no valido.');
+        const montoRD = config.planes[plan.id].precioVisibleRD;
+        if (!(montoRD > 0)) {
+          throw new ErrorHttp(503, 'El precio en pesos del plan ' + plan.nombre +
+            ' todavia no esta puesto en Configuracion > Cobro.');
+        }
+        const banco = config.bancos.find((b) => b.id === String(cuerpo.bancoId || '')) ||
+          config.bancos[0];
+        const referencia = texto(cuerpo.referencia, 80).trim();
+        const comprobante = String(cuerpo.comprobante || '');
+        if (!referencia && !comprobante) {
+          throw new ErrorHttp(400, 'Escribe el numero de referencia de la transferencia o sube el comprobante.');
+        }
+        if (comprobante.length > 6000000) {
+          throw new ErrorHttp(413, 'El comprobante es demasiado grande (maximo 4 MB).');
+        }
+        limitar(req, 'transferencia:' + usuario.id, 10);
+        const clienteId = idCorto('CL', usuario.id);
+        const pendiente = (await almacen.listRecords('nexgile_payments', 5000))
+          .map((x) => x.value)
+          .find((p) => p && String(p.usuarioId) === String(usuario.id) &&
+            p.planId === plan.id && /pendiente/i.test(String(p.estado || '')));
+        if (pendiente) {
+          return responder(res, 200, { ok: true, yaReportado: true, pago: pendiente });
+        }
+        const pagoId = 'TRF-' + crypto.randomUUID().slice(0, 8).toUpperCase();
+        let comprobanteUrl = '';
+        if (comprobante) {
+          const guardado = await guardarArchivo(almacen, env, usuario, {
+            datos: comprobante, nombre: 'comprobante-' + pagoId,
+            clave: 'comprobante:' + pagoId, obraId: ''
+          });
+          comprobanteUrl = guardado.url;
+        }
+        const pago = {
+          id: pagoId, proveedor: 'Transferencia bancaria',
+          estado: 'Pendiente de aprobacion', clienteId,
+          usuarioId: usuario.id, email: texto(usuario.email, 200),
+          nombre: texto(usuario.nombre, 160), plan: plan.nombre, planId: plan.id,
+          monto: montoRD, moneda: 'DOP', precioVisibleRD: montoRD,
+          dias: config.planes[plan.id].dias, fecha: ahora(),
+          banco: banco.banco, bancoId: banco.id, cuentaDestino: banco.numero,
+          referencia, comprobanteUrl
+        };
+        await almacen.upsertRecord('nexgile_payments', pagoId, pago, 'publica');
+        const auditId = 'AUD-' + crypto.randomUUID();
+        await almacen.upsertRecord('nexgile_audit', auditId, {
+          id: auditId, action: 'Transferencia reportada', module: 'Pagos',
+          detail: pago.plan + ' · RD$' + montoRD.toFixed(2) + ' · ' + banco.banco +
+            ' · ' + (pago.email || pago.nombre || clienteId),
+          by: texto(usuario.email || usuario.nombre, 160), time: ahora()
+        }, 'publica').catch(() => {});
+        return responder(res, 201, { ok: true, pago });
       }
       if (ruta === '/api/pagos/paypal/webhook' && req.method === 'POST') {
         const evento = await leerJson(req);
@@ -2817,5 +3049,6 @@ module.exports = {
   sumarUnMes, accesoCliente, crearRespaldo, datosRespaldo,
   extraerFotosDelEstado, guardarFoto, extraerArchivosDelEstado, guardarArchivo,
   aplicarUrlsArchivo, extraerArchivoDeDocumento, obtenerArchivo,
-  configStorage, supabaseStorageConfigurado, registrarUsuarioSupabase, VERSION
+  configStorage, supabaseStorageConfigurado, registrarUsuarioSupabase, VERSION,
+  mapearResultadosPhoton
 };
