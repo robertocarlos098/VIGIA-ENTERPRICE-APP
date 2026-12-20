@@ -8,6 +8,8 @@ el HTML, en GitHub ni en el frontend.
 | DATABASE_URL | Si | PostgreSQL de Supabase donde viven obras, clientes y proyectos |
 | SUPABASE_URL | Si | Proyecto Supabase de la sesion de clientes de VIGIA publica |
 | SUPABASE_ANON_KEY | Si | Clave anon o publishable de Supabase; es publica por diseno |
+| SUPABASE_SERVICE_ROLE_KEY | Para Storage | Clave service_role de Supabase; solo vive en Render y guarda fotos y PDF en Supabase Storage. Nunca va en el HTML ni en GitHub |
+| SUPABASE_STORAGE_BUCKET | No | Bucket privado de archivos; por defecto vigia-archivos y el backend lo crea solo si no existe |
 | ADMIN_USER | Si | Usuario de la pantalla VIGIA ADMIN; en Render viene como admin |
 | ADMIN_PASSWORD | Si | Contrasena que escribes en VIGIA ADMIN |
 | ADMIN_SESSION_SECRET | Si | Firma interna de la sesion del admin; no se escribe en pantalla |

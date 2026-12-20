@@ -41,7 +41,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -73,8 +73,10 @@ async function enLotes(items, limite, fn) {
 
 /* ------------------------ archivos fuera del estado ------------------------
    Contrato unico de comunicacion para fotos y documentos (PDF):
-   el binario vive en vigia_fotos (PostgreSQL) o en el archivo local de
-   desarrollo; en el estado, en los documentos y en el HTML solo queda
+   el binario vive en Supabase Storage (bucket privado vigia-archivos)
+   cuando SUPABASE_SERVICE_ROLE_KEY esta configurada; si falta, queda en
+   vigia_fotos (PostgreSQL) como respaldo para no perder archivos.
+   En el estado, en los documentos y en el HTML solo queda
    una URL corta /api/archivos/<id>. La ruta vieja /api/fotos/<id> sigue
    sirviendo las fotos ya guardadas. El id es HMAC de propietario + clave
    + contenido: repetir la misma subida da la misma URL (idempotente),
@@ -115,20 +117,132 @@ function idArchivo(env, propietarioId, clave, buffer) {
     .update(String(propietarioId) + ':' + String(clave || '') + ':' + huella).digest('hex').slice(0, 36);
 }
 function idFoto(env, usuarioId, clave) { return idArchivo(env, usuarioId, clave, null); }
+
+/* ------------------------- Supabase Storage -------------------------
+   Bucket privado: el navegador nunca recibe la clave service_role ni
+   una URL publica de Storage. Sube y baja solo el backend, y la app
+   sigue usando /api/archivos/<id> con id imposible de adivinar. */
+function configStorage(env) {
+  const e = env || {};
+  const url = String(e.SUPABASE_URL || '').replace(/\/+$/, '');
+  const clave = String(e.SUPABASE_SERVICE_ROLE_KEY || e.SUPABASE_SECRET_KEY ||
+    e.SUPABASE_STORAGE_KEY || '').trim();
+  const bucket = String(e.SUPABASE_STORAGE_BUCKET || 'vigia-archivos').trim() || 'vigia-archivos';
+  return url && clave ? { url, clave, bucket } : null;
+}
+function supabaseStorageConfigurado(env) { return !!configStorage(env); }
+function extensionDesdeMime(mime) {
+  return ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+    'image/gif': 'gif', 'application/pdf': 'pdf' })[mime] || 'bin';
+}
+function rutaStorage(propietarioId, id, mime) {
+  const dueno = String(propietarioId || 'admin').replace(/[^A-Za-z0-9._-]/g, '_');
+  return dueno + '/' + id + '.' + extensionDesdeMime(mime);
+}
+function cabecerasStorage(cfg) {
+  return { apikey: cfg.clave, Authorization: 'Bearer ' + cfg.clave };
+}
+const bucketsListos = new Map();
+async function asegurarBucket(cfg) {
+  const llave = cfg.url + '|' + cfg.bucket;
+  if (!bucketsListos.has(llave)) {
+    bucketsListos.set(llave, (async () => {
+      const r = await pedirBinario(cfg.url + '/storage/v1/bucket', cabecerasStorage(cfg), {
+        method: 'POST', contentType: 'application/json',
+        body: JSON.stringify({
+          id: cfg.bucket, name: cfg.bucket, public: false,
+          file_size_limit: LIMITE_ARCHIVO_BYTES,
+          allowed_mime_types: Array.from(MIMES_ARCHIVO)
+        })
+      });
+      const textoRespuesta = r.buffer.toString('utf8');
+      if (r.status >= 200 && r.status < 300) return true;
+      if (r.status === 409 || /already exists|duplicate/i.test(textoRespuesta)) return true;
+      throw new Error('Storage no acepto el bucket ' + cfg.bucket + ' (' + r.status + '): ' + textoRespuesta.slice(0, 200));
+    })().catch((e) => { bucketsListos.delete(llave); throw e; }));
+  }
+  return bucketsListos.get(llave);
+}
+async function conReintentosStorage(fn) {
+  let ultimoError = null;
+  for (let intento = 1; intento <= 3; intento += 1) {
+    try {
+      const r = await fn();
+      if (r.status < 500 && r.status !== 429) return r;
+      ultimoError = new Error('Storage respondio ' + r.status);
+    } catch (e) { ultimoError = e; }
+    if (intento < 3) await new Promise((res) => setTimeout(res, intento * 350));
+  }
+  throw ultimoError || new Error('Storage no respondio.');
+}
+async function subirAStorage(env, propietarioId, id, archivo) {
+  const cfg = configStorage(env);
+  if (!cfg) return '';
+  await asegurarBucket(cfg);
+  const ruta = rutaStorage(propietarioId, id, archivo.mime);
+  const r = await conReintentosStorage(() => pedirBinario(
+    cfg.url + '/storage/v1/object/' + encodeURIComponent(cfg.bucket) + '/' +
+      ruta.split('/').map(encodeURIComponent).join('/'),
+    Object.assign(cabecerasStorage(cfg), { 'x-upsert': 'true' }),
+    { method: 'POST', contentType: archivo.mime, body: archivo.buffer }
+  ));
+  if (r.status < 200 || r.status >= 300) {
+    throw new Error('Storage rechazo la subida (' + r.status + '): ' + r.buffer.toString('utf8').slice(0, 200));
+  }
+  return ruta;
+}
+async function descargarDeStorage(env, ruta) {
+  const cfg = configStorage(env);
+  if (!cfg || !ruta) return null;
+  const r = await conReintentosStorage(() => pedirBinario(
+    cfg.url + '/storage/v1/object/' + encodeURIComponent(cfg.bucket) + '/' +
+      String(ruta).split('/').map(encodeURIComponent).join('/'),
+    cabecerasStorage(cfg), { method: 'GET' }
+  ));
+  if (r.status === 404) return null;
+  if (r.status < 200 || r.status >= 300) {
+    throw new Error('Storage rechazo la descarga (' + r.status + ').');
+  }
+  return r.buffer;
+}
 async function guardarArchivo(almacen, env, propietario, datos) {
   const archivo = parseArchivoDataUrl(datos && datos.datos);
   const propietarioId = String((propietario && propietario.id) || propietario || 'admin');
   const id = idArchivo(env, propietarioId, datos && datos.clave, archivo.buffer);
+  let storagePath = '';
+  if (configStorage(env)) {
+    try {
+      storagePath = await subirAStorage(env, propietarioId, id, archivo);
+    } catch (e) {
+      /* Storage caido o mal configurado no pierde el archivo: el binario
+         queda en la base como respaldo y se avisa en el log. */
+      console.error('Supabase Storage no disponible, archivo guardado en base:', e.message);
+      storagePath = '';
+    }
+  }
   await almacen.putFoto({
     id, usuarioId: propietarioId, obraId: texto(datos && datos.obraId, 120),
     nombre: texto(datos && datos.nombre, 200), mime: archivo.mime,
-    buffer: archivo.buffer, bytes: archivo.bytes
+    buffer: storagePath ? Buffer.alloc(0) : archivo.buffer,
+    bytes: archivo.bytes, storagePath
   });
   return {
     id, archivoId: id, fotoId: id,
     url: (archivo.mime === 'application/pdf' ? '/api/archivos/' : '/api/fotos/') + id,
-    bytes: archivo.bytes, mime: archivo.mime, formato: archivo.formato
+    bytes: archivo.bytes, mime: archivo.mime, formato: archivo.formato,
+    almacenamiento: storagePath ? 'supabase-storage' : 'base-datos',
+    storagePath
   };
+}
+async function obtenerArchivo(almacen, env, id) {
+  const foto = almacen.getFoto ? await almacen.getFoto(id) : null;
+  if (!foto) return null;
+  if (foto.buffer && foto.buffer.length) return foto;
+  if (foto.storagePath) {
+    const buffer = await descargarDeStorage(env, foto.storagePath);
+    if (buffer && buffer.length) return Object.assign({}, foto, { buffer });
+  }
+  return foto;
 }
 async function guardarFoto(almacen, env, usuario, datos) {
   return guardarArchivo(almacen, env, usuario, datos);
@@ -138,10 +252,14 @@ function esArchivoEnEstado(valor) {
     (valor.startsWith('data:image/') || valor.startsWith('data:application/pdf'));
 }
 function esFotoEnEstado(valor) { return esArchivoEnEstado(valor); }
+function esArchivoSoportado(valor) {
+  return typeof valor === 'string' &&
+    /^data:(image\/(jpeg|png|webp|gif)|application\/pdf);base64,/.test(valor);
+}
 function srcArchivoValida(src) {
   if (typeof src !== 'string') return '';
   if (/^\/api\/(?:archivos|fotos)\/f[a-f0-9]{36}$/.test(src)) return src;
-  if (esArchivoEnEstado(src) && src.length < 6000000) return src;
+  if (esArchivoSoportado(src) && src.length < 6000000) return src;
   return '';
 }
 function srcFotoValida(src) { return srcArchivoValida(src); }
@@ -172,7 +290,9 @@ function formatoDesdeSrc(src, nombre) {
 async function extraerArchivosDelEstado(almacen, env, usuario, estado, mapa) {
   const tareas = [];
   const agregar = (clave, obraId, nombre, datos, aplicar) => {
-    if (!esArchivoEnEstado(datos)) return;
+    /* Un formato no soportado (HEIC viejo, SVG, TIFF) no bloquea la
+       sincronizacion completa: queda en el estado y el resto si viaja. */
+    if (!esArchivoSoportado(datos)) return;
     tareas.push({ clave, obraId: String(obraId || ''), nombre: nombre || 'Archivo', datos, aplicar });
   };
   const aplicarEn = (obj, campo) => (r) => {
@@ -203,12 +323,19 @@ async function extraerArchivosDelEstado(almacen, env, usuario, estado, mapa) {
     agregar('entrada:' + (x.id || '') + ':adjunto', x.obra,
       x.adjunto.nombre || 'Adjunto', x.adjunto.datos, aplicarEn(x.adjunto, 'datos'));
   });
+  let extraidos = 0;
   await enLotes(tareas, 4, async (tarea) => {
-    const resultado = await guardarArchivo(almacen, env, usuario, tarea);
-    if (mapa) mapa[hash(tarea.datos)] = resultado;
-    tarea.aplicar(resultado);
+    try {
+      const resultado = await guardarArchivo(almacen, env, usuario, tarea);
+      if (mapa) mapa[hash(tarea.datos)] = resultado;
+      tarea.aplicar(resultado);
+      extraidos += 1;
+    } catch (e) {
+      /* Un archivo danado no tumba el guardado de todo el estado. */
+      console.error('archivo no extraido (' + tarea.nombre + '):', e.message);
+    }
   });
-  return tareas.length;
+  return extraidos;
 }
 async function extraerFotosDelEstado(almacen, env, usuario, estado) {
   return extraerArchivosDelEstado(almacen, env, usuario, estado);
@@ -246,7 +373,7 @@ function aplicarUrlsArchivo(estado, mapa) {
 async function extraerArchivoDeDocumento(almacen, env, registro) {
   if (!registro || !esObjeto(registro.value)) return registro;
   const valor = registro.value;
-  if (!esArchivoEnEstado(valor.src)) return registro;
+  if (!esArchivoSoportado(valor.src)) return registro;
   const propietarioId = (valor.vigia && valor.vigia.usuarioId) || 'admin';
   const resultado = await guardarArchivo(almacen, env, { id: propietarioId }, {
     clave: 'documento:' + registro.id + ':' + hash(valor.src).slice(0, 16),
@@ -517,7 +644,8 @@ class AlmacenArchivo {
       this.datos.fotos[foto.id] = {
         id: foto.id, usuarioId: foto.usuarioId, obraId: foto.obraId || '',
         nombre: foto.nombre || '', mime: foto.mime, bytes: foto.bytes,
-        datos: foto.buffer.toString('base64'), creadoEn: ahora()
+        storagePath: foto.storagePath || '',
+        datos: foto.buffer ? foto.buffer.toString('base64') : '', creadoEn: ahora()
       };
       this.guardar();
       return { id: foto.id };
@@ -528,14 +656,16 @@ class AlmacenArchivo {
     if (!f) return null;
     return {
       id: f.id, usuarioId: f.usuarioId, obraId: f.obraId, nombre: f.nombre,
-      mime: f.mime, bytes: f.bytes, buffer: Buffer.from(String(f.datos || ''), 'base64')
+      mime: f.mime, bytes: f.bytes, storagePath: f.storagePath || '',
+      buffer: Buffer.from(String(f.datos || ''), 'base64')
     };
   }
   async contarFotos() { return Object.keys(this.datos.fotos || {}).length; }
   async listFotos() {
     return Object.values(this.datos.fotos || {}).map((f) => ({
       id: f.id, usuarioId: f.usuarioId, obraId: f.obraId, nombre: f.nombre,
-      mime: f.mime, bytes: f.bytes, datos: f.datos, creadoEn: f.creadoEn
+      mime: f.mime, bytes: f.bytes, datos: f.datos,
+      storagePath: f.storagePath || '', creadoEn: f.creadoEn
     }));
   }
   async listEstados() { return Object.values(this.datos.estados || {}); }
@@ -681,6 +811,7 @@ class AlmacenPostgres {
         creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
       );
       CREATE INDEX IF NOT EXISTS vigia_fotos_usuario_idx ON vigia_fotos (usuario_id);
+      ALTER TABLE vigia_fotos ADD COLUMN IF NOT EXISTS storage_path TEXT NOT NULL DEFAULT '';
       `);
     } catch (e) {
       const d = this.descripcion || {};
@@ -813,13 +944,15 @@ class AlmacenPostgres {
   }
   async putFoto(foto) {
     await this.pool.query(
-      `INSERT INTO vigia_fotos (id, usuario_id, obra_id, nombre, mime, datos, bytes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO vigia_fotos (id, usuario_id, obra_id, nombre, mime, datos, bytes, storage_path)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT (id) DO UPDATE
          SET usuario_id = EXCLUDED.usuario_id, obra_id = EXCLUDED.obra_id,
              nombre = EXCLUDED.nombre, mime = EXCLUDED.mime,
-             datos = EXCLUDED.datos, bytes = EXCLUDED.bytes`,
-      [foto.id, foto.usuarioId, foto.obraId || '', foto.nombre || '', foto.mime, foto.buffer, foto.bytes]
+             datos = EXCLUDED.datos, bytes = EXCLUDED.bytes,
+             storage_path = EXCLUDED.storage_path`,
+      [foto.id, foto.usuarioId, foto.obraId || '', foto.nombre || '', foto.mime,
+       foto.buffer || Buffer.alloc(0), foto.bytes, foto.storagePath || '']
     );
     return { id: foto.id };
   }
@@ -829,7 +962,8 @@ class AlmacenPostgres {
     if (!f) return null;
     return {
       id: f.id, usuarioId: f.usuario_id, obraId: f.obra_id, nombre: f.nombre,
-      mime: f.mime, bytes: f.bytes, buffer: f.datos
+      mime: f.mime, bytes: f.bytes, buffer: f.datos,
+      storagePath: f.storage_path || ''
     };
   }
   async contarFotos() {
@@ -840,7 +974,7 @@ class AlmacenPostgres {
     const r = await this.pool.query('SELECT * FROM vigia_fotos ORDER BY creado_en');
     return r.rows.map((f) => ({
       id: f.id, usuarioId: f.usuario_id, obraId: f.obra_id, nombre: f.nombre,
-      mime: f.mime, bytes: f.bytes,
+      mime: f.mime, bytes: f.bytes, storagePath: f.storage_path || '',
       datos: Buffer.isBuffer(f.datos) ? f.datos.toString('base64') : '',
       creadoEn: f.creado_en
     }));
@@ -1313,6 +1447,38 @@ function pedirJson(url, headers, opciones) {
         try { datos = JSON.parse(cuerpo); } catch (e) { /* respuesta no JSON */ }
         resolve({ status: res.statusCode, datos });
       });
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+    if (cuerpo) req.write(cuerpo);
+    req.end();
+  });
+}
+
+function pedirBinario(url, headers, opciones) {
+  const opts = opciones || {};
+  const cuerpo = opts.body == null ? null
+    : (Buffer.isBuffer(opts.body) ? opts.body : Buffer.from(String(opts.body), 'utf8'));
+  const cabeceras = Object.assign({}, headers || {});
+  if (cuerpo) {
+    cabeceras['Content-Type'] = opts.contentType || 'application/octet-stream';
+    cabeceras['Content-Length'] = cuerpo.length;
+  }
+  const transporte = String(url).startsWith('http://') ? http : https;
+  return new Promise((resolve, reject) => {
+    const req = transporte.request(url, {
+      method: opts.method || 'GET', headers: cabeceras, timeout: 15000
+    }, (res) => {
+      const partes = [];
+      let total = 0;
+      res.on('data', (c) => {
+        total += c.length;
+        if (total > 8 * 1024 * 1024) { req.destroy(new Error('respuesta demasiado grande')); return; }
+        partes.push(c);
+      });
+      res.on('end', () => resolve({
+        status: res.statusCode, buffer: Buffer.concat(partes), headers: res.headers
+      }));
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
     req.on('error', reject);
@@ -1924,6 +2090,7 @@ function crearServidor(opciones) {
             DATABASE_URL: !!env.DATABASE_URL,
             SUPABASE_URL: !!env.SUPABASE_URL,
             SUPABASE_ANON_KEY: !!env.SUPABASE_ANON_KEY,
+            SUPABASE_SERVICE_ROLE_KEY: !!configStorage(env),
             ADMIN_PASSWORD: !!claveAdminEsperada(env),
             ADMIN_SESSION_SECRET: !!env.ADMIN_SESSION_SECRET,
             PAYPAL_CLIENT_ID: !!env.PAYPAL_CLIENT_ID,
@@ -1933,6 +2100,8 @@ function crearServidor(opciones) {
           baseDatos: almacen.tipo,
           baseDatosDetalle: almacen.descripcion || null,
           supabaseConfigurado: !!(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
+          supabaseStorageConfigurado: supabaseStorageConfigurado(env),
+          supabaseStorageBucket: configStorage(env) ? configStorage(env).bucket : '',
           adminConfigurado: adminConfigurado(env),
           paypalConfigurado: paypalConfigurado(env),
           paypalModo: paypalModo(env, null),
@@ -2201,7 +2370,7 @@ function crearServidor(opciones) {
         return responder(res, 201, Object.assign({ ok: true }, guardada));
       }
       if (req.method === 'GET' && /^\/api\/(?:fotos|archivos)\/f[a-f0-9]{36}$/.test(ruta)) {
-        const foto = almacen.getFoto ? await almacen.getFoto(ruta.split('/').pop()) : null;
+        const foto = await obtenerArchivo(almacen, env, ruta.split('/').pop());
         if (!foto || !foto.buffer) throw new ErrorHttp(404, 'Archivo no encontrado.');
         return responder(res, 200, foto.buffer, {
           'Content-Type': mimeSeguro(foto.mime),
@@ -2325,6 +2494,10 @@ async function main() {
       console.error('Faltan variables de entorno en produccion: ' + faltan.join(', ') + '.');
       process.exit(1);
     }
+    if (!configStorage(env)) {
+      console.warn('Sin SUPABASE_SERVICE_ROLE_KEY: las fotos y PDF quedan en la base de datos. ' +
+        'Agregala en Render > Environment para guardarlos en Supabase Storage.');
+    }
   }
   let almacen;
   if (env.DATABASE_URL) {
@@ -2359,5 +2532,6 @@ module.exports = {
   firmarSesionAdmin, verificarSesionAdmin, adminConfigurado,
   sumarUnMes, accesoCliente, crearRespaldo, datosRespaldo,
   extraerFotosDelEstado, guardarFoto, extraerArchivosDelEstado, guardarArchivo,
-  aplicarUrlsArchivo, extraerArchivoDeDocumento, VERSION
+  aplicarUrlsArchivo, extraerArchivoDeDocumento, obtenerArchivo,
+  configStorage, supabaseStorageConfigurado, VERSION
 };

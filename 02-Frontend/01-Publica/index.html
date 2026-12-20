@@ -2129,6 +2129,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         localIncompleto:!guardadoLocal
       });
     }
+    /* Aviso directo al motor de sincronizacion: si el guardado local fallo
+       por espacio, el cambio igual tiene que viajar al servidor. */
+    document.dispatchEvent(new CustomEvent('vigia-estado-guardado', {
+      detail:{usuario:usuarioEstado, cargando:!!cargandoEstadoUsuario,
+        localIncompleto:!guardadoLocal}
+    }));
     return guardadoLocal;
   }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -3375,7 +3381,24 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     mostrarEstado:function(texto){ var e=document.getElementById('ajustes-estado'); if(e) e.textContent=texto; },
     reiniciar:function(){ if(!usuarioEstado) return; state=seed(); save(); renderAll(); },
     guardar:function(){ if(usuarioEstado) save(); },
+    procesarFoto:comprimirDetalle,
     refrescar:function(){ renderAll(); },
+    recargarAjustes:function(){
+      if(!usuarioEstado) return;
+      ajustes=ajustesPorDefecto();
+      try{
+        var ra=localStorage.getItem(claveAjustes);
+        if(ra) Object.assign(ajustes, JSON.parse(ra));
+      }catch(e){ /* se usan los ajustes por defecto */ }
+      ajustes.usuario=Object.assign({}, DEF.usuario, ajustes.usuario||{});
+      aplicarAjustes(); renderAjustes();
+    },
+    restaurarAjustes:function(){
+      if(!usuarioEstado) return;
+      try{ localStorage.removeItem(claveAjustes); }catch(e){ /* sin almacenamiento */ }
+      ajustes=ajustesPorDefecto();
+      aplicarAjustes(); renderAjustes();
+    },
     obraSesion:function(){ return fotosObra; }
   };
 
@@ -3846,6 +3869,20 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var sinFirma=V.entradas().filter(function(e){ return !e.hash; }).length;
     return {firmadas:firmadas, sinFirma:sinFirma, problemas:problemas};
   }
+  /* Recalcula la cadena completa. Se usa al eliminar una entrada y cuando
+     un adjunto pasa de base64 a su URL corta, para que la verificacion
+     no marque como alterado un cambio hecho por la propia app. */
+  function reencadenar(){
+    var prev='INICIO';
+    V.entradas().forEach(function(e){
+      if(!e.hash) return;
+      e.hashAnterior=prev;
+      var copia=Object.assign({}, e);
+      delete copia.hash;
+      e.hash=sha256(JSON.stringify(copia));
+      prev=e.hash;
+    });
+  }
 
   /* ---------- utilidades ---------- */
   function esc(s){
@@ -3921,7 +3958,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         '</select></label>'+
         '<label>Estado<select class="sel" name="estado"><option>Aprobado</option><option>Pendiente</option><option>Crítica</option></select></label>'+
         '<label class="full">Descripción<textarea class="inp" name="texto" rows="3" maxlength="1000" required></textarea></label>'+
-        '<label class="full">Archivo adjunto (opcional, hasta 2 MB)<input class="inp" type="file" name="archivo" accept="image/*,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.dib,.avif,.heic,.heif,.tif,.tiff,.svg,.ico,application/pdf"></label>'+
+        '<label class="full">Archivo adjunto (opcional; PDF hasta 2 MB, la foto se optimiza sola)<input class="inp" type="file" name="archivo" accept="image/*,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.dib,.avif,.heic,.heif,.tif,.tiff,.svg,.ico,application/pdf"></label>'+
         '<p class="err-form" id="fb-error" role="alert"></p>'+
         '<div class="fbtns"><button type="button" class="btn" data-close>Cancelar</button>'+
         '<button type="submit" class="btn blue">Guardar registro</button></div>'+
@@ -3947,6 +3984,33 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     V.guardarEntradas();
   }
 
+  function eliminarEntrada(id){
+    var entrada=entradaPorId(id);
+    if(!entrada) return;
+    var detalle=entrada.adjunto ? ' También se elimina su archivo adjunto.' : '';
+    V.confirmar({
+      titulo:'Eliminar entrada de bitácora',
+      texto:'Se eliminará "'+String(entrada.act||'').slice(0,120)+'".'+detalle+
+        ' Esta acción no se puede deshacer.',
+      etiqueta:'Eliminar',
+      onAceptar:function(){
+        var lista=V.entradas();
+        var indice=lista.findIndex(function(x){ return x.id===id; });
+        if(indice<0) return;
+        lista.splice(indice,1);
+        V.estado().obras.forEach(function(o){
+          (o.incidencias||[]).forEach(function(x){
+            if(x.entradaId===id) x.entradaId=null;
+          });
+        });
+        reencadenar();
+        V.guardarEntradas();
+        var estado=document.getElementById('bit-estado');
+        if(estado) estado.textContent='Entrada eliminada de la bitácora.';
+      }
+    });
+  }
+
   document.getElementById('f-bit').addEventListener('submit', function(e){
     e.preventDefault();
     var f=e.target;
@@ -3956,7 +4020,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var archivo=f.elements.archivo.files[0] || null;
     if(!texto){ error.textContent='Escribe una descripción.'; return; }
     if(clase==='Adjunto' && !archivo){ error.textContent='Para un adjunto, selecciona el archivo.'; return; }
-    if(archivo && archivo.size>2*1024*1024){ error.textContent='El archivo supera los 2 MB permitidos.'; return; }
+    var esPdf=!!archivo && (archivo.type==='application/pdf' || /\.pdf$/i.test(archivo.name));
+    if(esPdf && archivo.size>2*1024*1024){ error.textContent='El PDF supera los 2 MB permitidos.'; return; }
     var original=entradaPorId(referencia);
     if(!original){ error.textContent='No se encontró el registro original.'; return; }
 
@@ -3973,14 +4038,28 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       adjunto:null
     };
     if(!archivo){ guardarEntrada(base); cerrarVentana('m-bit'); return; }
-    var lector=new FileReader();
-    lector.onload=function(){
-      base.adjunto={nombre:archivo.name, tipo:archivo.type, datos:lector.result};
+    if(esPdf){
+      var lector=new FileReader();
+      lector.onload=function(){
+        base.adjunto={nombre:archivo.name, tipo:'application/pdf', mime:'application/pdf',
+          formato:'PDF', bytes:archivo.size, datos:lector.result};
+        guardarEntrada(base);
+        cerrarVentana('m-bit');
+      };
+      lector.onerror=function(){ error.textContent='No se pudo leer el PDF.'; };
+      lector.readAsDataURL(archivo);
+      return;
+    }
+    if(!V.procesarFoto){ error.textContent='No se pudo procesar la foto.'; return; }
+    error.textContent='Optimizando foto...';
+    V.procesarFoto(archivo).then(function(detalle){
+      base.adjunto={nombre:archivo.name, tipo:'image/jpeg', mime:'image/jpeg',
+        formato:'JPG', bytes:Math.round(detalle.src.length*0.75), datos:detalle.src};
       guardarEntrada(base);
       cerrarVentana('m-bit');
-    };
-    lector.onerror=function(){ error.textContent='No se pudo leer el archivo.'; };
-    lector.readAsDataURL(archivo);
+    }).catch(function(err){
+      error.textContent='No se pudo leer la foto. '+(err && err.message ? err.message : '');
+    });
   });
 
   /* ---------- formulario de entrada: plantillas y ubicacion ---------- */
@@ -4072,7 +4151,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         '<td>'+(obra?obra.fotos.length:0)+' fotos</td>'+
         '<td><span class="pill" style="background:'+color+'">'+esc(x.estado)+'</span></td>'+
         '<td class="bit-acc"><button class="btn sm" data-bit="seguimiento" data-id="'+esc(x.id)+'">Seguimiento</button> '+
-        '<button class="btn sm" data-bit="adjuntar" data-id="'+esc(x.id)+'">Adjuntar</button></td>'+
+        '<button class="btn sm" data-bit="adjuntar" data-id="'+esc(x.id)+'">Adjuntar</button> '+
+        '<button class="btn sm red" data-bit="eliminar" data-id="'+esc(x.id)+'">Eliminar</button></td>'+
       '</tr>';
     }).join('');
     document.getElementById('entradas-vacio').style.display=lista.length?'none':'block';
@@ -4115,6 +4195,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   document.addEventListener('click', function(e){
     var b=e.target.closest('[data-bit]');
     if(b){
+      if(b.dataset.bit==='eliminar'){ eliminarEntrada(b.dataset.id); return; }
       abrirSeguimiento(b.dataset.id, b.dataset.bit==='adjuntar' ? 'Adjunto' : 'Aprobación');
       return;
     }
@@ -4130,7 +4211,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if(el) el.addEventListener('change', pintarTabla);
   });
 
-  window.VIGIA_BITACORA={ firmar:firmar, verificar:verificar, sha256:sha256 };
+  window.VIGIA_BITACORA={ firmar:firmar, verificar:verificar, sha256:sha256, reencadenar:reencadenar, eliminar:eliminarEntrada };
   window.VIGIA_HOOKS=(window.VIGIA_HOOKS||[]).concat([pintarTabla]);
   pintarTabla();
 })();
@@ -4411,7 +4492,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       '<label>Hubo lesiones<select class="sel" name="lesiones"><option value="no">No</option><option value="si">Sí</option></select></label>'+
       '<label>Responsable de la corrección<input class="inp" name="responsable" maxlength="120" required></label>'+
       '<label>Plazo de corrección<input class="inp" type="date" name="plazo" required></label>'+
-      '<label class="full">Foto de respaldo (obligatoria, hasta 1 MB)<input class="inp" type="file" name="foto" accept="image/*,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.dib,.avif,.heic,.heif,.tif,.tiff,.svg,.ico" required></label>'+
+      '<label class="full">Foto de respaldo (obligatoria; se optimiza sola)<input class="inp" type="file" name="foto" accept="image/*,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.dib,.avif,.heic,.heif,.tif,.tiff,.svg,.ico" required></label>'+
       '<p class="err-form" id="inc-error" role="alert"></p>'+
       '<div class="fbtns full"><button type="submit" class="btn blue">Registrar incidencia</button></div>'+
     '</form>'+
@@ -4492,10 +4573,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if(!f.elements.plazo.value){ err.textContent='Indique el plazo de corrección.'; return; }
     var archivo=f.elements.foto.files[0];
     if(!archivo){ err.textContent='La foto de respaldo es obligatoria.'; return; }
-    if(archivo.size>MAX_FOTO){ err.textContent='La foto supera 1 MB. Reduzca su tamaño.'; return; }
-    err.textContent='';
-    var lector=new FileReader();
-    lector.onload=function(){
+    if(!V.procesarFoto){ err.textContent='No se pudo procesar la foto.'; return; }
+    err.textContent='Optimizando foto...';
+    V.procesarFoto(archivo).then(function(detalle){
       var severidad=f.elements.severidad.value;
       var tipo=f.elements.tipo.value;
       var registro={
@@ -4511,7 +4591,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         lesiones:f.elements.lesiones.value==='si',
         responsable:responsable,
         plazo:f.elements.plazo.value,
-        foto:{nombre:archivo.name, tipo:archivo.type, datos:lector.result},
+        foto:{nombre:archivo.name, tipo:'image/jpeg', mime:'image/jpeg', formato:'JPG', bytes:Math.round(detalle.src.length*0.75), datos:detalle.src},
         estado:'Abierta',
         cierre:null,
         entradaId:null
@@ -4522,10 +4602,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       V.guardarEntradas();
       f.reset();
       f.elements.personas.value='0';
+      err.textContent='';
       pintar();
-    };
-    lector.onerror=function(){ err.textContent='No se pudo leer la foto.'; };
-    lector.readAsDataURL(archivo);
+    }).catch(function(error){
+      err.textContent='No se pudo leer la foto. '+(error && error.message ? error.message : '');
+    });
   });
 
   document.getElementById('inc-lista').addEventListener('click', function(e){
@@ -6195,6 +6276,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       "Exportar Excel": "Export Excel",
       "Descargar PDF": "Download PDF",
       "Seguimiento": "Follow-up",
+      "Eliminar": "Delete",
       "Adjuntar": "Attach",
       "Pendientes de hoy": "Today's pending items",
       "Historial de la obra": "Project history",
@@ -6671,7 +6753,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
             localStorage.setItem(kp, JSON.stringify(Object.assign(JSON.parse(JSON.stringify(DEFECTO)), paquete.preferencias)));
             if(paquete.ajustes) localStorage.setItem(ka, JSON.stringify(paquete.ajustes));
           }catch(e){ V.mostrarEstado('No se pudieron guardar los ajustes.'); return; }
-          window.location.reload();
+          /* Sin recargar la pagina: recargar dejaba la app en blanco
+             mientras se validaba la sesion otra vez. */
+          P=leer();
+          ponerValores(); aplicarVisual();
+          if(window.VIGIA_IDIOMAS) VIGIA_IDIOMAS.fijar(P.idioma);
+          sincronizarPlantillas(); sincronizarTipos(); refrescarVistas();
+          if(V.recargarAjustes) V.recargarAjustes();
+          V.mostrarEstado('Ajustes importados.');
         }
       });
     };
@@ -6685,8 +6774,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       onAceptar:function(){
         var kp=clavePrefs(), ka=claveAjustesPrefs();
         if(!kp || !ka || usuarioSesionPrefs()!==usuarioPrefs) return;
-        try{ localStorage.removeItem(kp); localStorage.removeItem(ka); }catch(e){ /* sin almacenamiento */ }
-        window.location.reload();
+        /* Sin recargar la pagina: la recarga dejaba la app en blanco.
+           Se vuelve a los valores de fabrica en el sitio y la sesion,
+           las obras y la bitacora quedan intactas. */
+        try{ localStorage.removeItem(kp); }catch(e){ /* sin almacenamiento */ }
+        P=JSON.parse(JSON.stringify(DEFECTO));
+        guardar();
+        ponerValores(); aplicarVisual();
+        if(window.VIGIA_IDIOMAS) VIGIA_IDIOMAS.fijar(P.idioma);
+        sincronizarPlantillas(); sincronizarTipos(); refrescarVistas();
+        if(V.restaurarAjustes) V.restaurarAjustes();
+        V.mostrarEstado('Valores de fábrica restaurados. Las obras y la bitácora se conservan.');
       }
     });
   });
@@ -6837,7 +6935,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 (function(){
   var KEY='vigia-obras-v2', COLA_KEY='vigia-cola', SRV_KEY='vigia-servidor', CLAVE_KEY='vigia-clave';
   var LOG=[], COLA=[], ULTIMO={ok:true, avisos:[]}, SRV={estado:'desconocido', hora:''}, tEstado=null;
-  var enviandoEstado=false, reenviarEstado=false, vaciandoCola=false;
+  var enviandoEstado=false, reenviarEstado=false, vaciandoCola=false, reintentosEstado=0;
 
   function usuarioActivo(){
     try{
@@ -6903,7 +7001,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function api(ruta, opts){
     opts=opts||{};
-    var c=new AbortController(); var to=setTimeout(function(){ c.abort(); }, 25000);
+    var c=new AbortController(); var to=setTimeout(function(){ c.abort(); }, opts.timeout || 25000);
     var o={method:opts.method||'GET', headers:{'Content-Type':'application/json'}, signal:c.signal};
     if(opts.headers){
       Object.keys(opts.headers).forEach(function(k){ o.headers[k]=opts.headers[k]; });
@@ -6992,7 +7090,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     try{ estado=(window.VIGIA && VIGIA.estado) ? VIGIA.estado() : null; }catch(e){ estado=null; }
     if(!estado || !Array.isArray(estado.obras)) return Promise.resolve(0);
     var tareas=[];
-    function esFoto(v){ return typeof v==='string' && (v.indexOf('data:image/')===0 || v.indexOf('data:application/pdf')===0); }
+    function esFoto(v){ return typeof v==='string' && /^data:(image\/(jpeg|png|webp|gif)|application\/pdf);base64,/.test(v); }
     estado.obras.forEach(function(obra){
       if(!obra) return;
       (Array.isArray(obra.fotos)?obra.fotos:[]).forEach(function(f){
@@ -7029,15 +7127,23 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     function trabajador(){
       if(indice>=tareas.length || usuarioActivo()!==usuario) return Promise.resolve();
       var tarea=tareas[indice]; indice+=1;
-      return api('/api/archivos',{method:'POST', body:JSON.stringify({
+      return api('/api/archivos',{method:'POST', timeout:90000, body:JSON.stringify({
         clave:tarea.clave, obraId:tarea.obraId, nombre:tarea.nombre, datos:tarea.datos
       })}).then(function(r){
         if(r && r.url){ tarea.aplicar(r); subidas+=1; }
-      }).catch(function(){ /* queda en el estado; el servidor la extrae */ })
+      }).catch(function(err){
+        /* Queda en el estado y el servidor la extrae; se anota el motivo. */
+        try{ anotar('Archivo pendiente de subir ('+tarea.nombre+'): '+((err && err.message) || 'sin conexion')); }catch(e){}
+      })
         .then(trabajador);
     }
     return Promise.all([trabajador(),trabajador(),trabajador()]).then(function(){
       if(subidas && usuarioActivo()===usuario && window.VIGIA && VIGIA.guardar){
+        /* El adjunto de bitacora cambio de base64 a URL: la firma se
+           recalcula para que no parezca contenido alterado. */
+        try{
+          if(window.VIGIA_BITACORA && VIGIA_BITACORA.reencadenar) VIGIA_BITACORA.reencadenar();
+        }catch(e){ /* la verificacion lo mostraria, no se pierde el archivo */ }
         try{ VIGIA.guardar(); }catch(e){ /* el estado igual viaja al servidor */ }
       }
       return subidas;
@@ -7058,7 +7164,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if(!s) return Promise.resolve();
     var meta=metaEstado();
     if(meta.conflicto && !forzar) return Promise.resolve();
-    if(!forzar && !meta.pendiente) return Promise.resolve();
+    if(!forzar && !meta.pendiente && !meta.localIncompleto) return Promise.resolve();
     var usuario=usuarioActivo();
     var version=Number(meta.version);
     if(!isFinite(version)){
@@ -7072,12 +7178,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         s=(window.VIGIA && VIGIA.estado) ? JSON.stringify(VIGIA.estado()) : localStorage.getItem(k);
       }catch(e){ /* se usa el estado ya preparado */ }
       return api('/api/estado',{
-        method:'PUT',
+        method:'PUT', timeout:90000,
         headers:{'X-Vigia-Version':String(version)},
         body:s
       });
     }).then(function(r){
       enviandoEstado=false;
+      reintentosEstado=0;
       var actual=null;
       try{
         actual=(window.VIGIA && VIGIA.estado) ? JSON.stringify(VIGIA.estado()) : localStorage.getItem(k);
@@ -7116,8 +7223,15 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       m.actualizadoEn=new Date().toISOString();
       guardarMetaEn(k, m);
       if(usuarioActivo()===usuario){
-        if(err && (err.status===409 || err.status===402) && window.VIGIA) window.VIGIA.avisar(err.message);
+        if(err && (err.status===409 || err.status===402 || err.status===401) && window.VIGIA) window.VIGIA.avisar(err.message);
         else marcarServidor('sin conexión');
+        /* Reintento automatico con espera creciente: servidor despertando
+           o corte breve no dejan la foto sin subir. */
+        if(!(err && (err.status===409 || err.status===402 || err.status===401)) && reintentosEstado<8){
+          reintentosEstado+=1;
+          clearTimeout(tEstado);
+          tEstado=setTimeout(enviarEstado, Math.min(30000, 3000*Math.pow(2, reintentosEstado-1)));
+        }
       }
     });
   }
@@ -7276,6 +7390,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       programarEstado();
     }
   };
+
+  document.addEventListener('vigia-estado-guardado', function(e){
+    var d=(e && e.detail) || {};
+    if(d.cargando || !estadoListo() || d.usuario!==usuarioActivo()) return;
+    setTimeout(auditar,0);
+    programarEstado();
+  });
+  window.addEventListener('online', function(){ reintentosEstado=0; programarEstado(); });
 
   document.addEventListener('vigia-usuario', function(){
     COLA=[];
