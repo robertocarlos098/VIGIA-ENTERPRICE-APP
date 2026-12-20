@@ -107,16 +107,18 @@ async function main() {
     assert.ok(!privada.includes('banco-numero') && !privada.includes('Cuentas bancarias'),
       'admin ya no pide cuentas bancarias');
     assert.ok(publica.includes('vigia-scroll-fluido'), 'scroll fluido instalado');
+    assert.ok(publica.includes('vigia-proporcion-fluida-final') && publica.includes('.wrap{width:min(1120px,100%);max-width:1120px') && publica.includes('html{scroll-behavior:auto}'), 'proporcion coherente y scroll sin friza');
+    assert.ok(!publica.includes('content-visibility:auto') && publica.includes('temporizadorSync') && publica.includes('loading="lazy" decoding="async"'), 'sin content-visibility, observers con pausa, fotos lazy');
     assert.ok(publica.includes('function pintarBancos()'), 'pintarBancos existe y no corta la pasarela');
-    assert.ok(publica.includes('>Agregar tarjeta</button>'), 'boton Agregar tarjeta corto en Ajustes');
-    assert.ok(publica.includes('#pp-desplegar{align-self:flex-start;width:auto') &&
-      publica.includes('min-height:32px;padding:6px 12px') &&
-      publica.includes('background:#dc2626;color:#ffffff'),
-      'boton Agregar tarjeta rojo definido y pequeno');
-    assert.ok(publica.includes('body.dark #pp-desplegar{background:#dc2626;color:#ffffff'),
-      'boton rojo con letras definidas en oscuro');
-    assert.ok(!publica.includes('#pp-desplegar{width:100%'), 'boton Agregar tarjeta no ocupa todo el ancho');
-    assert.ok(publica.includes('#pp-boton-tarjeta,#pp-boton-paypal{width:min(280px,100%)') && publica.includes('height:35'), 'boton interno de tarjeta contenido y coherente');
+    assert.ok(publica.includes('>Pagar planes</button>'), 'boton Pagar planes en Ajustes');
+    assert.ok(publica.includes('pp-checkout') && publica.includes('pp-card-number'), 'cuadro premium con campos de tarjeta');
+    assert.ok(publica.includes('.pp-checkout{width:min(380px,100%);max-width:380px;margin:0 auto') && publica.includes('#pp-boton-paypal,#pp-boton-tarjeta{width:min(240px,100%)'), 'pasarela compacta centrada');
+    assert.ok(publica.includes('Tu tarjeta no se guarda en VIGIA'), 'tarjeta sin rastro');
+    assert.ok(publica.includes('/api/pagos/paypal/client-token'), 'campos seguros de PayPal');
+    assert.ok(publica.includes('#pp-desplegar{align-self:flex-start;width:auto') && publica.includes('linear-gradient(135deg,#0b1220,#1e3a5f)'), 'boton Pagar planes premium');
+    assert.ok(!publica.includes('>Agregar tarjeta</button>'), 'sin boton feo anterior');
+    assert.ok(!publica.includes('#pp-desplegar{width:100%'), 'boton Pagar planes no ocupa todo el ancho');
+    assert.ok(publica.includes('#pp-boton-paypal{width:min(420px,100%)') && publica.includes('height:32'), 'boton interno de tarjeta contenido y coherente');
     assert.ok(publica.includes('Planes y pagos <span class="pp-premium">Premium</span>'),
       'pasarela premium visible');
     assert.ok(publica.includes('id="usuario-desplegar"') && publica.includes('>Mis datos</button>'),
@@ -145,7 +147,7 @@ async function main() {
       'Version queda al final del menu de Ajustes');
     assert.ok(publica.includes('.modulo-boton{align-self:center;width:auto;max-width:100%;justify-content:center;min-height:26px;padding:4px 9px') &&
       publica.includes('#usuario-desplegar{align-self:center;width:auto;max-width:100%;justify-content:center;min-height:26px;padding:4px 9px') &&
-      publica.includes('#pp-desplegar{align-self:flex-start;width:auto;max-width:100%;justify-content:center;min-height:32px'),
+      publica.includes('#pp-desplegar{align-self:flex-start;width:auto;max-width:100%;justify-content:center;min-height:38px'),
       'solo los botones azules desplegables quedan mas pequenos');
     assert.ok(publica.includes('.bitacora-ajustes-discretos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px;align-items:start}') &&
       publica.includes('min-width:0;align-self:start}') &&
@@ -155,7 +157,7 @@ async function main() {
     assert.ok(privada.includes('Agregar correo PayPal receptor'), 'admin agregar PayPal receptor');
     assert.ok(privada.indexOf('Recibir pagos · Tarjeta y PayPal') < privada.indexOf('Ajustes del sistema'),
       'recibir pagos va antes que ajustes del sistema');
-    console.log('OK pasarela premium: Agregar tarjeta rojo pequeno, tarjeta/PayPal despliega, admin recibe, cero datos bancarios.');
+    console.log('OK pasarela premium compacta + proporcion coherente + scroll fluido, cero datos bancarios.');
   } finally {
     await new Promise((r) => servidor.close(r));
   }

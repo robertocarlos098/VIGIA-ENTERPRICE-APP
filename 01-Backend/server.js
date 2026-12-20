@@ -1838,7 +1838,7 @@ function responder(res, status, datos, headers) {
   const esBinario = Buffer.isBuffer(datos);
   const cuerpo = esBinario || typeof datos === 'string' ? datos : JSON.stringify(datos);
   res.writeHead(status, Object.assign({
-    'Content-Type': esBinario ? 'application/octet-stream' : (typeof datos === 'string' ? 'text/html; charset=utf-8' : 'application/json; charset=utf-8'),
+    'Content-Type': esBinario ? ((headers && headers['Content-Type']) || 'application/octet-stream') : (typeof datos === 'string' ? 'text/html; charset=utf-8' : 'application/json; charset=utf-8'),
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -1871,6 +1871,39 @@ function leerHtml(ruta) {
   const html = fs.readFileSync(ruta, 'utf8');
   cacheHtml[ruta] = { mtime: stat.mtimeMs, html };
   return html;
+}
+/* HTML comprimido y con ETag: la app pesa mas de 2 MB; sin esto cada
+   visita la descargaba entera sin comprimir y se sentia frizada.
+   Con gzip baja a una fraccion y si no cambio, responde 304. */
+function servirHtml(req, res, ruta, transformar) {
+  const stat = fs.statSync(ruta);
+  const clave = ruta + (transformar ? '|privada' : '');
+  let enCache = cacheHtml[clave];
+  if (!enCache || enCache.mtime !== stat.mtimeMs) {
+    let html = fs.readFileSync(ruta, 'utf8');
+    if (transformar) html = transformar(html);
+    const buffer = Buffer.from(html, 'utf8');
+    enCache = {
+      mtime: stat.mtimeMs, html, buffer,
+      gzip: zlib.gzipSync(buffer, { level: 6 }),
+      etag: '"' + crypto.createHash('sha1').update(buffer).digest('hex').slice(0, 20) + '"'
+    };
+    cacheHtml[clave] = enCache;
+  }
+  const cabeceras = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'private, max-age=0, must-revalidate',
+    'ETag': enCache.etag, 'Vary': 'Accept-Encoding'
+  };
+  if (String(req.headers['if-none-match'] || '') === enCache.etag) {
+    res.writeHead(304, cabeceras);
+    return res.end();
+  }
+  if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) {
+    return responder(res, 200, enCache.gzip,
+      Object.assign({}, cabeceras, { 'Content-Encoding': 'gzip' }));
+  }
+  return responder(res, 200, enCache.html, cabeceras);
 }
 
 
@@ -2561,16 +2594,14 @@ function crearServidor(opciones) {
       }
 
       if (ruta === '/' || ruta === '/publica' || ruta === '/instalar') {
-        return responder(res, 200, leerHtml(RUTA_PUBLICA));
+        return servirHtml(req, res, RUTA_PUBLICA);
       }
       if (ruta === '/privada' || ruta === '/admin') {
         const marcaPuente = '<script data-nexgile-puente-backend>';
-        const crudo = leerHtml(RUTA_PRIVADA);
         const config = '<script>window.NEXGILE_CONFIG={backend:true,apiBase:""};</script>';
-        const html = crudo.includes(marcaPuente)
+        return servirHtml(req, res, RUTA_PRIVADA, (crudo) => crudo.includes(marcaPuente)
           ? crudo.replace(marcaPuente, config + marcaPuente)
-          : crudo.replace('</head>', config + '</head>');
-        return responder(res, 200, html);
+          : crudo.replace('</head>', config + '</head>'));
       }
       if (ruta.endsWith('/03-Compartido/01-configuracion.js') || ruta === '/03-Compartido/01-configuracion.js') {
         const config = {
@@ -2621,6 +2652,26 @@ function crearServidor(opciones) {
           } catch (e) { /* sin sesion valida solo van los precios */ }
         }
         return responder(res, 200, salida);
+      }
+      if (ruta === '/api/pagos/paypal/client-token' && req.method === 'GET') {
+        /* Token corto para los campos seguros de tarjeta dentro del
+           cuadro premium. La tarjeta se escribe en PayPal, nunca
+           llega a este servidor y no se guarda ningun numero. */
+        const usuario = await usuarioPublico(req);
+        const config = await leerConfigCobro(almacen);
+        if (!config.activo) throw new ErrorHttp(503, 'El cobro esta desactivado en Configuracion.');
+        if (!paypalConfigurado(env)) {
+          throw new ErrorHttp(503, 'La pasarela de pago está en activación. Inténtalo más tarde.');
+        }
+        limitar(req, 'paypal-token:' + usuario.id, 30);
+        const modo = paypalModo(env, config);
+        const respuesta = await paypalPedir(env, modo,
+          '/v1/identity/generate-token', 'POST', {});
+        const clientToken = respuesta.datos && respuesta.datos.client_token;
+        if ((respuesta.status !== 200 && respuesta.status !== 201) || !clientToken) {
+          throw new ErrorHttp(502, 'PayPal no habilito los campos de tarjeta.');
+        }
+        return responder(res, 200, { ok: true, clientToken: String(clientToken) });
       }
       if (ruta === '/api/pagos/paypal/crear-orden' && req.method === 'POST') {
         const usuario = await usuarioPublico(req);

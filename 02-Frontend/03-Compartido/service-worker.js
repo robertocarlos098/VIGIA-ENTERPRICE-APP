@@ -1,6 +1,7 @@
-/* VIGIA: red primero para no quedarse con una version vieja de la app.
-   Solo guarda la portada como respaldo si no hay conexion. */
-const CACHE = 'vigia-red-primero-v17';
+/* VIGIA: red primero para no quedarse con una version vieja.
+   La portada solo se guarda una vez como respaldo sin conexion;
+   reescribirla en cada visita frizaba la carga. */
+const CACHE = 'vigia-red-primero-v18';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
@@ -17,12 +18,17 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const peticion = event.request;
   if (peticion.method !== 'GET') return;
+  const url = new URL(peticion.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
   event.respondWith((async () => {
     try {
       const respuesta = await fetch(peticion);
       if (peticion.mode === 'navigate' && respuesta.ok) {
         const cache = await caches.open(CACHE);
-        await cache.put('/', respuesta.clone());
+        if (!(await cache.match('/'))) {
+          await cache.put('/', respuesta.clone());
+        }
       }
       return respuesta;
     } catch (error) {
