@@ -38,8 +38,10 @@ valores y no lo subas; .gitignore ya lo excluye.
 4. Guarda en Render y espera el despliegue. En VIGIA ADMIN > Configuracion
    debe decir que PayPal esta configurado; pon precios y guarda.
 
-## Bancos
 
-La transferencia bancaria no usa llaves: tus cuentas se escriben en
-VIGIA ADMIN > Configuracion > Cobro > Cuentas bancarias para
-transferencia, y se guardan en la base de datos, no en Render.
+## Seguridad de la pasarela
+
+La pasarela basica es tarjeta y PayPal, desplegada en Ajustes > Planes y
+pagos y controlada desde VIGIA ADMIN > Configuracion. No se escriben ni se
+muestran cuentas bancarias, numeros de cuenta ni cedula/RNC en la app
+publica.

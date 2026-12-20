@@ -1,11 +1,11 @@
 'use strict';
-/* Prueba del cobro por transferencia bancaria:
-   admin pone bancos y precios -> cliente reporta con comprobante ->
-   queda pendiente sin activar -> admin aprueba -> plan activo ->
-   aprobar otra vez no suma dias -> rechazo no activa.
+/* Prueba de la pasarela basica en Ajustes: admin pone precios,
+   publica despliega tarjeta/PayPal y ningun dato bancario sale.
    Ejecutar: node 06-Pruebas/prueba-pagos-banco.js */
 const assert = require('assert');
 const http = require('http');
+const fs = require('fs');
+const path = require('path');
 const { crearServidor } = require('../01-Backend/server.js');
 
 const PNG_1X1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=';
@@ -66,25 +66,15 @@ async function main() {
   const cliente = { 'Content-Type': 'application/json', Authorization: 'Bearer token-cliente' };
   const otro = { 'Content-Type': 'application/json', Authorization: 'Bearer token-otro' };
   try {
-    // Sin bancos configurados no se puede reportar.
-    let r = await pedir('/api/pagos/transferencia/reportar', {
-      method: 'POST', headers: cliente,
-      body: JSON.stringify({ plan: 'empresa', referencia: 'REF-1' })
-    });
-    assert.strictEqual(r.status, 503, 'sin bancos debe dar 503');
-
-    // El admin pone precios y sus cuentas desde Configuracion > Cobro.
-    r = await pedir('/api/admin/acciones', {
+    // Aunque exista una cuenta vieja guardada, nunca sale en la publica.
+    let r = await pedir('/api/admin/acciones', {
       method: 'POST', headers: admin,
       body: JSON.stringify({ action: 'records.replace', args: {
         collection: 'nexgile_payment_method', id: 'main',
         value: { id: 'main', proveedor: 'PayPal', activo: true, modo: 'sandbox',
           moneda: 'USD', correoReceptor: '',
-          bancos: [
-            { id: 'banco-1', banco: 'Banreservas', tipo: 'Ahorros',
-              numero: '9600000001', titular: 'Titular Prueba', documento: '001-0000000-1' },
-            { id: 'banco-2', banco: '', numero: '' }
-          ],
+          bancos: [{ id: 'banco-1', banco: 'Banco Prueba', tipo: 'Ahorros',
+            numero: '9600000001', titular: 'Titular Prueba', documento: '001-0000000-1' }],
           planes: { basico: { precio: 0, precioVisibleRD: 0, dias: 0 },
             profesional: { precio: 25, precioVisibleRD: 1500, dias: 30 },
             empresa: { precio: 50, precioVisibleRD: 3000, dias: 30 } } }
@@ -93,81 +83,33 @@ async function main() {
     assert.strictEqual(r.status, 200, 'guardar cobro');
 
     r = await pedir('/api/pagos/config', { headers: cliente });
-    assert.strictEqual(r.json.bancos.length, 1, 'solo bancos completos salen en la publica');
-    assert.strictEqual(r.json.transferenciaActiva, true);
-
-    // Sin referencia ni comprobante no se acepta.
-    r = await pedir('/api/pagos/transferencia/reportar', {
-      method: 'POST', headers: cliente, body: JSON.stringify({ plan: 'empresa' })
-    });
-    assert.strictEqual(r.status, 400);
-
-    // Reporte con comprobante: queda pendiente y NO activa todavia.
-    r = await pedir('/api/pagos/transferencia/reportar', {
-      method: 'POST', headers: cliente,
-      body: JSON.stringify({ plan: 'empresa', bancoId: 'banco-1',
-        referencia: 'REF-123', comprobante: PNG_1X1 })
-    });
-    assert.strictEqual(r.status, 201, JSON.stringify(r.json));
-    const pagoId = r.json.pago.id;
-    assert.strictEqual(r.json.pago.monto, 3000);
-    assert.strictEqual(r.json.pago.moneda, 'DOP');
-    assert.ok(r.json.pago.comprobanteUrl, 'comprobante guardado');
+    assert.deepStrictEqual(r.json.bancos, [], 'ningun banco sale en la publica');
+    assert.strictEqual(r.json.transferenciaActiva, false);
+    const crudo = JSON.stringify(r.json);
+    assert.ok(!crudo.includes('9600000001') && !crudo.includes('001-0000000-1'),
+      'numero de cuenta y cedula/RNC nunca salen');
+    const avanzado = r.json.planes.find((x) => x.id === 'empresa');
+    assert.strictEqual(avanzado.precio, 50, 'precio de pasarela viene del admin');
+    assert.strictEqual(avanzado.precioVisibleRD, 3000, 'precio RD viene del admin');
 
     r = await pedir('/api/pagos/transferencia/reportar', {
       method: 'POST', headers: cliente,
-      body: JSON.stringify({ plan: 'empresa', referencia: 'REF-otra' })
+      body: JSON.stringify({ plan: 'empresa', referencia: 'REF-1' })
     });
-    assert.strictEqual(r.json.yaReportado, true, 'no duplica el reporte pendiente');
+    assert.strictEqual(r.status, 410, 'transferencia cerrada');
 
-    // Sin sesion de admin no se puede aprobar.
-    r = await pedir('/api/admin/pagos/transferencia/resolver', {
-      method: 'POST', headers: cliente,
-      body: JSON.stringify({ pagoId, decision: 'aprobar' })
-    });
-    assert.strictEqual(r.status, 401);
-
-    // Admin aprueba: plan activo 30 dias.
-    r = await pedir('/api/admin/pagos/transferencia/resolver', {
-      method: 'POST', headers: admin,
-      body: JSON.stringify({ pagoId, decision: 'aprobar' })
-    });
-    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
-    const vencimiento = r.json.alquiler.vencimiento;
-    assert.ok(vencimiento > new Date().toISOString().slice(0, 10));
-
-    r = await pedir('/api/pagos/config', { headers: cliente });
-    assert.strictEqual(r.json.acceso.nivel, 'empresa', 'plan Avanzado activo tras aprobar');
-    assert.strictEqual(r.json.acceso.vencimiento, vencimiento);
-
-    // Aprobar otra vez no suma dias.
-    r = await pedir('/api/admin/pagos/transferencia/resolver', {
-      method: 'POST', headers: admin,
-      body: JSON.stringify({ pagoId, decision: 'aprobar' })
-    });
-    assert.strictEqual(r.json.yaEstaba, true);
-    r = await pedir('/api/pagos/config', { headers: cliente });
-    assert.strictEqual(r.json.acceso.vencimiento, vencimiento, 'sin doble suma de dias');
-
-    // Rechazo: otro cliente reporta y el admin rechaza; no se activa.
-    r = await pedir('/api/pagos/transferencia/reportar', {
-      method: 'POST', headers: otro,
-      body: JSON.stringify({ plan: 'profesional', referencia: 'REF-falsa' })
-    });
-    assert.strictEqual(r.status, 201);
-    const pagoFalso = r.json.pago.id;
-    r = await pedir('/api/admin/pagos/transferencia/resolver', {
-      method: 'POST', headers: admin,
-      body: JSON.stringify({ pagoId: pagoFalso, decision: 'rechazar' })
-    });
-    assert.strictEqual(r.json.pago.estado, 'Rechazado');
-    r = await pedir('/api/pagos/config', { headers: otro });
-    assert.strictEqual(r.json.acceso.enPrueba, true,
-      'el rechazo no convierte el mes gratis en plan pagado');
-
-    console.log('OK prueba-pagos-banco: reportar, pendiente, aprobar, idempotente y rechazo.');
+    const publica = fs.readFileSync(path.join(__dirname, '..', '02-Frontend', '01-Publica', 'index.html'), 'utf8');
+    const privada = fs.readFileSync(path.join(__dirname, '..', '02-Frontend', '02-Privada', 'index.html'), 'utf8');
+    assert.ok(publica.includes('pp-boton-tarjeta') && publica.includes('pp-boton-paypal'),
+      'pasarela tarjeta/PayPal en Ajustes');
+    assert.ok(!publica.includes('pp-metodo-banco') && !publica.includes('Pagar por transferencia'),
+      'sin metodo bancario en la publica');
+    assert.ok(!privada.includes('banco-numero') && !privada.includes('Cuentas bancarias'),
+      'admin ya no pide cuentas bancarias');
+    assert.ok(publica.includes('vigia-scroll-fluido'), 'scroll fluido instalado');
+    console.log('OK pasarela basica: precios del admin, tarjeta/PayPal, cero datos bancarios.');
   } finally {
-    servidor.close();
+    await new Promise((r) => servidor.close(r));
   }
 }
 main().catch((e) => { console.error(e); process.exit(1); });

@@ -789,17 +789,7 @@ function vConfiguracion(){
    '<label>'+nombre+' · Días del plan<input id="pp-dias-'+id+'" type="number" min="1" max="3650" value="'+
    esc(pl.dias||30)+'"></label>';
  }
- function campoBanco(i){
-  var b=(cobro.bancos&&cobro.bancos[i-1])||{};
-  return '<label>Banco '+i+' · Nombre<input id="banco-nombre-'+i+'" placeholder="Ej. Banreservas, Banco Popular, BHD" value="'+esc(b.banco||'')+'"></label>'+
-  '<label>Banco '+i+' · Tipo de cuenta<select id="banco-tipo-'+i+'">'+
-  '<option value="Ahorros"'+(b.tipo!=='Corriente'?' selected':'')+'>Ahorros</option>'+
-  '<option value="Corriente"'+(b.tipo==='Corriente'?' selected':'')+'>Corriente</option></select></label>'+
-  '<label>Banco '+i+' · Numero de cuenta<input id="banco-numero-'+i+'" inputmode="numeric" placeholder="Numero de cuenta" value="'+esc(b.numero||'')+'"></label>'+
-  '<label>Banco '+i+' · Titular<input id="banco-titular-'+i+'" placeholder="Nombre del titular" value="'+esc(b.titular||'')+'"></label>'+
-  '<label>Banco '+i+' · Cedula o RNC<input id="banco-documento-'+i+'" placeholder="Cedula / RNC del titular" value="'+esc(b.documento||'')+'"></label>';
- }
- var tarjetaCobro='<div class="caja"><h3>Cobro con tarjeta, PayPal y bancos · Planes app pública</h3>'+
+ var tarjetaCobro='<div class="caja"><h3>Pasarela básica · Tarjeta y PayPal · Planes app pública</h3>'+
  '<div class="actividad"><div><b>Recibir pagos</b><span>'+
  (salud&&salud.paypalConfigurado?'PayPal conectado · modo '+esc(salud.paypalModo||cobro.modo||'sandbox')
   :'Listo para conectar: faltan PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET en Render')+
@@ -813,14 +803,11 @@ function vConfiguracion(){
  '<option value="EUR"'+(cobro.moneda==='EUR'?' selected':'')+'>EUR</option></select></label>'+
  '<label>Correo PayPal receptor<input id="pp-correo" type="email" placeholder="tu-correo@paypal.com" value="'+esc(cobro.correoReceptor||'')+'"></label>'+
  campoPlan('profesional','Plan Profesional')+campoPlan('empresa','Plan Avanzado')+
- '<h3 style="grid-column:1/-1;margin:10px 0 0">Cuentas bancarias para transferencia</h3>'+
- '<p class="mini" style="grid-column:1/-1;margin:0">Pon hasta 3 cuentas tuyas. Salen en la app publica en Planes y pagos: el cliente transfiere en pesos, reporta con referencia o comprobante, y tu apruebas el pago aqui abajo para activar su plan. Deja vacio el banco que no uses.</p>'+
- campoBanco(1)+campoBanco(2)+campoBanco(3)+
- '<button class="btn primario" id="guardar-cobro">Aplicar precios y bancos en la app</button></div>'+
+ '<button class="btn primario" id="guardar-cobro">Aplicar pasarela y precios en la app</button></div>'+
  '<p class="mini">La versión Básica es gratis: 2 obras, 100 fotos, bitácora y GPS. '+
  'El Plan Avanzado se muestra en RD$3,000.00 por 30 días. PayPal no cobra en pesos dominicanos: '+
  'en Plan Avanzado · Cobro tarjeta/PayPal pon el equivalente en la moneda elegida para activar tarjeta y PayPal. '+
- 'El cliente despliega los precios en Ajustes &gt; Planes y pagos y paga con tarjeta o PayPal. '+
+ 'El cliente despliega la pasarela en Ajustes &gt; Planes y pagos y paga con tarjeta o PayPal. Ninguna cuenta bancaria ni cédula/RNC se muestra en la app pública. '+
  'Al completarse el cobro, su plan se activa solo y el pago queda registrado aquí. '+
  'La clave secreta de PayPal nunca va en esta pantalla: va en Render &gt; Environment.</p>'+
  '<h3 style="margin-top:18px">Pagos recibidos</h3>'+
@@ -931,18 +918,10 @@ function enlazar(){
    modo:document.getElementById('pp-modo').value,
    moneda:document.getElementById('pp-moneda').value,
    correoReceptor:document.getElementById('pp-correo').value.trim(),
-   bancos:[1,2,3].map(function(i){return {
-    id:'banco-'+i,
-    banco:document.getElementById('banco-nombre-'+i).value.trim(),
-    tipo:document.getElementById('banco-tipo-'+i).value,
-    numero:document.getElementById('banco-numero-'+i).value.trim(),
-    titular:document.getElementById('banco-titular-'+i).value.trim(),
-    documento:document.getElementById('banco-documento-'+i).value.trim()
-   }}).filter(function(b){return b.banco&&b.numero}),
-   planes:{basico:{precio:0,precioVisibleRD:0,dias:0},
+   bancos:[],planes:{basico:{precio:0,precioVisibleRD:0,dias:0},
     profesional:plan('profesional'),empresa:plan('empresa')},
    actualizadoEn:new Date().toISOString()
-  })},'Precios y bancos aplicados. Ya salen en Ajustes > Planes y pagos de la app pública.');
+  })},'Pasarela y precios aplicados. Ya salen en Ajustes > Planes y pagos de la app pública. Ningún dato bancario se muestra.');
  };
  document.querySelectorAll('[data-aprobar-trf]').forEach(function(b){
   b.onclick=function(){

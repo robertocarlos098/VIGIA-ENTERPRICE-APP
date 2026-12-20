@@ -42,7 +42,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '2.3.2';
+const VERSION = '2.3.3';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -1961,7 +1961,8 @@ function normalizarConfigCobro(valor) {
   base.moneda = ['USD', 'EUR'].includes(String(v.moneda || '').toUpperCase())
     ? String(v.moneda).toUpperCase() : 'USD';
   base.correoReceptor = texto(v.correoReceptor, 200).trim();
-  base.bancos = normalizarBancos(v.bancos);
+  /* Seguridad: las cuentas bancarias nunca se guardan ni se muestran en la app publica. */
+  base.bancos = [];
   return base;
 }
 async function leerConfigCobro(almacen) {
@@ -2021,8 +2022,8 @@ function configCobroPublica(env, config) {
     ok: true, proveedor: 'PayPal', activo: config.activo, modo,
     moneda: config.moneda,
     paypalConfigurado: paypalConfigurado(env),
-    bancos: config.bancos || [],
-    transferenciaActiva: !!(config.activo && config.bancos && config.bancos.length),
+    bancos: [],
+    transferenciaActiva: false,
     clientId: paypalConfigurado(env) ? String(env.PAYPAL_CLIENT_ID).trim() : '',
     planes: PLANES_ALQUILER.map((plan) => ({
       id: plan.id, nombre: plan.nombre, gratis: !!plan.gratis,
@@ -2743,6 +2744,7 @@ function crearServidor(opciones) {
         });
       }
       if (ruta === '/api/pagos/transferencia/reportar' && req.method === 'POST') {
+    throw new ErrorHttp(410, 'La transferencia bancaria no esta disponible. Usa tarjeta o PayPal en Ajustes > Planes y pagos.');
         const usuario = await usuarioPublico(req);
         const cuerpo = await leerJson(req);
         const config = await leerConfigCobro(almacen);

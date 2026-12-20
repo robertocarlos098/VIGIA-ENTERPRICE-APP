@@ -1365,11 +1365,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   '.pp-metodo{border:1px solid #e5e7eb;border-radius:12px;padding:11px 12px;background:#fff}'+
   '.pp-metodo>b{display:block;font-size:14px}'+
   '.pp-metodo>small{display:block;font-size:12px;color:#4b5563;margin:2px 0 9px}'+
-  '.pp-banco-datos{font-size:13px;line-height:1.55;background:#f8fafc;border:1px solid #e5e7eb;border-radius:10px;padding:9px 11px;margin:8px 0}'+
-  '.pp-banco-datos b{font-size:15px;letter-spacing:.02em}'+
+  
+  
   '.pp-metodo select,.pp-metodo input[type=text],.pp-metodo input[type=file]{width:100%;box-sizing:border-box;padding:10px;border:1px solid #dbe3ef;border-radius:10px;font-family:inherit;font-size:14px;margin:4px 0 8px;background:#fff;color:#111827}'+
   '.pp-metodo label{display:block;font-size:12px;font-weight:600;color:#4b5563}'+
-  'body.dark .pp-banco-datos{background:#0f172a;border-color:#334155}'+
+  
   'body.dark .pp-metodo select,body.dark .pp-metodo input[type=text],body.dark .pp-metodo input[type=file]{background:#0f172a;color:#f1f5f9;border-color:#334155}'+
   '.pp-vencido{position:fixed;inset:0;z-index:10004;background:rgba(15,23,42,.62);display:flex;align-items:center;justify-content:center;padding:16px}'+
   '.pp-vencido[hidden]{display:none}'+
@@ -1401,13 +1401,6 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   '<div class="pp-metodo" id="pp-metodo-paypal"><b>Pagar con PayPal</b>'+
   '<small>Con tu cuenta o saldo de PayPal.</small>'+
   '<div id="pp-boton-paypal"><p class="note">Cargando PayPal…</p></div></div>'+
-  '<div class="pp-metodo" id="pp-metodo-banco" hidden><b>Pagar por transferencia bancaria</b>'+
-  '<small>Transfiere en pesos dominicanos a una de estas cuentas y reporta el pago. Tu plan se activa cuando el administrador confirme el deposito.</small>'+
-  '<label>Banco<select id="pp-banco-select"></select></label>'+
-  '<div class="pp-banco-datos" id="pp-banco-datos"></div>'+
-  '<label>Numero de referencia<input type="text" id="pp-banco-referencia" placeholder="Referencia de tu transferencia" autocomplete="off"></label>'+
-  '<label>Comprobante (foto o PDF, opcional si pusiste la referencia)<input type="file" id="pp-banco-comprobante" accept="image/*,application/pdf"></label>'+
-  '<button type="button" class="btn blue" id="pp-banco-reportar">Ya transferi, reportar pago</button></div>'+
   '<p class="note" id="pp-estado"></p></div>';
  var privacidad=null;
  Array.prototype.slice.call(formulario.querySelectorAll('section h4')).forEach(function(h){
@@ -1435,13 +1428,6 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
  var elEstado=document.getElementById('pp-estado');
  var elTarjeta=document.getElementById('pp-boton-tarjeta');
  var elPaypal=document.getElementById('pp-boton-paypal');
- var elMetodoBanco=document.getElementById('pp-metodo-banco');
- var elBancoSelect=document.getElementById('pp-banco-select');
- var elBancoDatos=document.getElementById('pp-banco-datos');
- var elBancoRef=document.getElementById('pp-banco-referencia');
- var elBancoFile=document.getElementById('pp-banco-comprobante');
- var elBancoBtn=document.getElementById('pp-banco-reportar');
- var comprobanteData='';
  var config=null;
  var planSeleccionado='empresa';
  var sdkCargando=false;
@@ -1540,7 +1526,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
  function seleccionarPlan(id,abrir){
   var plan=planPorId(id);
   if(plan&&!plan.gratis) planSeleccionado=id;
-  pintarPlanes(); pintarPrecio(); pintarBancos();
+  pintarPlanes(); pintarPrecio();
   if(abrir) desplegar(true);
  }
  function detalleAcceso(){
@@ -1692,70 +1678,6 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
    :'Plan Avanzado';
   setTimeout(function(){ aviso.hidden=false; },600);
  }
- function pintarBancos(){
-  if(!config||!config.bancos||!config.bancos.length||!config.activo){
-   elMetodoBanco.hidden=true; return;
-  }
-  elMetodoBanco.hidden=false;
-  var elegido=elBancoSelect.value;
-  elBancoSelect.innerHTML=config.bancos.map(function(b){
-   return '<option value="'+seguro(b.id)+'">'+seguro(b.banco)+'</option>';
-  }).join('');
-  if(elegido&&config.bancos.some(function(b){return b.id===elegido})){
-   elBancoSelect.value=elegido;
-  }
-  var banco=config.bancos.filter(function(b){return b.id===elBancoSelect.value})[0]||config.bancos[0];
-  var plan=planActual();
-  var monto=plan&&plan.precioVisibleRD>0?formatoRD(plan.precioVisibleRD):'el precio del plan';
-  elBancoDatos.innerHTML='Transfiere <b>'+seguro(monto)+'</b> a:<br>'+
-   seguro(banco.banco)+' · Cuenta de '+seguro(banco.tipo||'Ahorros')+'<br>'+
-   '<b>'+seguro(banco.numero)+'</b>'+
-   (banco.titular?'<br>A nombre de: '+seguro(banco.titular):'')+
-   (banco.documento?'<br>Cedula/RNC: '+seguro(banco.documento):'')+
-   '<br><small>En el concepto escribe tu correo y el plan '+
-   seguro(plan?plan.nombre:'')+'.</small>';
- }
- elBancoSelect.addEventListener('change',pintarBancos);
- elBancoFile.addEventListener('change',function(){
-  comprobanteData='';
-  var f=elBancoFile.files&&elBancoFile.files[0];
-  if(!f) return;
-  if(f.size>4*1024*1024){
-   elEstado.textContent='El comprobante supera 4 MB. Sube una foto mas liviana o escribe la referencia.';
-   elBancoFile.value=''; return;
-  }
-  var lector=new FileReader();
-  lector.onload=function(){ comprobanteData=String(lector.result||''); };
-  lector.onerror=function(){ elEstado.textContent='No se pudo leer el comprobante.'; };
-  lector.readAsDataURL(f);
- });
- elBancoBtn.addEventListener('click',function(){
-  var plan=planActual();
-  if(!plan||plan.gratis){ elEstado.textContent='Elige primero el plan que vas a pagar.'; return; }
-  if(!(plan.precioVisibleRD>0)){
-   elEstado.textContent='Este plan todavia no tiene precio en pesos para transferencia.'; return;
-  }
-  if(!token()){
-   elEstado.textContent='Inicia sesion para reportar tu transferencia y activar tu plan.'; return;
-  }
-  var referencia=elBancoRef.value.trim();
-  if(!referencia&&!comprobanteData){
-   elEstado.textContent='Escribe el numero de referencia o sube el comprobante de la transferencia.'; return;
-  }
-  elBancoBtn.disabled=true;
-  elEstado.textContent='Reportando tu transferencia…';
-  pedir('/api/pagos/transferencia/reportar',{
-   plan:plan.id,bancoId:elBancoSelect.value,referencia:referencia,
-   comprobante:comprobanteData
-  }).then(function(j){
-   elEstado.textContent=j.yaReportado
-    ?'Ya tienes una transferencia reportada para el Plan '+plan.nombre+'. Esta pendiente de confirmacion del administrador.'
-    :'Transferencia reportada. Cuando el administrador confirme el deposito, tu Plan '+
-     plan.nombre+' se activa y el tiempo se suma a tu cuenta.';
-   elBancoRef.value=''; elBancoFile.value=''; comprobanteData='';
-  }).catch(function(e){ elEstado.textContent=e.message; })
-  .then(function(){ elBancoBtn.disabled=false; });
- });
  function cargarConfig(){
   pedir('/api/pagos/config').then(function(j){
    config=j;
@@ -10158,5 +10080,27 @@ body.modal-open #vigia-instalar{display:none!important}
 })();
 </script>
 
+<style id="vigia-scroll-fluido">
+/* Solo fluidez de scroll: mismo fondo y mismo aspecto.
+   El degradado vive en una capa fija separada para que el navegador
+   no lo repinte en cada movimiento, y las tarjetas dejan de recalcular
+   desenfoque de fondo al subir y bajar. */
+body{background-image:none}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(900px 480px at 85% -10%,rgba(37,99,235,.16),transparent 60%), radial-gradient(760px 420px at -10% 0%,rgba(13,148,136,.13),transparent 55%), radial-gradient(640px 380px at 50% 110%,rgba(217,164,65,.10),transparent 60%), linear-gradient(160deg,#eef2f7 0%,#f7f8fa 45%,#edf1f6 100%);transform:translateZ(0)}
+body.alto-contraste::before{background:#ffffff}
+body.dark::before{background:radial-gradient(900px 480px at 85% -10%,rgba(59,130,246,.20),transparent 60%), radial-gradient(760px 420px at -10% 0%,rgba(20,184,166,.14),transparent 55%), radial-gradient(640px 380px at 50% 110%,rgba(217,164,65,.10),transparent 60%), linear-gradient(160deg,#0b1220 0%,#0f172a 50%,#0a101d 100%)}
+body.fondo-ejecutivo::before{background:#ffffff}
+.panel,.resumen-card,.wrap #obras .card{backdrop-filter:none;-webkit-backdrop-filter:none}
+.mbox,.glist,.lug-list,.hist-lista,.ax-lista,.gps-ia-msgs{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+@media print{body::before{display:none}}
+</style>
+<script>
+(function(){
+  document.querySelectorAll('img').forEach(function(img){
+    img.decoding='async';
+    if(!img.getAttribute('loading') && img.getBoundingClientRect().top>window.innerHeight) img.loading='lazy';
+  });
+})();
+</script>
 </body>
 </html>
