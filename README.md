@@ -67,13 +67,13 @@ desplegar una app a medias.
 
 ## Lanzamiento: version Basica gratis, extras, cobro y respaldo
 
-- La version Basica es gratis siempre: 2 obras activas, 20 fotos y
+- La version Basica es gratis siempre: 2 obras activas, 100 fotos y
   adjuntos, bitacora y GPS.
 - Cada cliente nuevo tiene un solo mes gratis con las funciones extras
   (Profesional) desde su primer ingreso, guardado en el servidor. Al
   vencer baja a Basica sin perder sus obras: solo no puede crear mas
   obras, subir mas fotos ni usar los extras hasta pagar.
-- Profesional: 15 obras, 500 fotos, cronograma y vencimientos, informe
+- Profesional: 15 obras, 2,000 fotos, cronograma y vencimientos, informe
   diario PDF y exportacion CSV/Excel. Avanzado: obras y fotos sin limite
   practico, con todas las funciones extras.
 - El cobro es PayPal en modo live: credenciales y webhook en Render >

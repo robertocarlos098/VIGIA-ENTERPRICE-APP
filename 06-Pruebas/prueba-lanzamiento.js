@@ -130,7 +130,7 @@ async function main() {
     assert.strictEqual(r.json.acceso.nivel, 'basico');
     assert.strictEqual(r.json.acceso.permitido, true);
     assert.strictEqual(r.json.acceso.limites.obras, 2);
-    assert.strictEqual(r.json.acceso.limites.fotos, 20);
+    assert.strictEqual(r.json.acceso.limites.fotos, 100);
     assert.strictEqual(r.json.acceso.limites.extras, false);
     assert.strictEqual(r.json.acceso.vencimiento, '2026-02-01');
     assert.strictEqual(r.json.acceso.tipoVencimiento, 'prueba');
@@ -157,12 +157,12 @@ async function main() {
       { Authorization: 'Bearer token-vencido', 'X-Vigia-Version': '0' });
     assert.strictEqual(r.status, 200, JSON.stringify(r.json));
     const muchasFotos = { obras: [{ id: 'O1', name: 'Obra 1',
-      fotos: Array.from({ length: 21 }, (_, i) => ({ id: 'F' + i, src: '/api/fotos/f' + 'a'.repeat(36) }))
+      fotos: Array.from({ length: 101 }, (_, i) => ({ id: 'F' + i, src: '/api/fotos/f' + 'a'.repeat(36) }))
     }], entradas: [], lugares: [] };
     r = await pedir(puerto, 'PUT', '/api/estado', muchasFotos,
       { Authorization: 'Bearer token-vencido', 'X-Vigia-Version': '1' });
     assert.strictEqual(r.status, 402, JSON.stringify(r.json));
-    assert.ok(r.json.error.includes('20'));
+    assert.ok(r.json.error.includes('100'));
     /* La Basica no se vende: solo Profesional y Avanzado. */
     r = await pedir(puerto, 'POST', '/api/pagos/paypal/crear-orden',
       { plan: 'basico' }, { Authorization: 'Bearer token-vencido' });

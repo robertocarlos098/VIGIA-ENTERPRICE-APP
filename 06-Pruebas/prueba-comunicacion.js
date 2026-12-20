@@ -207,6 +207,7 @@ async function main() {
         monto: '$4.82 M', avance: 35, estado: 'Activo', archivada: false,
         fotos: [{ id: 'f1', name: 'frente.jpg', fecha: '2026-12-18', gps: true, src: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' }],
         evidencias: [{ id: 'e1', texto: 'Vaciado de losa nivel 3', estado: 'Pendiente', fecha: '2026-12-18' }],
+        seguridad: [{ id: 's1', tipo: 'Cierre de calle', estado: 'Activo', calle: 'Calle Duarte', descripcion: 'Cierre parcial con conos y paso peatonal', fecha: '2026-12-18' }],
         equipos: [{ id: 'eq1', nombre: 'Cuadrilla A', rol: 'Estructura', turno: 'Mañana' }], herramientas: [{ id: 'h1', nombre: 'Mezcladora', cant: 2, estado: 'Buena' }], almacen: [{ id: 'a1', material: 'Cemento', cant: 50, unidad: 'fundas' }], incidencias: [{ id: 'i1', descripcion: 'Falta acero', severidad: 'Alta', fecha: '2026-12-18' }], notas: [{ id: 'n1', texto: 'Llego el acero', fecha: '2026-12-18' }]
       }],
       lugares: [],
@@ -249,7 +250,12 @@ async function main() {
     assert.strictEqual(proyecto.client, 'Cliente Prueba');
 
     const documentos = await listar('nexgile_documents');
-    assert.strictEqual(documentos.length, 7, 'evidencia + nota + foto + equipo + herramienta + almacen + incidencia');
+    assert.strictEqual(documentos.length, 8, 'evidencia + seguridad + nota + foto + equipo + herramienta + almacen + incidencia');
+    const seguridadDoc = documentos.map((d) => d.value).find((d) => d.type === 'Seguridad');
+    assert.ok(seguridadDoc, 'el cierre de calle llega a la privada como Seguridad');
+    assert.strictEqual(seguridadDoc.status, 'Activo');
+    assert.strictEqual(seguridadDoc.tipoSeguridad, 'Cierre de calle');
+    assert.strictEqual(seguridadDoc.calle, 'Calle Duarte');
     const fotoDoc = documentos.map((d) => d.value).find((d) => d.type === 'Foto');
     assert.ok(/^\/api\/fotos\/f[a-f0-9]{36}$/.test(fotoDoc.src), 'la foto llega al admin como URL corta, sin base64 en el documento');
     assert.strictEqual(fotoDoc.formato, 'JPG');
@@ -301,7 +307,7 @@ async function main() {
     r = await pedir(puerto, 'PUT', '/api/estado', estadoCliente,
       Object.assign({ 'X-Vigia-Version': String(r.json.version) }, sesion));
     assert.strictEqual(r.status, 200, JSON.stringify(r.json));
-    assert.strictEqual((await listar('nexgile_documents')).length, 8, 'sin documentos duplicados');
+    assert.strictEqual((await listar('nexgile_documents')).length, 9, 'sin documentos duplicados');
     assert.strictEqual((await listar('nexgile_tasks')).length, 2, 'sin tareas duplicadas');
     const proyectoTrasEdicion = (await listar('nexgile_projects')).find((x) => x.id === proyecto.id);
     assert.strictEqual(proyectoTrasEdicion.origen, 'publica', 'editar en la privada no borra el origen');

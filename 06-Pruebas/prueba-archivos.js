@@ -32,6 +32,7 @@ function pedir(puerto, metodo, ruta, cuerpo, headers) {
 const FOTO = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
 const PDF = 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n').toString('base64');
 const PDF2 = 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4\n% evidencia dos\n%%EOF\n').toString('base64');
+const PDF3 = 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4\n% cierre de calle\n%%EOF\n').toString('base64');
 
 async function main() {
   const temporal = fs.mkdtempSync(path.join(os.tmpdir(), 'vigia-archivos-'));
@@ -69,6 +70,9 @@ async function main() {
         fotos: [{ id: 'f1', name: 'frente.jpg', fecha: '2026-12-19', src: FOTO }],
         evidencias: [{ id: 'e1', texto: 'Informe de losa', estado: 'Pendiente', fecha: '2026-12-19',
           adjunto: { nombre: 'informe.pdf', tipo: 'application/pdf', datos: PDF } }],
+        seguridad: [{ id: 's1', tipo: 'Área segura', estado: 'Activo', calle: 'Calle Duarte',
+          descripcion: 'Área segura con conos', fecha: '2026-12-19',
+          adjunto: { nombre: 'cierre.pdf', tipo: 'application/pdf', datos: PDF3 } }],
         notas: [], incidencias: [], equipos: [], herramientas: [], almacen: []
       }],
       lugares: [],
@@ -79,8 +83,8 @@ async function main() {
     let r = await pedir(puerto, 'PUT', '/api/estado', estado,
       Object.assign({ 'X-Vigia-Version': '0' }, sesion));
     assert.strictEqual(r.status, 200, JSON.stringify(r.json));
-    assert.strictEqual(r.json.archivosExtraidos, 3);
-    assert.strictEqual(r.json.fotosExtraidas, 3, 'alias viejo se conserva');
+    assert.strictEqual(r.json.archivosExtraidos, 4);
+    assert.strictEqual(r.json.fotosExtraidas, 4, 'alias viejo se conserva');
 
     r = await pedir(puerto, 'GET', '/api/estado', null, sesion);
     assert.strictEqual(r.status, 200);
@@ -89,6 +93,8 @@ async function main() {
     assert.ok(/^\/api\/fotos\/f[a-f0-9]{36}$/.test(guardado.obras[0].fotos[0].src));
     assert.ok(/^\/api\/archivos\/f[a-f0-9]{36}$/.test(guardado.obras[0].evidencias[0].adjunto.datos));
     assert.ok(/^\/api\/archivos\/f[a-f0-9]{36}$/.test(guardado.entradas[0].adjunto.datos));
+    assert.ok(/^\/api\/archivos\/f[a-f0-9]{36}$/.test(guardado.obras[0].seguridad[0].adjunto.datos),
+      'adjunto de seguridad vial extraido a URL corta');
 
     const proyectos = await listar('nexgile_projects');
     assert.strictEqual(proyectos.length, 1);
@@ -102,6 +108,10 @@ async function main() {
     assert.ok(docEvidencia && docEvidencia.formato === 'PDF' && /^\/api\/archivos\//.test(docEvidencia.src));
     assert.ok(docActa && docActa.formato === 'PDF' && /^\/api\/archivos\//.test(docActa.src),
       'adjunto de bitacora visible como documento en privada');
+    const docSeguridad = documentos.map((d) => d.value).find((d) => d.type === 'Seguridad');
+    assert.ok(docSeguridad && docSeguridad.archivoNombre === 'cierre.pdf' &&
+      /^\/api\/archivos\//.test(docSeguridad.src),
+      'seguridad vial visible como documento en privada con su adjunto');
 
     let descarga = await pedir(puerto, 'GET', docEvidencia.src);
     assert.strictEqual(descarga.status, 200);

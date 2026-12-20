@@ -42,7 +42,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '2.2.8';
+const VERSION = '2.2.9';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -318,6 +318,11 @@ async function extraerArchivosDelEstado(almacen, env, usuario, estado, mapa) {
       agregar('obra:' + obra.id + ':evidencia:' + (x.id || '') + ':adjunto', obra.id,
         x.adjunto.nombre || 'Adjunto de evidencia', x.adjunto.datos, aplicarEn(x.adjunto, 'datos'));
     });
+    (Array.isArray(obra.seguridad) ? obra.seguridad : []).forEach((x) => {
+      if (!esObjeto(x) || !esObjeto(x.adjunto)) return;
+      agregar('obra:' + obra.id + ':seguridad:' + (x.id || '') + ':adjunto', obra.id,
+        x.adjunto.nombre || 'Adjunto de seguridad vial', x.adjunto.datos, aplicarEn(x.adjunto, 'datos'));
+    });
   }
   (Array.isArray(estado && estado.entradas) ? estado.entradas : []).forEach((x) => {
     if (!esObjeto(x) || !esObjeto(x.adjunto)) return;
@@ -360,6 +365,9 @@ function aplicarUrlsArchivo(estado, mapa) {
       if (esObjeto(x)) revisar(x.foto, 'datos');
     });
     (Array.isArray(obra.evidencias) ? obra.evidencias : []).forEach((x) => {
+      if (esObjeto(x)) revisar(x.adjunto, 'datos');
+    });
+    (Array.isArray(obra.seguridad) ? obra.seguridad : []).forEach((x) => {
       if (esObjeto(x)) revisar(x.adjunto, 'datos');
     });
   });
@@ -1148,6 +1156,39 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
         archivoNombre: nombreArchivo
       });
     });
+    (Array.isArray(obra.seguridad) ? obra.seguridad : []).forEach((x) => {
+      if (!esObjeto(x)) return;
+      if (String(x.id || '').startsWith('adm-')) return; // ya existe como documento de la privada
+      const adjunto = esObjeto(x.adjunto) ? x.adjunto : {};
+      const fotoObra = x.fotoId
+        ? (Array.isArray(obra.fotos) ? obra.fotos : []).find((f) => esObjeto(f) && String(f.id) === String(x.fotoId))
+        : null;
+      const src = srcArchivoValida(adjunto.datos || (fotoObra && fotoObra.src) || '');
+      const nombreArchivo = texto(adjunto.nombre || (fotoObra && fotoObra.name), 200);
+      const formato = texto(adjunto.formato || (fotoObra && fotoObra.formato), 20).toUpperCase() ||
+        formatoDesdeSrc(src, nombreArchivo);
+      const detalle = [
+        x.descripcion || '',
+        x.calle ? 'Calle o tramo: ' + x.calle : '',
+        nombreArchivo ? 'Adjunto: ' + nombreArchivo : ''
+      ].filter(Boolean).join('\n');
+      documentos.push({
+        semilla: 'seguridad:' + (x.id || x.descripcion || ''), itemId: texto(x.id, 80),
+        name: texto((x.tipo || 'Área segura') + (x.calle ? ' en ' + x.calle : ''), 200),
+        type: 'Seguridad', status: texto(x.estado, 60) || 'Activo',
+        date: texto(x.fecha, 20).slice(0, 10) || hoy,
+        notes: texto(detalle, 1000),
+        size: tamanoArchivo(src, adjunto.bytes || (fotoObra && fotoObra.bytes)),
+        formato, src,
+        archivoId: texto(adjunto.archivoId || adjunto.fotoId || (fotoObra && (fotoObra.archivoId || fotoObra.fotoId)) || idDesdeSrcArchivo(src), 80),
+        fotoId: texto(adjunto.fotoId || adjunto.archivoId || (fotoObra && (fotoObra.fotoId || fotoObra.archivoId)) || idDesdeSrcArchivo(src), 80),
+        bytes: numero(adjunto.bytes || (fotoObra && fotoObra.bytes), 0),
+        mime: texto(adjunto.mime || adjunto.tipo || (fotoObra && fotoObra.mime), 80),
+        archivoNombre: nombreArchivo,
+        tipoSeguridad: texto(x.tipo, 80), calle: texto(x.calle, 200),
+        descripcionSeguridad: texto(x.descripcion, 1000)
+      });
+    });
     (Array.isArray(obra.notas) ? obra.notas : []).forEach((x) => {
       if (!esObjeto(x)) return;
       documentos.push({
@@ -1255,6 +1296,8 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
         plazo: doc.plazo || '', personas: doc.personas || 0,
         lesiones: !!doc.lesiones, estadoIncidencia: doc.estadoIncidencia || '',
         cierre: doc.cierre || null,
+        tipoSeguridad: doc.tipoSeguridad || '', calle: doc.calle || '',
+        descripcionSeguridad: doc.descripcionSeguridad || '',
         vigia: { usuarioId: usuario.id, obraId: String(obra.id), itemId: doc.itemId || '' }
       }, 'publica');
     });
@@ -1363,7 +1406,7 @@ async function sincronizarPrivadaAPublica(almacen, coleccion, accion, registroPr
       const obra = (estado.obras || []).find((o) => String(o.id) === String(referencia.obraId));
       if (!obra) return false;
       const itemId = valorFinal.vigia && valorFinal.vigia.itemId ? String(valorFinal.vigia.itemId) : '';
-      const listas = ['evidencias', 'notas', 'incidencias', 'fotos'];
+      const listas = ['evidencias', 'seguridad', 'notas', 'incidencias', 'fotos'];
       let listaNombre = null, indice = -1;
       for (const nombre of listas) {
         if (!Array.isArray(obra[nombre])) continue;
@@ -1403,6 +1446,13 @@ async function sincronizarPrivadaAPublica(almacen, coleccion, accion, registroPr
             if (/alta|media|baja/i.test(String(valorFinal.status || ''))) item.severidad = texto(valorFinal.status, 40);
           }
           if (adjuntoDoc) item.foto = adjuntoDoc;
+        } else if (listaNombre === 'seguridad') {
+          item.estado = texto(valorFinal.status, 60) || item.estado || 'Activo';
+          if (valorFinal.tipoSeguridad) item.tipo = texto(valorFinal.tipoSeguridad, 80);
+          if (valorFinal.calle) item.calle = texto(valorFinal.calle, 200);
+          if (valorFinal.descripcionSeguridad) item.descripcion = texto(valorFinal.descripcionSeguridad, 1000);
+          if (adjuntoDoc) item.adjunto = adjuntoDoc;
+          if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
         } else {
           if (textoDoc) item.texto = textoDoc;
           if (adjuntoDoc) item.adjunto = adjuntoDoc;
@@ -1412,6 +1462,18 @@ async function sincronizarPrivadaAPublica(almacen, coleccion, accion, registroPr
         return true;
       }
       if (itemId) return false; // nacio en la publica y ya no existe alli
+      if (valorFinal.type === 'Seguridad') {
+        if (!Array.isArray(obra.seguridad)) obra.seguridad = [];
+        obra.seguridad.push({
+          id: idAdm, tipo: texto(valorFinal.tipoSeguridad, 80) || 'Área segura',
+          estado: texto(valorFinal.status, 60) || 'Activo',
+          calle: texto(valorFinal.calle, 200),
+          descripcion: texto(valorFinal.descripcionSeguridad || valorFinal.notes || valorFinal.name, 1000),
+          fecha: texto(valorFinal.date, 20).slice(0, 10) || ahora().slice(0, 10),
+          adjunto: adjuntoDoc
+        });
+        return true;
+      }
       if (!Array.isArray(obra.evidencias)) obra.evidencias = [];
       obra.evidencias.push({
         id: idAdm, texto: textoDoc,
@@ -1815,11 +1877,11 @@ function leerHtml(ruta) {
 /* ------------------------- cobro PayPal (alquiler) ------------------------- */
 const PLANES_ALQUILER = [
   { id: 'basico', nombre: 'Básica', gratis: true,
-    limites: { obras: 2, fotos: 20, extras: false },
-    descripcion: 'Gratis: 2 obras, 20 fotos, bitácora y GPS.' },
+    limites: { obras: 2, fotos: 100, extras: false },
+    descripcion: 'Gratis: 2 obras, 100 fotos, bitácora y GPS.' },
   { id: 'profesional', nombre: 'Profesional',
-    limites: { obras: 15, fotos: 500, extras: true },
-    descripcion: '15 obras, 500 fotos, cronograma, informe PDF y exportación CSV.' },
+    limites: { obras: 15, fotos: 2000, extras: true },
+    descripcion: '15 obras, 2,000 fotos, cronograma, informe PDF y exportación CSV.' },
   { id: 'empresa', nombre: 'Avanzado',
     limites: { obras: 500, fotos: 20000, extras: true },
     descripcion: 'Funciones extras, hasta 500 obras y 20,000 fotos y adjuntos.' }
@@ -1837,6 +1899,8 @@ function contarUsoEstado(estado) {
     fotos += (Array.isArray(obra.incidencias) ? obra.incidencias : [])
       .filter((x) => esObjeto(x) && esObjeto(x.foto)).length;
     fotos += (Array.isArray(obra.evidencias) ? obra.evidencias : [])
+      .filter((x) => esObjeto(x) && esObjeto(x.adjunto)).length;
+    fotos += (Array.isArray(obra.seguridad) ? obra.seguridad : [])
       .filter((x) => esObjeto(x) && esObjeto(x.adjunto)).length;
   }
   fotos += (Array.isArray(estado && estado.entradas) ? estado.entradas : [])

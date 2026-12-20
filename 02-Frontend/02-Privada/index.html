@@ -615,8 +615,8 @@ function detalleProyecto(r){
  '<button class="btn peligro" data-borrar="nexgile_projects|'+esc(r.id)+'">Borrar proyecto</button></div>'+
  '<div class="formulario" style="border-top:1px solid var(--borde);padding-top:14px">'+
  '<label>Subir foto o documento<input type="file" id="subir-archivo" accept="image/*,.heic,.heif,.pdf"></label>'+
- '<label>Tipo<select id="subir-tipo"><option>Foto</option><option>Documento</option><option>Evidencia</option><option>Informe</option><option>Nota</option><option>Incidencia</option></select></label>'+
- '<label>Estado<select id="subir-estado"><option>Pendiente</option><option>En Revisión</option><option>Aprobado</option><option>Recibida</option></select></label>'+
+ '<label>Tipo<select id="subir-tipo"><option>Foto</option><option>Documento</option><option>Evidencia</option><option>Seguridad</option><option>Informe</option><option>Nota</option><option>Incidencia</option></select></label>'+
+ '<label>Estado<select id="subir-estado"><option>Pendiente</option><option>En Revisión</option><option>Aprobado</option><option>Recibida</option><option>Activo</option><option>Programado</option><option>Retirado</option></select></label>'+
  '<label>Nota<input id="subir-nota" placeholder="Descripción breve"></label>'+
  '<button class="btn primario" id="subir-documento">Subir a la obra</button></div>'+
  '<h3 style="margin-top:22px">Fotos de la obra ('+fotos.length+')</h3>'+
@@ -632,11 +632,11 @@ function tablaDocumentos(lista){
  return '<div style="overflow-x:auto"><table><thead><tr><th>Nombre</th><th>Proyecto</th><th>Tipo</th>'+
  '<th>Formato / Tamaño</th><th>Subido por</th><th>Fecha</th><th>Estado</th><th></th></tr></thead><tbody>'+
  lista.map(function(d){var v=d.value;
-  return '<tr><td><b>'+esc(v.name)+'</b></td><td>'+esc(nombreProyecto(v.project))+'</td><td>'+esc(v.type)+'</td>'+
+  return '<tr><td><b>'+esc(v.name)+'</b>'+(v.type==='Seguridad'&&v.notes?'<br><small>'+esc(v.notes)+'</small>':'')+'</td><td>'+esc(nombreProyecto(v.project))+'</td><td>'+esc(v.type)+'</td>'+
   '<td>'+esc([v.formato,v.size].filter(Boolean).join(' · ')||'—')+'</td><td>'+esc(v.by||'—')+'</td>'+
   '<td>'+esc(v.date||'—')+'</td><td><select class="estado" data-doc-estado="'+esc(d.id)+'">'+
-  ['Pendiente','En Revisión','Aprobado','Rechazado','Recibida','Recibido','Buena','Alta','Media','Baja']
-  .concat(['Pendiente','En Revisión','Aprobado','Rechazado','Recibida','Recibido','Buena','Alta','Media','Baja'].indexOf(v.status)>=0||!v.status?[]:[v.status])
+  ['Pendiente','En Revisión','Aprobado','Rechazado','Recibida','Recibido','Buena','Alta','Media','Baja','Activo','Programado','Retirado']
+  .concat(['Pendiente','En Revisión','Aprobado','Rechazado','Recibida','Recibido','Buena','Alta','Media','Baja','Activo','Programado','Retirado'].indexOf(v.status)>=0||!v.status?[]:[v.status])
   .map(function(e){
    return '<option'+(v.status===e?' selected':'')+'>'+e+'</option>'}).join('')+'</select></td>'+
   '<td><div style="display:flex;gap:6px">'+(v.src?'<button class="btn" data-foto="'+esc(d.id)+'">Ver</button>':'')+
@@ -647,7 +647,7 @@ function vBitacora(){
  var items=[];
  datos.tareas.forEach(function(t){items.push({fecha:t.value.date||t.updated_at,titulo:t.value.title||'Entrada',
   detalle:nombreProyecto(t.value.project),estado:t.value.status||(t.value.progress>=100?'Aprobado':'Pendiente'),tipo:'Bitácora',coleccion:'nexgile_tasks',id:t.id})});
- docsDe(['Evidencia','Nota','Incidencia']).forEach(function(d){items.push({fecha:d.value.date||d.updated_at,
+ docsDe(['Evidencia','Nota','Incidencia','Seguridad']).forEach(function(d){items.push({fecha:d.value.date||d.updated_at,
   titulo:d.value.name,detalle:nombreProyecto(d.value.project)+' · '+d.value.type,estado:d.value.status,tipo:d.value.type,coleccion:'nexgile_documents',id:d.id})});
  items.sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''))});
  return encabezado('Bitácora','Entradas, evidencias, notas e incidencias de todas las obras')+
@@ -785,7 +785,7 @@ function vConfiguracion(){
  '<label>Correo PayPal receptor<input id="pp-correo" type="email" placeholder="tu-correo@paypal.com" value="'+esc(cobro.correoReceptor||'')+'"></label>'+
  campoPlan('profesional','Plan Profesional')+campoPlan('empresa','Plan Avanzado')+
  '<button class="btn primario" id="guardar-cobro">Aplicar precios en la app</button></div>'+
- '<p class="mini">La versión Básica es gratis: 2 obras, 20 fotos, bitácora y GPS. '+
+ '<p class="mini">La versión Básica es gratis: 2 obras, 100 fotos, bitácora y GPS. '+
  'El Plan Avanzado se muestra en RD$3,000.00 por 30 días. PayPal no cobra en pesos dominicanos: '+
  'en Plan Avanzado · Cobro tarjeta/PayPal pon el equivalente en la moneda elegida para activar tarjeta y PayPal. '+
  'El cliente despliega los precios en Ajustes &gt; Planes y pagos y paga con tarjeta o PayPal. '+
@@ -985,7 +985,7 @@ function enlazar(){
   ejecutar(sd,'Subiendo…',async function(){
    var archivo=await leerArchivo(input.files[0]);
    var tipo=document.getElementById('subir-tipo').value;
-   if(/^image\//.test(input.files[0].type)||/\.(heic|heif)$/i.test(input.files[0].name))tipo='Foto';
+   if((/^image\//.test(input.files[0].type)||/\.(heic|heif)$/i.test(input.files[0].name))&&tipo==='Documento')tipo='Foto';
    if(archivo.formato==='PDF'&&tipo==='Foto')tipo='Documento';
    return crearDocumento('D',proyectoId,nota||archivo.nombre,tipo,
     document.getElementById('subir-estado').value,

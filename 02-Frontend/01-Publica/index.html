@@ -1138,6 +1138,7 @@ html.modal-open,body.modal-open{overflow:hidden;overscroll-behavior:none}
   <div class="sec" id="ses-cron"></div>
   <div class="sec"><div class="sh"><h4>Ubicación</h4><button class="btn sm" id="btn-area-ses" data-garea="iniciar" data-id="">Marcar área en GPS</button></div><div id="ses-ubic"></div></div>
   <div class="sec"><div class="sh"><h4>Evidencias de estado</h4><button class="btn sm" data-sesacc="evidencia">Agregar</button></div><div id="ses-evidencias"></div></div>
+  <div class="sec"><div class="sh"><h4>Área segura y cierres de calle</h4><button class="btn sm" data-sesacc="seguridad">Agregar</button></div><div id="ses-seguridad"></div></div>
   <div class="sec"><div class="sh"><h4>Equipos de trabajo</h4><button class="btn sm" data-sesacc="equipo">Agregar</button></div><div id="ses-equipos"></div></div>
   <div class="sec"><div class="sh"><h4>Herramientas</h4><button class="btn sm" data-sesacc="herramienta">Agregar</button></div><div id="ses-herramientas"></div></div>
   <div class="sec"><div class="sh"><h4>Stock de almacén</h4><button class="btn sm" data-sesacc="almacen">Agregar</button></div><div id="ses-almacen"></div></div>
@@ -1359,7 +1360,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
  seccion.className='set-sec'; seccion.id='vigia-alquiler-paypal';
  seccion.innerHTML='<h4>Planes y pagos</h4>'+
   '<div class="set-info"><div><b id="pp-actual">Tu versión: Básica gratis</b>'+
-  '<small id="pp-actual-detalle">2 obras, 20 fotos, bitácora y GPS. Las funciones extras se activan con un plan pago.</small></div></div>'+
+  '<small id="pp-actual-detalle">2 obras, 100 fotos, bitácora y GPS. Las funciones extras se activan con un plan pago.</small></div></div>'+
   '<button type="button" class="btn blue" id="pp-desplegar" aria-expanded="false" aria-controls="pp-panel">Ver planes y precios</button>'+
   '<div id="pp-panel" hidden>'+
   '<div id="pp-planes" class="pp-planes"></div>'+
@@ -1641,7 +1642,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     :'Tu mes gratis con funciones extras terminó';
   document.getElementById('pp-vencido-texto').textContent=
    'Terminó el '+acceso.vencimiento+'. Ahora estás en la Básica gratis: '+
-   '2 obras, 20 fotos, bitácora y GPS. Tus obras siguen guardadas. '+
+   '2 obras, 100 fotos, bitácora y GPS. Tus obras siguen guardadas. '+
    'Paga el Plan Avanzado para recuperar las funciones extras y subir más fotos.';
   document.getElementById('pp-vencido-precio').textContent=avanzado
    ?'Plan Avanzado · '+precioTexto(avanzado)+' · '+avanzado.dias+' días'
@@ -2230,6 +2231,44 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       ultimoPendiente={usuario:detalle.usuario, estado:detalle.estado};
       if(!verificando) programarEspejo();
     });
+    /* Devuelve a la sesion lo que el guardado rapido omitio (fotos y
+       adjuntos en base64) sin pisar cambios hechos mientras leia. */
+    function fusionarOmitidos(actual, guardado){
+      var cambios=0;
+      function adjuntoVacio(x){ return !x || !x.adjunto || !x.adjunto.datos; }
+      function fusionarLista(destino, origen){
+        (origen||[]).forEach(function(item){
+          if(!item || !item.id) return;
+          var previo=null;
+          (destino||[]).forEach(function(x){ if(x && String(x.id)===String(item.id)) previo=x; });
+          if(!previo){ destino.push(clonar(item)); cambios++; }
+          else if(adjuntoVacio(previo) && item.adjunto && item.adjunto.datos){
+            previo.adjunto=clonar(item.adjunto); cambios++;
+          }else if(previo.foto && !previo.foto.datos && item.foto && item.foto.datos){
+            previo.foto=clonar(item.foto); cambios++;
+          }
+        });
+      }
+      (guardado.obras||[]).forEach(function(obraG){
+        var obraA=null;
+        (actual.obras||[]).forEach(function(o){ if(o && String(o.id)===String(obraG.id)) obraA=o; });
+        if(!obraA){ actual.obras.push(clonar(obraG)); cambios++; return; }
+        if(!Array.isArray(obraA.fotos)) obraA.fotos=[];
+        (obraG.fotos||[]).forEach(function(foto){
+          var existe=obraA.fotos.some(function(f){ return f && String(f.id)===String(foto.id); });
+          var vacia=obraA.fotos.filter(function(f){ return f && String(f.id)===String(foto.id) && !f.src; })[0];
+          if(vacia && foto.src){ vacia.src=foto.src; cambios++; }
+          else if(!existe){ obraA.fotos.push(clonar(foto)); cambios++; }
+        });
+        ['evidencias','seguridad','incidencias'].forEach(function(clave){
+          if(!Array.isArray(obraA[clave])) obraA[clave]=[];
+          fusionarLista(obraA[clave], obraG[clave]);
+        });
+      });
+      if(!Array.isArray(actual.entradas)) actual.entradas=[];
+      fusionarLista(actual.entradas, guardado.entradas);
+      return cambios;
+    }
     Procesos.on('usuario:activado', function(detalle){
       if(!detalle || !detalle.usuario) return;
       Procesos.cancelarProgramada('vigia-datos-espejo');
@@ -2246,7 +2285,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       verificando=true;
       leerEstado(detalle.usuario).then(function(guardado){
         if(tieneDatos(guardado) && window.VIGIA && VIGIA.reemplazarEstado){
-          VIGIA.reemplazarEstado(guardado);
+          var actual=(ultimoPendiente && ultimoPendiente.usuario===detalle.usuario &&
+            ultimoPendiente.estado) ? ultimoPendiente.estado : detalle.estado;
+          if(actual && tieneDatos(actual)){
+            if(fusionarOmitidos(actual, guardado)>0) VIGIA.reemplazarEstado(actual);
+          }else{
+            VIGIA.reemplazarEstado(guardado);
+          }
         }
       }).then(function(){
         verificando=false;
@@ -2301,7 +2346,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     try{ localStorage.setItem(claveMetaEstado(), JSON.stringify(meta)); }catch(e){ /* sin almacenamiento */ }
   }
 
-  var ARRS=['fotos','evidencias','equipos','herramientas','almacen','notas'];
+  var ARRS=['fotos','evidencias','seguridad','equipos','herramientas','almacen','notas'];
   function normalizeState(s){
     if(!s||typeof s!=='object'||Array.isArray(s)||!Array.isArray(s.obras)) return seed();
     if(!s.esquema) s.esquema=2;
@@ -2334,45 +2379,75 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }catch(e){ return false; }
   }
   var MENSAJE_SIN_ALMACENAMIENTO='Este navegador no permite guardar datos en esta página. Los cambios se pierden al cerrarla. Abra VIGIA en una ventana normal del navegador o desde el servidor.';
+  var ultimoOmitidosLocal=0, avisoLlenoMostrado=false;
+  /* Copia ligera para el guardado rapido: las fotos y adjuntos en base64
+     no caben en localStorage y son la causa del aviso de lleno. En esa
+     copia quedan vacios; el estado real conserva todo, la base interna
+     (IndexedDB) guarda el estado completo y al servidor viaja completo.
+     Al volver a entrar, la base interna devuelve lo omitido. */
+  function estadoLigeroLocal(){
+    var omitidos=0;
+    function limpiar(v){
+      if(Array.isArray(v)) return v.map(limpiar);
+      if(v && typeof v==='object'){
+        var c={};
+        Object.keys(v).forEach(function(k){
+          if((k==='src'||k==='datos') && typeof v[k]==='string' &&
+             v[k].indexOf('data:')===0 && v[k].length>4096){ c[k]=''; omitidos++; }
+          else c[k]=limpiar(v[k]);
+        });
+        return c;
+      }
+      return v;
+    }
+    return {estado:limpiar(state), omitidos:omitidos};
+  }
   function save(){
     if(!usuarioEstado) return false;
-    var guardadoLocal=true;
+    var guardadoLocal=true, omitidos=0;
     try{
-      localStorage.setItem(claveEstado, JSON.stringify(state));
-      if(!cargandoEstadoUsuario){
-        var meta=leerMetaEstado();
-        meta.pendiente=true;
-        meta.localIncompleto=false;
-        meta.actualizadoEn=new Date().toISOString();
-        guardarMetaEstado(meta);
+      var texto=JSON.stringify(state);
+      if(texto.length<3500000){
+        localStorage.setItem(claveEstado, texto);
+      }else{
+        var ligero=estadoLigeroLocal();
+        omitidos=ligero.omitidos;
+        localStorage.setItem(claveEstado, JSON.stringify(ligero.estado));
+      }
+    }catch(e){
+      try{
+        var ligero2=estadoLigeroLocal();
+        omitidos=ligero2.omitidos;
+        localStorage.setItem(claveEstado, JSON.stringify(ligero2.estado));
+      }catch(e2){
+        guardadoLocal=false;
+        if(!avisoLlenoMostrado){
+          avisoLlenoMostrado=true;
+          if(window.VIGIA_DATOS&&VIGIA_DATOS.disponible&&VIGIA_DATOS.disponible()){
+            avisar('El guardado rápido está lleno. VIGIA está guardando en la base interna del navegador.');
+          }else if(almacenamientoDisponible()){
+            avisar('No se pudo guardar: el navegador no tiene espacio disponible. Elimina fotos antiguas e inténtalo de nuevo.');
+          }else avisar(MENSAJE_SIN_ALMACENAMIENTO, true);
+        }
       }
     }
-    catch(e){
-      guardadoLocal=false;
-      if(!cargandoEstadoUsuario){
-        var metaFallo=leerMetaEstado();
-        metaFallo.pendiente=true;
-        metaFallo.localIncompleto=true;
-        metaFallo.actualizadoEn=new Date().toISOString();
-        guardarMetaEstado(metaFallo);
-      }
-      if(window.VIGIA_DATOS&&VIGIA_DATOS.disponible&&VIGIA_DATOS.disponible()){
-        avisar('El guardado rápido está lleno. VIGIA está guardando en la base interna del navegador.');
-      }else if(almacenamientoDisponible()){
-        avisar('No se pudo guardar: el navegador no tiene espacio disponible. Elimina fotos antiguas e inténtalo de nuevo.');
-      }else avisar(MENSAJE_SIN_ALMACENAMIENTO, true);
+    ultimoOmitidosLocal=omitidos;
+    if(!cargandoEstadoUsuario){
+      var meta=leerMetaEstado();
+      meta.pendiente=true;
+      meta.localIncompleto=!guardadoLocal || omitidos>0;
+      meta.actualizadoEn=new Date().toISOString();
+      guardarMetaEstado(meta);
     }
     if(window.VIGIA_PROCESOS){
       VIGIA_PROCESOS.emitir('datos:cambiados', {
         usuario:usuarioEstado, estado:state, cargando:!!cargandoEstadoUsuario,
-        localIncompleto:!guardadoLocal
+        localIncompleto:!guardadoLocal || omitidos>0
       });
     }
-    /* Aviso directo al motor de sincronizacion: si el guardado local fallo
-       por espacio, el cambio igual tiene que viajar al servidor. */
     document.dispatchEvent(new CustomEvent('vigia-estado-guardado', {
       detail:{usuario:usuarioEstado, cargando:!!cargandoEstadoUsuario,
-        localIncompleto:!guardadoLocal}
+        localIncompleto:!guardadoLocal || omitidos>0}
     }));
     return guardadoLocal;
   }
@@ -2924,13 +2999,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   document.getElementById('f-estado').addEventListener('change', renderEntradas);
 
   /* ---------- acciones por obra ---------- */
-  var ARRK={evidencia:'evidencias',equipo:'equipos',herramienta:'herramientas',almacen:'almacen',nota:'notas'};
+  var ARRK={evidencia:'evidencias',seguridad:'seguridad',equipo:'equipos',herramienta:'herramientas',almacen:'almacen',nota:'notas'};
   var GEN={
     evidencia:{t:'Evidencia de estado',c:[{n:'estado',l:'Estado',tp:'sel',o:['Avance','Riesgo','Incidencia','Cierre']},{n:'texto',l:'Descripción',tp:'area',full:1,req:1},{n:'foto',l:'Foto o PDF (opcional)',tp:'file',full:1}]},
     equipo:{t:'Equipo de trabajo',c:[{n:'nombre',l:'Nombre o cuadrilla',tp:'txt',req:1},{n:'rol',l:'Rol',tp:'txt'},{n:'turno',l:'Turno',tp:'sel',o:['Mañana','Tarde','Noche','Jornada completa']}]},
     herramienta:{t:'Herramienta',c:[{n:'nombre',l:'Herramienta',tp:'txt',req:1},{n:'cant',l:'Cantidad',tp:'num',def:1},{n:'estado',l:'Estado',tp:'sel',o:['Buena','En reparación','Perdida']}]},
     almacen:{t:'Stock de almacén',c:[{n:'material',l:'Material',tp:'txt',req:1},{n:'cant',l:'Cantidad',tp:'num',def:0},{n:'unidad',l:'Unidad',tp:'txt',def:'u'},{n:'minimo',l:'Mínimo',tp:'num',def:0}]},
-    nota:{t:'Bloc de notas',c:[{n:'texto',l:'Nota',tp:'area',full:1,req:1}]}
+    nota:{t:'Bloc de notas',c:[{n:'texto',l:'Nota',tp:'area',full:1,req:1}]},
+    seguridad:{t:'Área segura y cierres de calle',c:[{n:'tipo',l:'Tipo',tp:'sel',o:['Área segura','Cierre de calle','Desvío','Señalización','Paso peatonal']},{n:'estado',l:'Estado',tp:'sel',o:['Activo','Programado','Retirado']},{n:'calle',l:'Calle o tramo',tp:'txt'},{n:'descripcion',l:'Descripción',tp:'area',full:1,req:1},{n:'foto',l:'Foto o PDF (opcional)',tp:'file',full:1}]}
   };
   var genTipo=null;
 
@@ -2971,6 +3047,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if(tipo==='evidencia'){
       act='Evidencia ('+v.estado+'): '+v.texto;
       if(v.estado==='Riesgo'||v.estado==='Incidencia'){ tipoB='OBSERVACIÓN'; est='Pendiente'; }
+    } else if(tipo==='seguridad'){
+      act='Seguridad vial ('+v.tipo+', '+v.estado+')'+(v.calle?' en '+v.calle:'')+': '+v.descripcion;
+      if(v.estado==='Activo' && v.tipo==='Cierre de calle'){ tipoB='OBSERVACIÓN'; est='Pendiente'; }
     } else if(tipo==='equipo'){
       act='Equipo: '+v.nombre+(v.rol?' - '+v.rol:'')+(v.turno?' ('+v.turno+')':'');
     } else if(tipo==='herramienta'){
@@ -3008,7 +3087,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       save(); cerrarGen(); renderAll();
     }
     var fileEl=f.elements.foto;
-    var file=(tipo==='evidencia' && fileEl && fileEl.files && fileEl.files[0]) ? fileEl.files[0] : null;
+    var file=((tipo==='evidencia'||tipo==='seguridad') && fileEl && fileEl.files && fileEl.files[0]) ? fileEl.files[0] : null;
     if(file && (file.type==='application/pdf' || /\.pdf$/i.test(file.name))){
       if(file.size>2*1024*1024){ alert('El PDF supera 2 MB. Sube un PDF más ligero.'); return; }
       var lectorPdf=new FileReader();
@@ -3036,6 +3115,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
     var items=[];
     o.evidencias.forEach(function(x){ items.push({f:x.fecha,t:'Evidencia',d:x.estado+': '+x.texto}); });
+    (o.seguridad||[]).forEach(function(x){ items.push({f:x.fecha,t:'Seguridad',d:x.tipo+' ('+x.estado+')'+(x.calle?' en '+x.calle:'')+': '+x.descripcion}); });
     o.equipos.forEach(function(x){ items.push({f:x.fecha,t:'Equipo',d:x.nombre+(x.turno?' ('+x.turno+')':'')}); });
     o.herramientas.forEach(function(x){ items.push({f:x.fecha,t:'Herramienta',d:x.nombre+' x '+x.cant+' - '+x.estado}); });
     o.almacen.forEach(function(x){ items.push({f:x.fecha,t:'Almacén',d:x.material+' - '+x.cant+' '+x.unidad}); });
@@ -3058,6 +3138,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         ? ' | <a href="'+esc(x.adjunto.datos)+'" target="_blank" rel="noopener" download="'+esc(x.adjunto.nombre||'adjunto')+'">Ver adjunto: '+esc(x.adjunto.nombre||'archivo')+'</a>'
         : (x.fotoId?' (con foto)':'');
       return '<b>'+esc(x.estado)+'</b> | '+esc(x.texto)+adj;
+    });
+    document.getElementById('ses-seguridad').innerHTML=fila('seguridad','',function(x){
+      var adj=(x.adjunto&&x.adjunto.datos)
+        ? ' | <a href="'+esc(x.adjunto.datos)+'" target="_blank" rel="noopener" download="'+esc(x.adjunto.nombre||'adjunto')+'">Ver adjunto: '+esc(x.adjunto.nombre||'archivo')+'</a>'
+        : (x.fotoId?' (con foto)':'');
+      return '<b>'+esc(x.tipo)+'</b> | '+esc(x.estado)+(x.calle?' | '+esc(x.calle):'')+' | '+esc(x.descripcion)+adj;
     });
     document.getElementById('ses-equipos').innerHTML=fila('equipos','',function(x){
       return '<b>'+esc(x.nombre)+'</b>'+(x.rol?' | '+esc(x.rol):'')+(x.turno?' | '+esc(x.turno):'');
@@ -3579,7 +3665,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       version:Number(version)||0,
       pendiente:!!pendiente,
       conflicto:!!conflicto,
-      localIncompleto:!!metaAnterior.localIncompleto,
+      localIncompleto:!!metaAnterior.localIncompleto || ultimoOmitidosLocal>0,
       actualizadoEn:new Date().toISOString()
     });
     cargandoEstadoUsuario=false;
@@ -3657,7 +3743,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       return 'Ya existe una obra con ese identificador. Archívela o elimínela antes de restaurar.';
     }
     var obra=paquete.obra;
-    ['fotos','evidencias','equipos','herramientas','almacen','notas'].forEach(function(k){
+    ['fotos','evidencias','seguridad','equipos','herramientas','almacen','notas'].forEach(function(k){
       if(!Array.isArray(obra[k])) obra[k]=[];
     });
     obra.archivada=false;
@@ -3944,6 +4030,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         '<h2>'+esc(o.name)+'</h2>'+datos+
         seccion('Evidencias de estado de hoy', lista(evidencias.map(function(x){
           return '<b>'+esc(x.estado)+':</b> '+esc(x.texto);
+        })))+
+        seccion('Área segura y cierres de calle', lista((o.seguridad||[]).map(function(x){
+          return '<b>'+esc(x.tipo)+' ('+esc(x.estado)+'):</b> '+(x.calle?esc(x.calle)+' | ':'')+esc(x.descripcion);
         })))+
         seccion('Equipos de trabajo ('+equipos.length+')', lista(equipos.map(function(x){
           return esc(x.nombre)+(x.rol?' | '+esc(x.rol):'')+(x.turno?' | '+esc(x.turno):'');
@@ -6683,7 +6772,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     inicioJornada:'07:00', finJornada:'17:00', avisoBitacora:false,
     informe:{avance:true, incidencias:true, almacen:true, vencimientos:true, encabezado:'VIGIA - Informe diario', logo:''},
     plantillas:[], tiposVencimiento:[],
-    respaldoCadaDias:0, ultimoRespaldo:''
+    respaldoCadaDias:0, ultimoRespaldo:'', ultimoAvisoRespaldo:''
   };
 
   function esc(s){
@@ -6789,10 +6878,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if(!P.respaldoCadaDias) return;
     var ultimo=P.ultimoRespaldo ? new Date(P.ultimoRespaldo) : null;
     var dias=ultimo ? (Date.now()-ultimo.getTime())/86400000 : Infinity;
-    if(dias>=P.respaldoCadaDias && !document.getElementById('av-respaldo-pref')){
+    var ultimoAviso=P.ultimoAvisoRespaldo ? new Date(P.ultimoAvisoRespaldo) : null;
+    var diasAviso=ultimoAviso ? (Date.now()-ultimoAviso.getTime())/86400000 : Infinity;
+    if(dias>=P.respaldoCadaDias && diasAviso>=P.respaldoCadaDias && !document.getElementById('av-respaldo-pref')){
       V.avisar('Recomendado: descargue un respaldo completo (Ajustes, Almacenamiento). '+(ultimo?'Último respaldo: '+fechaCorta(P.ultimoRespaldo)+'.':'Aún no hay respaldos.'), false);
       var marca=document.querySelector('#avisos-sistema .av-error:last-child');
       if(marca) marca.id='av-respaldo-pref';
+      P.ultimoAvisoRespaldo=new Date().toISOString();
+      guardar();
     }
   }
   function avisosDeBitacora(){
@@ -7374,6 +7467,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           aplicar:function(r){ x.adjunto.datos=r.url; x.adjunto.archivoId=r.archivoId||r.id; x.adjunto.fotoId=r.fotoId||r.id; x.adjunto.bytes=r.bytes; x.adjunto.formato=r.formato; x.adjunto.mime=r.mime; }
         });
       });
+      (Array.isArray(obra.seguridad)?obra.seguridad:[]).forEach(function(x){
+        if(x && x.adjunto && esFoto(x.adjunto.datos)) tareas.push({
+          clave:'obra:'+obra.id+':seguridad:'+(x.id||'')+':adjunto', obraId:String(obra.id||''),
+          nombre:x.adjunto.nombre||'Adjunto de seguridad vial', datos:x.adjunto.datos,
+          aplicar:function(r){ x.adjunto.datos=r.url; x.adjunto.archivoId=r.archivoId||r.id; x.adjunto.fotoId=r.fotoId||r.id; x.adjunto.bytes=r.bytes; x.adjunto.formato=r.formato; x.adjunto.mime=r.mime; }
+        });
+      });
     });
     (Array.isArray(estado.entradas)?estado.entradas:[]).forEach(function(x){
       if(x && x.adjunto && esFoto(x.adjunto.datos)) tareas.push({
@@ -7527,7 +7627,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var obras=Array.isArray(st.obras)?st.obras:[], lugares=Array.isArray(st.lugares)?st.lugares:[], entradas=Array.isArray(st.entradas)?st.entradas:[];
     var ids={}; obras.forEach(function(o){ ids[o.id]=true; });
     var lids={}; lugares.forEach(function(l){ lids[l.id]=true; });
-    var ARR=['fotos','evidencias','equipos','herramientas','almacen','notas'];
+    var ARR=['fotos','evidencias','seguridad','equipos','herramientas','almacen','notas'];
     obras.forEach(function(o){
       ARR.forEach(function(k){ if(!Array.isArray(o[k])) avisos.push('"'+o.name+'": falta la lista '+k); });
       if(o.area && (!Array.isArray(o.area)||o.area.length<3)) avisos.push('"'+o.name+'": el área tiene menos de 3 puntos');
@@ -9684,7 +9784,7 @@ body.modal-open #vigia-instalar{display:none!important}
 (function(){
   'use strict';
   var plan=null;
-  function limites(){ return (plan && plan.limites) || {obras:2,fotos:20,extras:false}; }
+  function limites(){ return (plan && plan.limites) || {obras:2,fotos:100,extras:false}; }
   function esBasica(){ return !!plan && plan.nivel==='basico'; }
   function uso(){
     var V=window.VIGIA; if(!V || !V.estado) return {obras:0,fotos:0};
@@ -9693,6 +9793,7 @@ body.modal-open #vigia-instalar{display:none!important}
       fotos+=(o.fotos||[]).length;
       fotos+=(o.incidencias||[]).filter(function(x){return x&&x.foto;}).length;
       fotos+=(o.evidencias||[]).filter(function(x){return x&&x.adjunto;}).length;
+      fotos+=(o.seguridad||[]).filter(function(x){return x&&x.adjunto;}).length;
     });
     fotos+=(est.entradas||[]).filter(function(x){return x&&x.adjunto;}).length;
     return {obras:(est.obras||[]).filter(function(o){return !o.archivada;}).length,
