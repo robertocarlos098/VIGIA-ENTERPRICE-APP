@@ -42,7 +42,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '2.3.3';
+const VERSION = '2.4.0';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }

@@ -1,6 +1,6 @@
 /* VIGIA: red primero para no quedarse con una version vieja de la app.
    Solo guarda la portada como respaldo si no hay conexion. */
-const CACHE = 'vigia-red-primero-v10';
+const CACHE = 'vigia-red-primero-v17';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());

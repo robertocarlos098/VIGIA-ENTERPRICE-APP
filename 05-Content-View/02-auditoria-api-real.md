@@ -65,3 +65,20 @@ lanzamiento y estabilidad con 70 ingenieros en paralelo) -> OK.
 3. Abrir /api/salud y confirmar version 1.5.2.
 4. Entrar a / y a /privada; crear una obra con foto y verificar que en
    Documentos del admin la foto se ve y se descarga.
+
+## Actualizacion 2.4.0: suavidad premium y cierres en GPS
+
+- Scroll suave nativo con inercia en pagina, modales y listas; el gesto
+  no se encadena al fondo (overscroll contain) y la barra no salta de
+  ancho. Sin secuestrar la rueda ni el tacto: el navegador manda.
+- Entradas cortas de paneles y modales solo con transform/opacity;
+  se apagan solas si el equipo pide reducir movimiento.
+- GPS: si una obra tiene registrado un Cierre de calle Activo, se pinta
+  una barrera animada roja junto a su pin y, si la obra tiene area
+  marcada, el borde del area fluye en rojo. Programado se pinta ambar
+  mas lento. Retirado no se pinta. Sin cierre registrado no hay
+  animacion: no se inventa ninguna calle cerrada.
+- La calle escrita por el usuario se escapa antes de mostrarse y el
+  area animada no bloquea los toques del mapa. Tocar la barrera lleva
+  a la tarjeta de la obra.
+- Service worker v17 para no servir la version anterior.

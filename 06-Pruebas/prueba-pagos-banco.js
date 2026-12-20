@@ -107,7 +107,55 @@ async function main() {
     assert.ok(!privada.includes('banco-numero') && !privada.includes('Cuentas bancarias'),
       'admin ya no pide cuentas bancarias');
     assert.ok(publica.includes('vigia-scroll-fluido'), 'scroll fluido instalado');
-    console.log('OK pasarela basica: precios del admin, tarjeta/PayPal, cero datos bancarios.');
+    assert.ok(publica.includes('function pintarBancos()'), 'pintarBancos existe y no corta la pasarela');
+    assert.ok(publica.includes('>Agregar tarjeta</button>'), 'boton Agregar tarjeta corto en Ajustes');
+    assert.ok(publica.includes('#pp-desplegar{align-self:flex-start;width:auto') &&
+      publica.includes('min-height:32px;padding:6px 12px') &&
+      publica.includes('background:#dc2626;color:#ffffff'),
+      'boton Agregar tarjeta rojo definido y pequeno');
+    assert.ok(publica.includes('body.dark #pp-desplegar{background:#dc2626;color:#ffffff'),
+      'boton rojo con letras definidas en oscuro');
+    assert.ok(!publica.includes('#pp-desplegar{width:100%'), 'boton Agregar tarjeta no ocupa todo el ancho');
+    assert.ok(publica.includes('#pp-boton-tarjeta,#pp-boton-paypal{width:min(280px,100%)') && publica.includes('height:35'), 'boton interno de tarjeta contenido y coherente');
+    assert.ok(publica.includes('Planes y pagos <span class="pp-premium">Premium</span>'),
+      'pasarela premium visible');
+    assert.ok(publica.includes('id="usuario-desplegar"') && publica.includes('>Mis datos</button>'),
+      'Ajustes Usuario trae boton Mis datos');
+    assert.ok(publica.includes('id="usuario-panel" hidden') &&
+      publica.includes('name="nombre"') && publica.includes('name="telefono"'),
+      'datos de usuario desplegables sin perder campos');
+    assert.ok(publica.includes('#usuario-desplegar{align-self:center;width:auto') &&
+      publica.includes('background:#2563eb;color:#ffffff') &&
+      publica.includes('body.dark #usuario-desplegar{background:#2563eb;color:#ffffff'),
+      'boton Mis datos azul pequeno con letras definidas en claro y oscuro');
+    assert.ok(publica.includes("boton:'Tema y fondo'") && publica.includes("boton:'Mapa y GPS'") &&
+      publica.includes("boton:'Tipo de IA'") && publica.includes("boton:'Fotos y respaldo'"),
+      'modulos de Ajustes con botones segun lo que busca el usuario');
+    assert.ok(publica.includes('.modulo-boton{align-self:center;width:auto') &&
+      publica.includes('body.dark .modulo-boton{background:#2563eb;color:#ffffff') &&
+      publica.includes("panel.className='modulo-panel'"),
+      'botones de modulos azules pequenos y paneles desplegables');
+    assert.ok(publica.includes("contenedor.className='bitacora-ajustes-discretos'") &&
+      publica.includes("['Jornada y avisos','Plantillas de bitácora propias','Informe diario en PDF']"),
+      'jornada, plantillas e informe se mueven a la bitacora sin duplicar');
+    assert.ok(publica.includes("e.target.closest('#prefs-bloque,.bitacora-ajustes-discretos')"),
+      'los mismos campos siguen guardando desde la bitacora');
+    assert.ok(publica.includes("var version=seccionPorTitulo('Versión')") &&
+      publica.includes('formulario.insertBefore(version,pie)'),
+      'Version queda al final del menu de Ajustes');
+    assert.ok(publica.includes('.modulo-boton{align-self:center;width:auto;max-width:100%;justify-content:center;min-height:26px;padding:4px 9px') &&
+      publica.includes('#usuario-desplegar{align-self:center;width:auto;max-width:100%;justify-content:center;min-height:26px;padding:4px 9px') &&
+      publica.includes('#pp-desplegar{align-self:flex-start;width:auto;max-width:100%;justify-content:center;min-height:32px'),
+      'solo los botones azules desplegables quedan mas pequenos');
+    assert.ok(publica.includes('.bitacora-ajustes-discretos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px;align-items:start}') &&
+      publica.includes('min-width:0;align-self:start}') &&
+      publica.includes('modulos.forEach(function(m){\n    m.panel.hidden=true;'),
+      'en bitacora solo se despliega la funcion elegida y las demas no se estiran');
+    assert.ok(privada.includes('Recibir pagos · Tarjeta y PayPal'), 'admin recibir pagos visible');
+    assert.ok(privada.includes('Agregar correo PayPal receptor'), 'admin agregar PayPal receptor');
+    assert.ok(privada.indexOf('Recibir pagos · Tarjeta y PayPal') < privada.indexOf('Ajustes del sistema'),
+      'recibir pagos va antes que ajustes del sistema');
+    console.log('OK pasarela premium: Agregar tarjeta rojo pequeno, tarjeta/PayPal despliega, admin recibe, cero datos bancarios.');
   } finally {
     await new Promise((r) => servidor.close(r));
   }

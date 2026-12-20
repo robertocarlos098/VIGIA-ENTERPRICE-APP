@@ -789,11 +789,13 @@ function vConfiguracion(){
    '<label>'+nombre+' · Días del plan<input id="pp-dias-'+id+'" type="number" min="1" max="3650" value="'+
    esc(pl.dias||30)+'"></label>';
  }
- var tarjetaCobro='<div class="caja"><h3>Pasarela básica · Tarjeta y PayPal · Planes app pública</h3>'+
+ var tarjetaCobro='<div class="caja" style="margin-bottom:16px;border-color:#fecdd3;background:linear-gradient(180deg,#ffffff,#fff7f7)"><h3>Recibir pagos · Tarjeta y PayPal</h3>'+
  '<div class="actividad"><div><b>Recibir pagos</b><span>'+
  (salud&&salud.paypalConfigurado?'PayPal conectado · modo '+esc(salud.paypalModo||cobro.modo||'sandbox')
   :'Listo para conectar: faltan PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET en Render')+
  '</span></div><div style="margin-left:auto">'+badgeEstado(salud&&salud.paypalConfigurado?'Activo':'Pendiente')+'</div></div>'+
+ '<div class="actividad"><div><b>Tarjeta de crédito o débito</b><span>El cliente agrega su tarjeta en la pasarela de la app pública y el dinero entra a tu cuenta PayPal empresa. No agregues tu tarjeta personal aquí.</span></div><div style="margin-left:auto">'+badgeEstado(salud&&salud.paypalConfigurado?'Activo':'Pendiente')+'</div></div>'+
+ '<div class="actividad"><div><b>PayPal receptor</b><span>'+esc(cobro.correoReceptor||'Falta agregar el correo PayPal receptor abajo')+'</span></div><div style="margin-left:auto">'+badgeEstado(cobro.correoReceptor?'Configurada':'Falta')+'</div></div>'+
  '<div class="formulario">'+
  '<label>Cobro activo<select id="pp-activo"><option value="si"'+(cobro.activo!==false?' selected':'')+'>Sí, recibir alquileres</option>'+
  '<option value="no"'+(cobro.activo===false?' selected':'')+'>No, pausado</option></select></label>'+
@@ -801,10 +803,10 @@ function vConfiguracion(){
  '<option value="live"'+(cobro.modo==='live'?' selected':'')+'>Live (cobro real)</option></select></label>'+
  '<label>Moneda<select id="pp-moneda"><option value="USD"'+(cobro.moneda!=='EUR'?' selected':'')+'>USD</option>'+
  '<option value="EUR"'+(cobro.moneda==='EUR'?' selected':'')+'>EUR</option></select></label>'+
- '<label>Correo PayPal receptor<input id="pp-correo" type="email" placeholder="tu-correo@paypal.com" value="'+esc(cobro.correoReceptor||'')+'"></label>'+
+ '<label>Agregar correo PayPal receptor<input id="pp-correo" type="email" placeholder="tu-correo@paypal.com" value="'+esc(cobro.correoReceptor||'')+'"></label>'+
  campoPlan('profesional','Plan Profesional')+campoPlan('empresa','Plan Avanzado')+
  '<button class="btn primario" id="guardar-cobro">Aplicar pasarela y precios en la app</button></div>'+
- '<p class="mini">La versión Básica es gratis: 2 obras, 100 fotos, bitácora y GPS. '+
+ '<p class="mini">Para recibir tarjeta no se agrega una tarjeta tuya: se conecta tu cuenta PayPal empresa y el cliente escribe su tarjeta en la pasarela. La versión Básica es gratis: 2 obras, 100 fotos, bitácora y GPS. '+
  'El Plan Avanzado se muestra en RD$3,000.00 por 30 días. PayPal no cobra en pesos dominicanos: '+
  'en Plan Avanzado · Cobro tarjeta/PayPal pon el equivalente en la moneda elegida para activar tarjeta y PayPal. '+
  'El cliente despliega la pasarela en Ajustes &gt; Planes y pagos y paga con tarjeta o PayPal. Ninguna cuenta bancaria ni cédula/RNC se muestra en la app pública. '+
@@ -860,7 +862,7 @@ function vConfiguracion(){
  llaveApi('PAYPAL_WEBHOOK_ID',okLlave('PAYPAL_WEBHOOK_ID',false))+
  '</div><p class="mini" style="margin-top:9px">Por seguridad aquí solo se ve si cada llave está configurada. '+
  'Los valores nunca se muestran en esta pantalla: se cambian en Render &gt; Environment, según 03-API-Keys.</p></div></div>';
- return encabezado('Configuración','Usuario, conexión, llaves de API, cobro PayPal y auditoría')+tarjetaSistema+
+ return encabezado('Configuración','Recibir pagos con tarjeta y PayPal, usuario, conexión, llaves de API y auditoría')+tarjetaCobro+tarjetaSistema+
  '<div class="columnas"><div class="caja"><h3>Conexión Área Pública</h3>'+
  '<div class="actividad"><div><b>Servidor</b><span>'+(enLinea?'En línea':'Sin conexión')+'</span></div>'+
  '<div style="margin-left:auto">'+badgeEstado(enLinea?'Activo':'Incidencia')+'</div></div>'+
@@ -873,7 +875,7 @@ function vConfiguracion(){
  '<div class="actividad"><div><b>Proyectos desde la pública</b><span>'+(comunicacion?comunicacion.proyectosDesdePublica:0)+'</span></div></div>'+
  '<div class="actividad"><div><b>Última sincronización</b><span>'+esc((comunicacion&&comunicacion.ultimaSync)||'Sin datos todavía')+'</span></div></div>'+
  '<div style="margin-top:16px"><button class="btn primario" id="btn-recargar">Actualizar datos ahora</button></div></div>'+
- tarjetaCobro+tarjetaRespaldo+
+ tarjetaRespaldo+
  '<div class="caja"><h3>Auditoría reciente</h3>'+
  (datos.auditoria.length?datos.auditoria.slice(0,8).map(function(a){var v=a.value;
   return '<div class="actividad"><div><b>'+esc(v.action||v.accion||'Actividad')+'</b><span>'+

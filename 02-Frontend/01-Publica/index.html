@@ -1010,6 +1010,68 @@ html.modal-open,body.modal-open{overflow:hidden;overscroll-behavior:none}
   .modal .mbox{max-height:calc(100dvh - 20px)}
 }
 </style>
+
+<style id="vigia-suavidad-premium">
+/* Suavidad premium sin cambiar la interfaz: scroll nativo con inercia,
+   sin salto lateral, sin encadenar el gesto al fondo y con entradas
+   cortas solo con transform/opacity. */
+html{scroll-behavior:smooth;scroll-padding-top:14px}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
+button,a{touch-action:manipulation}
+.mbox,.glist,.lug-list,.hist-lista,.ax-lista,.gps-ia-msgs,.busq-resultados,.tw,.wrap #obras{
+  scroll-behavior:smooth;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;scrollbar-color:rgba(100,116,139,.45) transparent}
+.mbox::-webkit-scrollbar,.glist::-webkit-scrollbar,.lug-list::-webkit-scrollbar,
+.hist-lista::-webkit-scrollbar,.ax-lista::-webkit-scrollbar,.gps-ia-msgs::-webkit-scrollbar,
+.busq-resultados::-webkit-scrollbar,.tw::-webkit-scrollbar{width:6px;height:6px}
+.mbox::-webkit-scrollbar-thumb,.glist::-webkit-scrollbar-thumb,.lug-list::-webkit-scrollbar-thumb,
+.hist-lista::-webkit-scrollbar-thumb,.ax-lista::-webkit-scrollbar-thumb,.gps-ia-msgs::-webkit-scrollbar-thumb,
+.busq-resultados::-webkit-scrollbar-thumb,.tw::-webkit-scrollbar-thumb{background:rgba(100,116,139,.42);border-radius:99px}
+.mbox::-webkit-scrollbar-track,.glist::-webkit-scrollbar-track,.lug-list::-webkit-scrollbar-track,
+.hist-lista::-webkit-scrollbar-track,.ax-lista::-webkit-scrollbar-track,.gps-ia-msgs::-webkit-scrollbar-track,
+.busq-resultados::-webkit-scrollbar-track,.tw::-webkit-scrollbar-track{background:transparent}
+.wrap #obras{scroll-padding-inline:2px}
+.btn,.acc,.glist button,.modulo-boton,#usuario-desplegar,#pp-desplegar{
+  transition:transform .16s cubic-bezier(.22,.61,.36,1),border-color .16s ease,box-shadow .16s ease,background-color .16s ease}
+.modulo-boton:active,#usuario-desplegar:active,#pp-desplegar:active{transform:scale(.98)}
+.modulo-panel,#usuario-panel,#pp-panel{transform-origin:top center;animation:vigia-panel-suave .22s cubic-bezier(.22,.61,.36,1) both}
+.modal.open .mbox{animation:vigia-entra .24s cubic-bezier(.22,.61,.36,1) both}
+@keyframes vigia-panel-suave{from{opacity:0;transform:translateY(-4px) scale(.995)}to{opacity:1;transform:none}}
+@media (hover:hover){
+  .resumen-card:hover,.wrap #obras .card:hover{transform:translateY(-1px)}
+}
+/* GPS: barrera animada solo cuando la obra tiene un cierre registrado.
+   Activo = rojo; Programado = ambar mas lento; Retirado = no se pinta. */
+.gps-cierre-wrap{background:none;border:none}
+.gps-cierre{position:relative;width:46px;height:46px;display:grid;place-items:center}
+.gps-cierre-anillo{position:absolute;inset:2px;border:2px dashed #dc2626;border-radius:50%;
+  box-shadow:0 0 0 3px rgba(220,38,38,.10);animation:gps-cierre-gira 7s linear infinite}
+.gps-cierre-pulso{position:absolute;inset:8px;border:2px solid rgba(220,38,38,.55);border-radius:50%;
+  animation:gps-cierre-pulso 1.9s ease-out infinite}
+.gps-cierre-barrera{position:relative;width:31px;height:13px;border:2px solid #ffffff;border-radius:4px;
+  background:repeating-linear-gradient(45deg,#dc2626 0 7px,#ffffff 7px 14px);
+  box-shadow:0 5px 13px rgba(127,29,29,.38);animation:gps-cierre-late 1.8s ease-in-out infinite}
+.gps-cierre-barrera::before,.gps-cierre-barrera::after{content:"";position:absolute;top:12px;width:3px;height:9px;
+  background:#374151;border-radius:2px}
+.gps-cierre-barrera::before{left:3px}.gps-cierre-barrera::after{right:3px}
+.gps-cierre.programado .gps-cierre-anillo{border-color:#d97706;box-shadow:0 0 0 3px rgba(217,119,6,.10);animation-duration:11s}
+.gps-cierre.programado .gps-cierre-pulso{border-color:rgba(217,119,6,.5);animation-duration:2.6s}
+.gps-cierre.programado .gps-cierre-barrera{background:repeating-linear-gradient(45deg,#d97706 0 7px,#ffffff 7px 14px);
+  box-shadow:0 5px 13px rgba(146,64,14,.32);animation-duration:2.6s}
+.gps-cierre-area{animation:gps-cierre-flujo 1.15s linear infinite}
+@keyframes gps-cierre-gira{to{transform:rotate(360deg)}}
+@keyframes gps-cierre-pulso{0%{transform:scale(.72);opacity:.75}100%{transform:scale(1.28);opacity:0}}
+@keyframes gps-cierre-late{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
+@keyframes gps-cierre-flujo{to{stroke-dashoffset:-30}}
+@media (prefers-reduced-motion:reduce){
+  html,.mbox,.glist,.lug-list,.hist-lista,.ax-lista,.gps-ia-msgs,.busq-resultados,.tw,.wrap #obras{scroll-behavior:auto}
+  .btn,.acc,.glist button,.modulo-boton,#usuario-desplegar,#pp-desplegar{transition:none}
+  .modulo-panel,#usuario-panel,#pp-panel,.modal.open .mbox,
+  .gps-cierre-anillo,.gps-cierre-pulso,.gps-cierre-barrera,.gps-cierre-area{animation:none}
+  .resumen-card:hover,.wrap #obras .card:hover{transform:none}
+}
+</style>
 </head>
 <body>
 <div id="vigia-splash" aria-hidden="true"><div class="splash-caja">
@@ -1212,7 +1274,9 @@ html.modal-open,body.modal-open{overflow:hidden;overscroll-behavior:none}
   <div class="mhead"><div><h3>Configuración</h3><p>Los cambios se guardan en este navegador al momento.</p></div></div>
   <form id="f-ajustes" class="vert">
 
-    <section class="set-sec"><h4>Usuario</h4>
+    <section class="set-sec usuario-premium" id="vigia-usuario-ajustes"><h4>Usuario</h4>
+      <div class="usuario-resumen"><div class="usuario-avatar" id="usuario-avatar" aria-hidden="true">V</div><div class="usuario-texto"><b id="usuario-nombre-resumen">Sin nombre todavía</b><small id="usuario-detalle-resumen">Toca Mis datos para completar tu perfil</small></div><button type="button" class="btn usuario-boton" id="usuario-desplegar" aria-expanded="false" aria-controls="usuario-panel">Mis datos</button></div>
+      <div class="usuario-panel" id="usuario-panel" hidden>
       <label class="set-row"><div><b>Nombre completo</b></div><input class="inp" name="nombre" maxlength="120" autocomplete="name"></label>
       <label class="set-row"><div><b>Cargo</b></div><select class="sel" name="cargo">
         <option value="">Sin definir</option><option>Administrador</option><option>Residente de obra</option><option>Supervisor</option><option>Maestro de obra</option><option>Cliente</option><option>Otro</option>
@@ -1220,7 +1284,7 @@ html.modal-open,body.modal-open{overflow:hidden;overscroll-behavior:none}
       <label class="set-row"><div><b>Correo electrónico</b></div><input class="inp" name="correo" type="email" maxlength="120" autocomplete="email"></label>
       <label class="set-row"><div><b>Empresa</b></div><input class="inp" name="empresa" maxlength="120"></label>
       <label class="set-row"><div><b>Teléfono</b></div><input class="inp" name="telefono" maxlength="30" autocomplete="tel"></label>
-      
+      </div>
     </section>
 
     <section class="set-sec"><h4>Apariencia</h4>
@@ -1383,14 +1447,29 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   'body.dark .pp-plan small,body.dark .pp-metodo>small{color:#cbd5e1}'+
   'body.dark .pp-vencido-caja{background:#17233a;color:#f1f5f9}'+
   'body.dark .pp-vencido-caja p{color:#cbd5e1}'+
-  'body.dark .pp-vencido-precio{color:#fff!important}';
+  'body.dark .pp-vencido-precio{color:#fff!important}'+
+  '#vigia-alquiler-paypal{background:linear-gradient(180deg,#ffffff,#fbfcfe);border:1px solid #e5e7eb;border-radius:16px;padding:14px;box-shadow:0 10px 28px rgba(15,23,42,.06)}'+
+  '#vigia-alquiler-paypal h4{display:flex;align-items:center;gap:8px;font-size:15px;letter-spacing:.01em}'+
+  '.pp-premium{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:#fff1f2;color:#be123c;border:1px solid #fecdd3;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}'+
+  '#pp-desplegar{align-self:flex-start;width:auto;max-width:100%;justify-content:center;min-height:32px;padding:6px 12px;border-radius:9px;background:#dc2626;color:#ffffff;border:1px solid #b91c1c;box-shadow:0 1px 2px rgba(185,28,28,.20);font-size:12px;font-weight:800;line-height:1.2;letter-spacing:.01em}'+
+  '#pp-desplegar:hover{background:#b91c1c;border-color:#991b1b;color:#ffffff}'+
+  '#pp-desplegar:active{background:#991b1b;border-color:#7f1d1d;color:#ffffff}'+ '#pp-desplegar:focus-visible{outline:2px solid rgba(220,38,38,.35);outline-offset:2px}'+
+  '.pp-plan{border-radius:14px;padding:13px}'+
+  '.pp-plan.seleccionado{border-color:#fda4af;background:#fff7f7;box-shadow:0 0 0 3px rgba(244,63,94,.14)}'+
+  '.pp-metodo{border-radius:14px;padding:13px;background:linear-gradient(180deg,#ffffff,#fcfcfd);box-shadow:0 4px 14px rgba(15,23,42,.04)}'+
+  '.pp-metodo>b{font-size:15px}'+
+  '#pp-boton-tarjeta,#pp-boton-paypal{width:min(280px,100%);max-width:280px}'+ '#pp-estado{min-height:18px}'+
+  'body.dark #vigia-alquiler-paypal{background:linear-gradient(180deg,#17233a,#111c30);border-color:#334155}'+
+  'body.dark #pp-desplegar{background:#dc2626;color:#ffffff;border-color:#ef4444}'+
+  'body.dark #pp-desplegar:hover{background:#ef4444;border-color:#f87171;color:#ffffff}'+ 'body.dark #pp-desplegar:active{background:#b91c1c;border-color:#dc2626;color:#ffffff}'+
+  'body.dark .pp-plan.seleccionado{background:#2a1b2e;border-color:#fb7185}';
  document.head.appendChild(estilo);
  var seccion=document.createElement('section');
  seccion.className='set-sec'; seccion.id='vigia-alquiler-paypal';
- seccion.innerHTML='<h4>Planes y pagos</h4>'+
+ seccion.innerHTML='<h4>Planes y pagos <span class="pp-premium">Premium</span></h4>'+
   '<div class="set-info"><div><b id="pp-actual">Tu versión: Básica gratis</b>'+
   '<small id="pp-actual-detalle">2 obras, 100 fotos, bitácora y GPS. Las funciones extras se activan con un plan pago.</small></div></div>'+
-  '<button type="button" class="btn blue" id="pp-desplegar" aria-expanded="false" aria-controls="pp-panel">Ver planes y precios</button>'+
+  '<button type="button" class="btn pp-comprar" id="pp-desplegar" aria-expanded="false" aria-controls="pp-panel">Agregar tarjeta</button>'+
   '<div id="pp-panel" hidden>'+
   '<div id="pp-planes" class="pp-planes"></div>'+
   '<div class="set-info"><div><b id="pp-precio">Cargando precios…</b>'+
@@ -1402,11 +1481,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   '<small>Con tu cuenta o saldo de PayPal.</small>'+
   '<div id="pp-boton-paypal"><p class="note">Cargando PayPal…</p></div></div>'+
   '<p class="note" id="pp-estado"></p></div>';
- var privacidad=null;
+ var usuario=null, privacidad=null;
  Array.prototype.slice.call(formulario.querySelectorAll('section h4')).forEach(function(h){
+  if(h.textContent.trim()==='Usuario') usuario=h.closest('section');
   if(h.textContent.trim()==='Privacidad') privacidad=h.closest('section');
  });
- if(privacidad) formulario.insertBefore(seccion,privacidad); else formulario.appendChild(seccion);
+ if(usuario&&usuario.nextSibling) formulario.insertBefore(seccion,usuario.nextSibling);
+ else if(privacidad) formulario.insertBefore(seccion,privacidad);
+ else formulario.appendChild(seccion);
  var aviso=document.createElement('div');
  aviso.className='pp-vencido'; aviso.id='pp-vencido'; aviso.hidden=true;
  aviso.innerHTML='<div class="pp-vencido-caja" role="dialog" aria-modal="true" aria-labelledby="pp-vencido-titulo">'+
@@ -1474,10 +1556,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   if(plan.precio>0) return config.moneda+' '+Number(plan.precio).toFixed(2);
   return 'Precio por definir';
  }
- function pintarPasarelaPendiente(mensaje){
+ function pintarBancos(){
+  /* Mejora de seguridad: en la app publica no se pintan cuentas bancarias,
+     cedulas ni RNC. La pasarela visible es tarjeta y PayPal. */
+ }
+ function pintarPasarelaPendiente(mensajeTarjeta,mensajePaypal){
   if(botonesMontados) return;
-  elTarjeta.innerHTML='<p class="note">'+seguro(mensaje)+'</p>';
-  elPaypal.innerHTML='<p class="note">'+seguro(mensaje)+'</p>';
+  elTarjeta.innerHTML='<p class="note">'+seguro(mensajeTarjeta)+'</p>';
+  elPaypal.innerHTML='<p class="note">'+seguro(mensajePaypal||mensajeTarjeta)+'</p>';
  }
  function validarAntesDePagar(datos,acciones){
   var plan=planActual();
@@ -1493,7 +1579,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
  function desplegar(abrir){
   panel.hidden=!abrir;
   botonDesplegar.setAttribute('aria-expanded',abrir?'true':'false');
-  botonDesplegar.textContent=abrir?'Ocultar planes y precios':'Ver planes y precios';
+  botonDesplegar.textContent=abrir?'Ocultar planes':'Agregar tarjeta';
  }
  botonDesplegar.addEventListener('click',function(){
   var abrir=panel.hidden;
@@ -1564,10 +1650,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   sdk.src='https://www.paypal.com/sdk/js?client-id='+encodeURIComponent(config.clientId)+
    '&currency='+encodeURIComponent(config.moneda)+
    '&intent=capture&components=buttons,funding-eligibility&enable-funding=card';
-  sdk.onload=montarBotones;
+  sdk.onload=function(){ sdkCargando=false; montarBotones(); };
   sdk.onerror=function(){
    sdkCargando=false;
-   pintarPasarelaPendiente('No se pudo cargar la pasarela. Revisa tu conexión y vuelve a desplegar los planes.');
+   pintarPasarelaPendiente('Agregar tarjeta: no se pudo cargar la pasarela. Revisa tu conexión y vuelve a desplegar los planes.','PayPal: no se pudo cargar la pasarela. Revisa tu conexión y vuelve a desplegar los planes.');
    elEstado.textContent='No se pudo cargar la pasarela de PayPal. Revisa tu conexión.';
   };
   document.head.appendChild(sdk);
@@ -1601,8 +1687,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   var boton=window.paypal.Buttons({
    fundingSource:fuente,
    style:esTarjeta
-    ?{layout:'vertical',color:'black',shape:'rect',label:'pay'}
-    :{layout:'vertical',color:'gold',shape:'rect',label:'paypal'},
+    ?{layout:'vertical',color:'black',shape:'rect',label:'pay',height:35}
+    :{layout:'vertical',color:'gold',shape:'rect',label:'paypal',height:35},
    onClick:validarAntesDePagar,
    createOrder:crearOrden,
    onApprove:aprobarPago,
@@ -1621,7 +1707,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
  function montarBotones(){
   if(botonesMontados) return;
   if(!window.paypal||!window.paypal.Buttons||!window.paypal.FUNDING){
-   pintarPasarelaPendiente('La pasarela no terminó de cargar. Cierra y vuelve a desplegar los planes.');
+   sdkCargando=false;
+   pintarPasarelaPendiente('Agregar tarjeta: la pasarela no terminó de cargar. Cierra y vuelve a desplegar los planes.','PayPal: la pasarela no terminó de cargar. Cierra y vuelve a desplegar los planes.');
    return;
   }
   botonesMontados=true;
@@ -1631,6 +1718,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
  }
  function abrirPagos(id){
   seleccionarPlan(id||'empresa',true);
+  desplegar(true);
   cargarConfig();
   var modal=document.getElementById('m-ajustes');
   if(!modal||!modal.classList.contains('open')){
@@ -1692,10 +1780,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
    pintarPrecio();
    pintarBancos();
    if(!config.activo){
-    pintarPasarelaPendiente('Pasarela pausada por el administrador.');
+    pintarPasarelaPendiente('Agregar tarjeta: pasarela pausada por el administrador.','PayPal: pasarela pausada por el administrador.');
     elEstado.textContent='El cobro con tarjeta y PayPal está pausado por el administrador.';
    }else if(!config.paypalConfigurado){
-    pintarPasarelaPendiente('Pasarela de pago en activación.');
+    pintarPasarelaPendiente('Agregar tarjeta: pasarela en activación. Todavía no se puede escribir la tarjeta.','PayPal: pasarela en activación.');
     elEstado.textContent='El pago con tarjeta y PayPal se está activando. Inténtalo más tarde o comunícate con el administrador de VIGIA.';
    }else if(!config.planes.some(function(plan){return plan.precio>0;})){
     elEstado.textContent='La pasarela está desplegada. Falta poner el equivalente en '+config.moneda+
@@ -1709,8 +1797,18 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
    }
    mostrarAvisoVencido();
   }).catch(function(){
-   elPrecio.textContent='Planes no disponibles';
-   elDetalle.textContent='No se pudo consultar la configuración de cobro.';
+   if(!config){
+    config={activo:false,paypalConfigurado:false,modo:'sandbox',moneda:'USD',planes:[
+     {id:'basico',nombre:'Básica',gratis:true,descripcion:'Gratis: 2 obras, 100 fotos, bitácora y GPS.',precio:0,precioVisibleRD:0,dias:0},
+     {id:'profesional',nombre:'Profesional',descripcion:'15 obras, 2,000 fotos, cronograma, informe PDF y exportación CSV.',precio:0,precioVisibleRD:0,dias:30},
+     {id:'empresa',nombre:'Avanzado',descripcion:'Funciones extras, hasta 500 obras y 20,000 fotos y adjuntos.',precio:0,precioVisibleRD:3000,dias:30}
+    ]};
+    pintarPlanes(); pintarPrecio();
+   }
+   pintarPasarelaPendiente(
+    'Agregar tarjeta: no se pudo consultar la pasarela. Revisa tu conexión y vuelve a desplegar los planes.',
+    'PayPal: no se pudo consultar la pasarela. Revisa tu conexión y vuelve a desplegar los planes.');
+   elEstado.textContent='No se pudo consultar la configuración de cobro. Los planes siguen visibles.';
   });
  }
  cargarConfig();
@@ -7059,7 +7157,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       revisarAvisos();
     }
   }
-  bloque.addEventListener('change', function(e){
+  document.addEventListener('change', function(e){
+    if(!e.target.closest || !e.target.closest('#prefs-bloque,.bitacora-ajustes-discretos')) return;
     if(e.target.id==='pf-inf-logo'){ cargarLogo(e.target); return; }
     if(e.target.id==='pf-importar'){ importar(e.target); return; }
     cambiar();
@@ -7099,7 +7198,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     guardar(); pintarListas(); sincronizarTipos();
     document.getElementById('pf-tv-nuevo').value='';
   });
-  bloque.addEventListener('click', function(e){
+  document.addEventListener('click', function(e){
+    if(!e.target.closest || !e.target.closest('#prefs-bloque,.bitacora-ajustes-discretos')) return;
     var b=e.target.closest('[data-pf]');
     if(!b) return;
     if(b.dataset.pf==='quitar-pl'){
@@ -10100,6 +10200,353 @@ body.fondo-ejecutivo::before{background:#ffffff}
     img.decoding='async';
     if(!img.getAttribute('loading') && img.getBoundingClientRect().top>window.innerHeight) img.loading='lazy';
   });
+})();
+</script>
+<style id="vigia-usuario-premium">
+/* Ajustes > Usuario premium: resumen corto y datos desplegables. */
+#vigia-usuario-ajustes{background:linear-gradient(180deg,#ffffff,#fbfcfe);border-color:#e5e7eb;box-shadow:0 10px 28px rgba(15,23,42,.06)}
+.usuario-resumen{display:flex;align-items:center;gap:10px;min-width:0}
+.usuario-avatar{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#2563eb,#1d4ed8);color:#ffffff;font-size:12px;font-weight:800;letter-spacing:.02em;box-shadow:0 4px 12px rgba(37,99,235,.24)}
+.usuario-texto{flex:1;min-width:0}
+.usuario-texto b{display:block;font-size:13px;line-height:1.25;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usuario-texto small{display:block;font-size:11px;line-height:1.35;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#usuario-desplegar{align-self:center;width:auto;max-width:100%;justify-content:center;min-height:26px;padding:4px 9px;border-radius:8px;background:#2563eb;color:#ffffff;border:1px solid #1d4ed8;box-shadow:0 1px 2px rgba(29,78,216,.16);font-size:11px;font-weight:800;line-height:1.2;letter-spacing:.01em;white-space:nowrap}
+#usuario-desplegar:hover{background:#1d4ed8;border-color:#1e40af;color:#ffffff}
+#usuario-desplegar:active{background:#1e40af;border-color:#1e3a8a;color:#ffffff}
+#usuario-desplegar:focus-visible{outline:2px solid rgba(37,99,235,.35);outline-offset:2px}
+.usuario-panel{display:flex;flex-direction:column;gap:4px;margin-top:2px;padding:10px;border:1px solid #e5e7eb;border-radius:12px;background:#fbfcfe}
+.usuario-panel[hidden]{display:none}
+body.dark #vigia-usuario-ajustes{background:linear-gradient(180deg,#17233a,#111c30);border-color:#334155}
+body.dark .usuario-texto b{color:#f8fafc}
+body.dark .usuario-texto small{color:#94a3b8}
+body.dark #usuario-desplegar{background:#2563eb;color:#ffffff;border-color:#60a5fa}
+body.dark #usuario-desplegar:hover{background:#3b82f6;border-color:#93c5fd;color:#ffffff}
+body.dark #usuario-desplegar:active{background:#1d4ed8;border-color:#60a5fa;color:#ffffff}
+body.dark .usuario-panel{background:#0f172a;border-color:#334155}
+@media (max-width:420px){.usuario-resumen{gap:8px}.usuario-avatar{width:32px;height:32px;flex-basis:32px}#usuario-desplegar{padding:4px 8px}}
+</style>
+<script>
+(function(){
+ 'use strict';
+ var boton=document.getElementById('usuario-desplegar');
+ var panel=document.getElementById('usuario-panel');
+ var formulario=document.getElementById('f-ajustes');
+ if(!boton||!panel||!formulario) return;
+ function valor(nombre){ var campo=formulario.elements[nombre]; return campo?String(campo.value||'').trim():''; }
+ function iniciales(nombre){
+  var partes=nombre.split(/\s+/).filter(Boolean);
+  if(!partes.length) return 'V';
+  return (partes[0].charAt(0)+(partes.length>1?partes[partes.length-1].charAt(0):'')).toUpperCase();
+ }
+ function pintarResumen(){
+  var nombre=valor('nombre'), cargo=valor('cargo'), empresa=valor('empresa'), correo=valor('correo');
+  var detalle=[cargo,empresa].filter(Boolean).join(' · ')||correo||'Toca Mis datos para completar tu perfil';
+  document.getElementById('usuario-avatar').textContent=iniciales(nombre);
+  document.getElementById('usuario-nombre-resumen').textContent=nombre||'Sin nombre todavía';
+  document.getElementById('usuario-detalle-resumen').textContent=detalle;
+ }
+ function desplegar(abrir){
+  panel.hidden=!abrir;
+  boton.setAttribute('aria-expanded',abrir?'true':'false');
+  boton.textContent=abrir?'Ocultar datos':'Mis datos';
+  if(abrir) pintarResumen();
+ }
+ boton.addEventListener('click',function(){ desplegar(panel.hidden); });
+ formulario.addEventListener('input',pintarResumen);
+ formulario.addEventListener('change',pintarResumen);
+ document.addEventListener('vigia-usuario',function(){ setTimeout(pintarResumen,80); });
+ document.addEventListener('click',function(e){
+  if(e.target.closest('[data-act="ajustes"]')) setTimeout(pintarResumen,80);
+ });
+ pintarResumen();
+})();
+</script>
+<style id="vigia-ajustes-modulos-premium">
+/* Ajustes premium: cada modulo corto, boton azul y panel desplegable. */
+#m-ajustes .set-sec.modulo-premium{background:linear-gradient(180deg,#ffffff,#fbfcfe);border-color:#e5e7eb;box-shadow:0 10px 28px rgba(15,23,42,.05)}
+.modulo-resumen{display:flex;align-items:center;gap:10px;min-width:0}
+.modulo-icono{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#2563eb,#1d4ed8);color:#ffffff;font-size:11px;font-weight:800;letter-spacing:.02em;box-shadow:0 4px 12px rgba(37,99,235,.22)}
+.modulo-texto{flex:1;min-width:0}
+.modulo-texto b{display:block;font-size:13px;line-height:1.25;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.modulo-texto small{display:block;font-size:11px;line-height:1.35;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.modulo-boton{align-self:center;width:auto;max-width:100%;justify-content:center;min-height:26px;padding:4px 9px;border-radius:8px;background:#2563eb;color:#ffffff;border:1px solid #1d4ed8;box-shadow:0 1px 2px rgba(29,78,216,.16);font-size:11px;font-weight:800;line-height:1.2;letter-spacing:.01em;white-space:nowrap}
+.modulo-boton:hover{background:#1d4ed8;border-color:#1e40af;color:#ffffff}
+.modulo-boton:active{background:#1e40af;border-color:#1e3a8a;color:#ffffff}
+.modulo-boton:focus-visible{outline:2px solid rgba(37,99,235,.35);outline-offset:2px}
+.modulo-panel{display:flex;flex-direction:column;gap:4px;margin-top:2px;padding:10px;border:1px solid #e5e7eb;border-radius:12px;background:#fbfcfe}
+.modulo-panel[hidden]{display:none}
+body.dark #m-ajustes .set-sec.modulo-premium{background:linear-gradient(180deg,#17233a,#111c30);border-color:#334155}
+body.dark .modulo-texto b{color:#f8fafc}
+body.dark .modulo-texto small{color:#94a3b8}
+body.dark .modulo-boton{background:#2563eb;color:#ffffff;border-color:#60a5fa}
+body.dark .modulo-boton:hover{background:#3b82f6;border-color:#93c5fd;color:#ffffff}
+body.dark .modulo-boton:active{background:#1d4ed8;border-color:#60a5fa;color:#ffffff}
+body.dark .modulo-panel{background:#0f172a;border-color:#334155}
+@media (max-width:420px){.modulo-resumen{gap:8px}.modulo-icono{width:32px;height:32px;flex-basis:32px}.modulo-boton{padding:4px 8px}}
+</style>
+<script>
+(function(){
+ 'use strict';
+ var formulario=document.getElementById('f-ajustes');
+ if(!formulario) return;
+ var DEFINICIONES={
+  'Apariencia':{icono:'Ap',boton:'Tema y fondo',detalle:'Tema y fondo ejecutivo'},
+  'Mapa y ubicación':{icono:'GPS',boton:'Mapa y GPS',detalle:'Mapa, ubicación y precisión'},
+  'IA de VIGIA':{icono:'IA',boton:'Tipo de IA',detalle:'Cómo trabaja la IA en VIGIA'},
+  'Notificaciones':{icono:'Av',boton:'Avisos',detalle:'Obras críticas y bitácora'},
+  'Almacenamiento':{icono:'GB',boton:'Fotos y respaldo',detalle:'Uso, restaurar y liberar espacio'},
+  'Motor de sincronización':{icono:'Sy',boton:'Sincronización',detalle:'Estado de carga y guardado'},
+  'Servidor':{icono:'Cx',boton:'Conexión',detalle:'Dirección, clave y prueba'},
+  'Formato y unidades':{icono:'Id',boton:'Idioma y unidades',detalle:'Fecha, moneda, área y longitud'},
+  'Pantalla':{icono:'Tx',boton:'Texto y contraste',detalle:'Tamaño y lectura en el celular'},
+  'Jornada y avisos':{icono:'Hr',boton:'Horario y avisos',detalle:'Jornada, registros y respaldo'},
+  'Informe diario en PDF':{icono:'PDF',boton:'Informe PDF',detalle:'Avance, evidencias y logo'},
+  'Plantillas de bitácora propias':{icono:'Pl',boton:'Mis plantillas',detalle:'Actas, observaciones y textos'},
+  'Tipos de vencimiento propios':{icono:'Vc',boton:'Mis vencimientos',detalle:'Licencias, permisos y fechas'},
+  'Copia de preferencias':{icono:'Cp',boton:'Exportar e importar',detalle:'Copia y valores de fábrica'},
+  'Versión':{icono:'V',boton:'Ver versión',detalle:'Información de VIGIA'},
+  'Privacidad':{icono:'Pr',boton:'Datos locales',detalle:'Datos guardados en este navegador'}
+ };
+ function campo(nombre){ return formulario.elements[nombre]||document.getElementById(nombre); }
+ function valor(nombre){ var c=campo(nombre); return c?String(c.value||'').trim():''; }
+ function marcado(nombre){ var c=campo(nombre); return !!(c&&c.checked); }
+ function textoSeleccionado(nombre){
+  var c=campo(nombre);
+  if(!c||c.selectedIndex<0||!c.options[c.selectedIndex]) return '';
+  return c.options[c.selectedIndex].textContent.trim();
+ }
+ function resumenActual(titulo,def){
+  if(titulo==='Apariencia'){
+   var fondo=formulario.querySelector('input[name="fondo"]:checked');
+   var nombreFondo=fondo&&fondo.parentNode?fondo.parentNode.textContent.trim():'Actual';
+   return (valor('tema')==='oscuro'?'Oscuro':'Claro')+' · '+nombreFondo;
+  }
+  if(titulo==='Mapa y ubicación') return textoSeleccionado('mapa')+' · '+(marcado('compartirUbic')?'Ubicación activa':'Ubicación apagada');
+  if(titulo==='IA de VIGIA') return textoSeleccionado('tipoIa').split(':')[0]||'Completa';
+  if(titulo==='Notificaciones') return (marcado('avisosCriticos')||marcado('recordatorios'))?'Avisos activos':'Avisos apagados';
+  if(titulo==='Almacenamiento'){
+   var uso=document.getElementById('st-uso');
+   return uso&&uso.textContent.trim()?uso.textContent.trim():'Uso y respaldo';
+  }
+  if(titulo==='Formato y unidades') return textoSeleccionado('pf-idioma')+' · '+textoSeleccionado('pf-moneda');
+  if(titulo==='Pantalla') return textoSeleccionado('pf-tamano')+(marcado('pf-contraste')?' · Alto contraste':'');
+  if(titulo==='Jornada y avisos') return (valor('pf-inicio')||'--:--')+' a '+(valor('pf-fin')||'--:--');
+  if(titulo==='Versión'){
+   var moduloVersion=modulos.filter(function(m){ return m.titulo==='Versión'; })[0];
+   var version=moduloVersion?moduloVersion.panel.querySelector('.set-info b'):null;
+   return 'VIGIA '+(version?version.textContent.trim():'');
+  }
+  return def.detalle;
+ }
+ var modulos=[];
+ Array.prototype.slice.call(formulario.querySelectorAll('section.set-sec')).forEach(function(seccion){
+  if(seccion.id==='vigia-usuario-ajustes'||seccion.id==='vigia-alquiler-paypal') return;
+  var tituloEl=seccion.querySelector('h4');
+  if(!tituloEl) return;
+  var titulo=tituloEl.textContent.trim();
+  var def=DEFINICIONES[titulo];
+  if(!def||seccion.dataset.moduloPremium) return;
+  seccion.dataset.moduloPremium='1';
+  seccion.classList.add('modulo-premium');
+  var resumen=document.createElement('div');
+  resumen.className='modulo-resumen';
+  resumen.innerHTML='<div class="modulo-icono" aria-hidden="true"></div>'+
+   '<div class="modulo-texto"><b></b><small></small></div>'+
+   '<button type="button" class="btn modulo-boton" aria-expanded="false"></button>';
+  resumen.querySelector('.modulo-icono').textContent=def.icono;
+  resumen.querySelector('small').textContent=def.detalle;
+  var boton=resumen.querySelector('.modulo-boton');
+  boton.textContent=def.boton;
+  var panel=document.createElement('div');
+  panel.className='modulo-panel';
+  panel.hidden=true;
+  panel.id='modulo-panel-'+modulos.length;
+  boton.setAttribute('aria-controls',panel.id);
+  var nodo=tituloEl.nextSibling;
+  while(nodo){
+   var siguiente=nodo.nextSibling;
+   panel.appendChild(nodo);
+   nodo=siguiente;
+  }
+  seccion.appendChild(resumen);
+  seccion.appendChild(panel);
+  var modulo={titulo:titulo,def:def,boton:boton,panel:panel,resumen:resumen.querySelector('b')};
+  modulos.push(modulo);
+  boton.addEventListener('click',function(){
+   var abrir=panel.hidden;
+   modulos.forEach(function(m){
+    m.panel.hidden=true;
+    m.boton.setAttribute('aria-expanded','false');
+    m.boton.textContent=m.def.boton;
+   });
+   if(abrir){
+    panel.hidden=false;
+    boton.setAttribute('aria-expanded','true');
+    boton.textContent='Ocultar';
+    pintarResumenes();
+   }
+  });
+ });
+ function pintarResumenes(){
+  modulos.forEach(function(m){ m.resumen.textContent=resumenActual(m.titulo,m.def); });
+ }
+ function cerrarModulos(){
+  modulos.forEach(function(m){
+   m.panel.hidden=true;
+   m.boton.setAttribute('aria-expanded','false');
+   m.boton.textContent=m.def.boton;
+  });
+  pintarResumenes();
+ }
+ formulario.addEventListener('input',pintarResumenes);
+ formulario.addEventListener('change',pintarResumenes);
+ document.addEventListener('vigia-usuario',function(){ setTimeout(pintarResumenes,80); });
+ document.addEventListener('click',function(e){
+  if(e.target.closest('[data-act="ajustes"]')) setTimeout(cerrarModulos,80);
+ });
+ pintarResumenes();
+})();
+</script>
+<style id="vigia-bitacora-ajustes-discretos">
+/* Bitacora: jornada, plantillas e informe discretos, con el mismo boton azul. */
+.bitacora-ajustes-discretos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px;align-items:start}
+.bitacora-ajustes-discretos .set-sec.modulo-premium{background:linear-gradient(180deg,#ffffff,#fbfcfe);border:1px solid #e5e7eb;border-radius:14px;padding:10px 12px;box-shadow:0 10px 28px rgba(15,23,42,.05);display:flex;flex-direction:column;gap:6px;min-width:0;align-self:start}
+.bitacora-ajustes-discretos .set-sec h4{font-size:12px;letter-spacing:.02em;color:#111827}
+body.dark .bitacora-ajustes-discretos .set-sec.modulo-premium{background:linear-gradient(180deg,#17233a,#111c30);border-color:#334155}
+body.dark .bitacora-ajustes-discretos .set-sec h4{color:#f8fafc}
+@media (max-width:900px){.bitacora-ajustes-discretos{grid-template-columns:1fr}}
+</style>
+<script>
+(function(){
+ 'use strict';
+ var formulario=document.getElementById('f-ajustes');
+ var tabla=document.getElementById('entradas');
+ if(!formulario||!tabla) return;
+ function seccionPorTitulo(titulo){
+  var encontrada=null;
+  Array.prototype.slice.call(formulario.querySelectorAll('section.set-sec h4')).forEach(function(h){
+   if(h.textContent.trim()===titulo) encontrada=h.closest('section');
+  });
+  return encontrada;
+ }
+ /* Sin duplicar: se mueven las mismas secciones y campos que ya existian. */
+ var contenedor=document.createElement('div');
+ contenedor.className='bitacora-ajustes-discretos';
+ contenedor.setAttribute('aria-label','Jornada, plantillas e informe de la bitácora');
+ ['Jornada y avisos','Plantillas de bitácora propias','Informe diario en PDF'].forEach(function(titulo){
+  var seccion=seccionPorTitulo(titulo);
+  if(seccion) contenedor.appendChild(seccion);
+ });
+ var panelTabla=tabla.closest('.tw');
+ if(panelTabla&&contenedor.children.length) panelTabla.parentNode.insertBefore(contenedor,panelTabla);
+ /* Version queda como ultimo modulo del menu, antes de Cerrar sesion / Listo. */
+ var version=seccionPorTitulo('Versión');
+ var pie=formulario.querySelector('.ajustes-pie');
+ if(version&&pie) formulario.insertBefore(version,pie);
+ function pintarJornada(){
+  var inicio=document.getElementById('pf-inicio');
+  var fin=document.getElementById('pf-fin');
+  var seccion=contenedor.querySelector('section.set-sec');
+  var resumen=seccion?seccion.querySelector('.modulo-texto b'):null;
+  if(resumen&&inicio&&fin) resumen.textContent=(inicio.value||'--:--')+' a '+(fin.value||'--:--');
+ }
+ contenedor.addEventListener('change',pintarJornada);
+ document.addEventListener('vigia-usuario',function(){ setTimeout(pintarJornada,80); });
+ pintarJornada();
+})();
+</script>
+
+<script id="vigia-gps-cierres">
+(function(){
+ 'use strict';
+ var V=window.VIGIA;
+ if(!V || !V.estado) return;
+ var capa=null;
+ function esc(t){
+  return String(t==null?'':t).replace(/[&<>"']/g,function(c){
+   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+ }
+ function coords(texto){
+  var p=String(texto||'').split(',').map(function(x){ return parseFloat(x); });
+  if(p.length<2 || !isFinite(p[0]) || !isFinite(p[1])) return null;
+  if(p[0]<-90 || p[0]>90 || p[1]<-180 || p[1]>180) return null;
+  return [p[0],p[1]];
+ }
+ function areaValida(area){
+  if(!Array.isArray(area) || area.length<3) return null;
+  var pts=[];
+  for(var i=0;i<area.length;i++){
+   var p=area[i];
+   if(!Array.isArray(p) || p.length<2) return null;
+   var lat=Number(p[0]), lng=Number(p[1]);
+   if(!isFinite(lat) || !isFinite(lng) || lat<-90 || lat>90 || lng<-180 || lng>180) return null;
+   pts.push([lat,lng]);
+  }
+  return pts;
+ }
+ function cierresDe(obra){
+  return (Array.isArray(obra.seguridad)?obra.seguridad:[]).filter(function(x){
+   return x && x.tipo==='Cierre de calle' && (x.estado==='Activo' || x.estado==='Programado');
+  });
+ }
+ function pintarCierres(){
+  var mapa=window.__vigiaMapa;
+  if(!mapa || typeof L==='undefined') return false;
+  if(!capa) capa=L.layerGroup().addTo(mapa);
+  capa.clearLayers();
+  var obras=((V.estado()||{}).obras)||[];
+  obras.forEach(function(obra){
+   if(!obra || obra.archivada) return;
+   var cierres=cierresDe(obra);
+   if(!cierres.length) return;
+   var ll=coords(obra.coords);
+   if(!ll) return;
+   var activo=cierres.some(function(x){ return x.estado==='Activo'; });
+   var color=activo?'#dc2626':'#d97706';
+   var calles=[];
+   cierres.forEach(function(x){
+    var calle=String(x.calle||'').trim();
+    if(calle && calles.indexOf(calle)<0) calles.push(calle);
+   });
+   var titulo=(activo?'Calle cerrada':'Cierre de calle programado')+
+    (calles.length?': '+calles.join(', '):'')+' - '+String(obra.name||'Obra');
+   var area=areaValida(obra.area);
+   if(area){
+    L.polygon(area,{
+     className:'gps-cierre-area',color:color,weight:3,dashArray:'8 7',
+     fillColor:color,fillOpacity:activo?0.08:0.05,interactive:false
+    }).addTo(capa);
+   }
+   var icono=L.divIcon({
+    className:'gps-cierre-wrap',
+    html:'<span class="gps-cierre'+(activo?'':' programado')+'" aria-hidden="true">'+
+      '<span class="gps-cierre-anillo"></span><span class="gps-cierre-pulso"></span>'+
+      '<span class="gps-cierre-barrera"></span></span>',
+    iconSize:[46,46],iconAnchor:[2,23],tooltipAnchor:[24,-8]
+   });
+   var marcador=L.marker(ll,{icon:icono,keyboard:false}).addTo(capa);
+   marcador.bindTooltip(esc(titulo),{direction:'top',opacity:.96});
+   marcador.on('click',function(){
+    var tarjeta=document.querySelector('[data-card="'+String(obra.id).replace(/"/g,'')+'"]');
+    if(!tarjeta) return;
+    tarjeta.scrollIntoView({behavior:'smooth',block:'center'});
+    tarjeta.classList.add('flash');
+    setTimeout(function(){ tarjeta.classList.remove('flash'); },1400);
+   });
+  });
+  return true;
+ }
+ window.VIGIA_HOOKS=(window.VIGIA_HOOKS||[]).concat([pintarCierres]);
+ document.addEventListener('vigia-usuario',function(){ setTimeout(pintarCierres,0); });
+ document.addEventListener('vigia-sincronizar-estado',function(){ setTimeout(pintarCierres,0); });
+ if(!pintarCierres()){
+  var intentos=0;
+  var espera=setInterval(function(){
+   intentos++;
+   if(pintarCierres() || intentos>=40) clearInterval(espera);
+  },250);
+ }
 })();
 </script>
 </body>

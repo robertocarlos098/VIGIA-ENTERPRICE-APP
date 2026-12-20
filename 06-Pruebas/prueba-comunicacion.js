@@ -449,7 +449,7 @@ async function main() {
 
     // Cobro PayPal: admin pone precios, cliente alquila y paga.
     const privadaPreciosHtml = (await pedir(puerto, 'GET', '/privada')).texto;
-    assert.ok(privadaPreciosHtml.includes('Pasarela básica') &&
+    assert.ok(privadaPreciosHtml.includes('Recibir pagos · Tarjeta y PayPal') &&
       !privadaPreciosHtml.includes('Cuentas bancarias para transferencia'),
       'Configuracion del admin trae pasarela tarjeta/PayPal sin cuentas bancarias');
     assert.ok(privadaPreciosHtml.includes("campoPlan('empresa','Plan Avanzado')") &&
@@ -462,8 +462,8 @@ async function main() {
       !publicaHtml.includes('pp-banco-reportar') &&
       publicaHtml.includes('pp-boton-tarjeta') && publicaHtml.includes('pp-boton-paypal'),
       'La publica trae pasarela tarjeta/PayPal sin datos bancarios');
-    assert.ok(publicaHtml.includes('Ver planes y precios'),
-      'Ajustes de la publica despliega planes y precios');
+    assert.ok(publicaHtml.includes('>Agregar tarjeta</button>') && publicaHtml.includes('function pintarBancos()') && publicaHtml.includes('#pp-desplegar{align-self:flex-start;width:auto') && publicaHtml.includes('background:#dc2626;color:#ffffff'),
+      'Ajustes despliega Agregar tarjeta rojo pequeno sin cortarse');
     assert.ok(publicaHtml.includes('Agregar tarjeta de crédito o débito'),
       'La publica trae pasarela de tarjeta');
     assert.ok(publicaHtml.includes('id="pp-metodo-tarjeta"') &&

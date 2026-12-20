@@ -41,3 +41,36 @@ assert.ok(posPlan > 0 && posPlan < publica.lastIndexOf("</body>"),
 assert.strictEqual(posPlan, publica.lastIndexOf("vigia-plan-basica"),
   "el script del plan esta duplicado");
 console.log("OK auditoria: scroll sin codigo, libreria intacta, plan al final.");
+
+/* Suavidad premium y cierres de calle en GPS (2.4.0). */
+for (const id of ["vigia-suavidad-premium", "vigia-gps-cierres"]) {
+  assert.strictEqual(publica.split('id="' + id + '"').length - 1, 1,
+    id + " debe existir una sola vez");
+}
+for (const regla of [
+  "html{scroll-behavior:smooth",
+  "overscroll-behavior:contain",
+  "-webkit-overflow-scrolling:touch",
+  "@media (prefers-reduced-motion:reduce)",
+  ".gps-cierre-barrera",
+  "@keyframes gps-cierre-flujo"
+]) {
+  assert.ok(publica.includes(regla), "falta regla de suavidad: " + regla);
+}
+assert.ok(publica.includes(
+  "x.tipo==='Cierre de calle' && (x.estado==='Activo' || x.estado==='Programado')"),
+  "la barrera GPS debe salir solo de cierres activos o programados");
+assert.ok(!publica.includes("x.estado==='Retirado')"),
+  "un cierre retirado no debe pintarse en el GPS");
+assert.ok(publica.includes("marcador.bindTooltip(esc(titulo)"),
+  "la calle del cierre debe escaparse antes de pintarse");
+assert.ok(publica.includes("interactive:false"),
+  "el area del cierre no debe bloquear los toques del mapa");
+assert.ok(publica.includes(
+  "window.VIGIA_HOOKS=(window.VIGIA_HOOKS||[]).concat([pintarCierres])"),
+  "los cierres deben repintarse con cada render de la app");
+const paquete = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
+const servidor = fs.readFileSync(path.join(__dirname, "..", "01-Backend/server.js"), "utf8");
+assert.ok(servidor.includes(paquete.version),
+  "la version del servidor y package.json deben coincidir");
+console.log("OK auditoria 2.4.0: scroll suave seguro y cierres GPS reales.");
