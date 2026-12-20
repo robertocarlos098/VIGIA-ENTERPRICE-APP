@@ -42,7 +42,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '2.2.10';
+const VERSION = '2.2.11';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -2667,6 +2667,20 @@ function crearServidor(opciones) {
           if (usoNuevo.obras > Math.max(acceso.limites.obras, usoAnterior.obras) ||
               usoNuevo.fotos > Math.max(acceso.limites.fotos, usoAnterior.fotos)) {
             throw new ErrorHttp(402, mensajeLimite(acceso, usoNuevo));
+          }
+        }
+        /* Proteccion contra el vacio: un cliente que abre sin datos
+           (servidor despertando, sesion nueva, carga fallida) no puede
+           pisar las obras guardadas con un estado vacio. Solo pasa si el
+           usuario elimino su ultima obra y lo confirmo en la app. */
+        if (estado.obras.length === 0 &&
+            String(req.headers['x-vigia-borrado-total'] || '') !== 'confirmado') {
+          const guardado = await almacen.getEstado(usuario.id).catch(() => null);
+          const obrasGuardadas = guardado && guardado.estado &&
+            Array.isArray(guardado.estado.obras) ? guardado.estado.obras.length : 0;
+          if (obrasGuardadas > 0) {
+            throw new ErrorHttp(409, 'Proteccion de datos: el servidor conserva ' +
+              obrasGuardadas + ' obra(s) y no acepto guardar un estado vacio encima.');
           }
         }
         const mapaArchivos = {};

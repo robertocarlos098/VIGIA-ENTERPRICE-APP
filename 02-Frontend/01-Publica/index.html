@@ -2861,6 +2861,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         etiqueta:'Eliminar definitivamente',
         respaldo:function(){ descargarRespaldo(id); },
         onAceptar:function(){
+          if(state.obras.length===1){
+            try{ sessionStorage.setItem('vigia-borrado-total','confirmado'); }catch(e){ /* sin sessionStorage */ }
+          }
           state.obras=state.obras.filter(function(x){return x.id!==id;});
           if(fotosObra===id) fotosObra=null;
           save(); renderAll();
@@ -7509,6 +7512,15 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       return subidas;
     });
   }
+  function cabecerasEstado(version){
+    var h={'X-Vigia-Version':String(version)};
+    try{
+      if(sessionStorage.getItem('vigia-borrado-total')==='confirmado'){
+        h['X-Vigia-Borrado-Total']='confirmado';
+      }
+    }catch(e){ /* sin sessionStorage */ }
+    return h;
+  }
   function enviarEstado(forzar){
     if(!estadoListo()) return Promise.resolve();
     if(enviandoEstado){
@@ -7539,12 +7551,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       }catch(e){ /* se usa el estado ya preparado */ }
       return api('/api/estado',{
         method:'PUT', timeout:90000,
-        headers:{'X-Vigia-Version':String(version)},
+        headers:cabecerasEstado(version),
         body:s
       });
     }).then(function(r){
       enviandoEstado=false;
       reintentosEstado=0;
+      try{ sessionStorage.removeItem('vigia-borrado-total'); }catch(e){ /* sin sessionStorage */ }
       var actual=null;
       try{
         actual=(window.VIGIA && VIGIA.estado) ? JSON.stringify(VIGIA.estado()) : localStorage.getItem(k);
@@ -7665,6 +7678,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     api('/api/estado').then(function(r){
       if(usuarioActivo()!==usuario || !estadoListo()) return;
       if(!r.estado){ window.VIGIA.mostrarEstado('El servidor todavía no tiene datos guardados.'); return; }
+      var obrasLocales=(window.VIGIA.estado && Array.isArray(window.VIGIA.estado().obras)) ? window.VIGIA.estado().obras.length : 0;
+      if(Array.isArray(r.estado.obras) && r.estado.obras.length===0 && obrasLocales>0){
+        window.VIGIA.mostrarEstado('El servidor devolvió un estado vacío y no se cargó: tus obras de este equipo se conservan.');
+        return;
+      }
       window.VIGIA.confirmar({
         titulo:'Cargar datos del servidor',
         texto:'Los datos de este navegador se reemplazarán por los guardados en el servidor. Antes de continuar, descargue un respaldo de cada obra que le interese conservar.',
@@ -9420,6 +9438,9 @@ body.vigia-login-abierto{overflow:hidden}
       var localVacio=!estadoLocal || !Array.isArray(estadoLocal.obras) ||
         estadoLocal.obras.length===0;
       if(meta && (meta.pendiente || meta.conflicto) && !localVacio) return;
+      /* Un servidor vacio nunca pisa obras que este equipo si tiene:
+         se conserva lo local y la sincronizacion lo vuelve a subir. */
+      if(j.estado.obras.length===0 && !localVacio) return;
       if(localVacio || versionServidor>versionLocal){
         V.activarUsuario(usuario,j.estado,versionServidor,false,false);
         try{

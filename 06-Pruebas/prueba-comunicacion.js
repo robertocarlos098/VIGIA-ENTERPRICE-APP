@@ -222,6 +222,16 @@ async function main() {
     r = await pedir(puerto, 'PUT', '/api/estado', estado, Object.assign({ 'X-Vigia-Version': '0' }, sesion));
     assert.strictEqual(r.status, 409, 'version vieja debe dar conflicto');
 
+    // Proteccion contra el vacio: sin confirmacion de borrado total, un
+    // estado sin obras no pisa las obras guardadas.
+    r = await pedir(puerto, 'PUT', '/api/estado',
+      { esquema: 2, obras: [], entradas: [], lugares: [] },
+      Object.assign({ 'X-Vigia-Version': '1' }, sesion));
+    assert.strictEqual(r.status, 409, 'estado vacio sin confirmar debe rechazarse');
+    r = await pedir(puerto, 'GET', '/api/estado', null, sesion);
+    assert.strictEqual(r.json.estado.obras.length, 1, 'la obra guardada sigue intacta');
+    assert.strictEqual(r.json.version, 1, 'la version no avanzo con el vacio');
+
     r = await pedir(puerto, 'POST', '/api/admin/acciones', { action: 'records.list', collection: 'nexgile_projects' }, {});
     assert.strictEqual(r.status, 401, 'sin sesion admin debe dar 401');
 
