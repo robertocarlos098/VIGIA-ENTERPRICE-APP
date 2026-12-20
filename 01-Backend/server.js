@@ -123,11 +123,28 @@ function idFoto(env, usuarioId, clave) { return idArchivo(env, usuarioId, clave,
    Bucket privado: el navegador nunca recibe la clave service_role ni
    una URL publica de Storage. Sube y baja solo el backend, y la app
    sigue usando /api/archivos/<id> con id imposible de adivinar. */
+function clavePublicaSupabase(env) {
+  const e = env || {};
+  return String(e.SUPABASE_ANON_KEY || e.SUPABASE_PUBLISHABLE_KEY || '').trim();
+}
+function claveSecretaSupabase(env) {
+  const e = env || {};
+  return String(e.SUPABASE_SERVICE_ROLE_KEY || e.SUPABASE_SECRET_KEY ||
+    e.SUPABASE_STORAGE_KEY || '').trim();
+}
+/* Llaves nuevas sb_publishable/sb_secret: van SOLO en apikey, nunca
+   como Bearer (no son JWT). Las viejas eyJ si pueden ir como Bearer.
+   Con sesion de usuario, el Bearer es el token del usuario. */
+function cabecerasSupabase(clave, tokenUsuario) {
+  const h = { apikey: clave };
+  if (tokenUsuario) h.Authorization = 'Bearer ' + tokenUsuario;
+  else if (/^eyJ/.test(String(clave || ''))) h.Authorization = 'Bearer ' + clave;
+  return h;
+}
 function configStorage(env) {
   const e = env || {};
   const url = String(e.SUPABASE_URL || '').replace(/\/+$/, '');
-  const clave = String(e.SUPABASE_SERVICE_ROLE_KEY || e.SUPABASE_SECRET_KEY ||
-    e.SUPABASE_STORAGE_KEY || '').trim();
+  const clave = claveSecretaSupabase(e);
   const bucket = String(e.SUPABASE_STORAGE_BUCKET || 'vigia-archivos').trim() || 'vigia-archivos';
   return url && clave ? { url, clave, bucket } : null;
 }
@@ -141,7 +158,7 @@ function rutaStorage(propietarioId, id, mime) {
   return dueno + '/' + id + '.' + extensionDesdeMime(mime);
 }
 function cabecerasStorage(cfg) {
-  return { apikey: cfg.clave, Authorization: 'Bearer ' + cfg.clave };
+  return cabecerasSupabase(cfg.clave);
 }
 const bucketsListos = new Map();
 async function asegurarBucket(cfg) {
@@ -1580,12 +1597,12 @@ function pedirBinario(url, headers, opciones) {
 async function registrarUsuarioSupabase(env, correo, contrasena) {
   const e = env || {};
   const url = String(e.SUPABASE_URL || '').replace(/\/+$/, '');
-  const servicio = String(e.SUPABASE_SERVICE_ROLE_KEY || e.SUPABASE_SECRET_KEY || '').trim();
-  const anon = String(e.SUPABASE_ANON_KEY || '').trim();
+  const servicio = claveSecretaSupabase(e);
+  const anon = clavePublicaSupabase(e);
   if (!url || !servicio) {
     throw new ErrorHttp(503, 'El registro directo está en activación.');
   }
-  const cabecerasAdmin = { apikey: servicio, Authorization: 'Bearer ' + servicio };
+  const cabecerasAdmin = cabecerasSupabase(servicio);
   let creado = null;
   for (let intento = 1; intento <= 2 && !creado; intento += 1) {
     let r;
@@ -1661,7 +1678,7 @@ function crearValidadorSupabase(env) {
   const cache = new Map();
   return async function validar(token) {
     const url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
-    const anon = String(env.SUPABASE_ANON_KEY || '');
+    const anon = clavePublicaSupabase(env);
     if (!url || !anon) throw new ErrorHttp(503, 'El servidor no tiene configurado Supabase (SUPABASE_URL y SUPABASE_ANON_KEY).');
     if (!token) throw new ErrorHttp(401, 'Falta la sesion. Inicia sesion de nuevo.');
     const clave = hash(token);
@@ -1669,9 +1686,8 @@ function crearValidadorSupabase(env) {
     if (enCache && enCache.expira > Date.now()) return enCache.usuario;
     let respuesta;
     try {
-      respuesta = await pedirJson(url + '/auth/v1/user', {
-        apikey: anon, Authorization: 'Bearer ' + token
-      });
+      respuesta = await pedirJson(url + '/auth/v1/user',
+        cabecerasSupabase(anon, token));
     } catch (e) {
       throw new ErrorHttp(502, 'No se pudo verificar la sesion con Supabase.');
     }
@@ -1728,7 +1744,7 @@ function correosAdmin(env) {
 function adminConfigurado(env) {
   const porClave = !!claveAdminEsperada(env);
   const porSupabase = !!(
-    env.SUPABASE_URL && env.SUPABASE_ANON_KEY &&
+    env.SUPABASE_URL && clavePublicaSupabase(env) &&
     correosAdmin(env).length && secretoSesionAdmin(env)
   );
   return porClave || porSupabase;
@@ -1782,7 +1798,7 @@ function verificarSesionAdmin(env, token) {
 async function loginAdminSupabase(env, usuario, contrasena) {
   const correo = String(usuario || '').trim().toLowerCase();
   const url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
-  const anon = String(env.SUPABASE_ANON_KEY || '');
+  const anon = clavePublicaSupabase(env);
   if (!correo.includes('@') || !url || !anon || !correosAdmin(env).includes(correo)) return false;
   let respuesta;
   try {
@@ -1802,7 +1818,7 @@ async function loginAdminSupabase(env, usuario, contrasena) {
 async function recuperarAdminSupabase(env, usuario) {
   const correo = String(usuario || '').trim().toLowerCase();
   const url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
-  const anon = String(env.SUPABASE_ANON_KEY || '');
+  const anon = clavePublicaSupabase(env);
   if (!correo.includes('@') || !url || !anon || !correosAdmin(env).includes(correo)) return false;
   try {
     await pedirJson(url + '/auth/v1/recover', { apikey: anon }, {
@@ -2266,7 +2282,7 @@ function crearServidor(opciones) {
     // Con Supabase configurado, la publica exige su sesion real. La
     // identidad por dispositivo queda solo para desarrollo local sin
     // Supabase, nunca como puerta alterna en produccion.
-    if (env.SUPABASE_URL && env.SUPABASE_ANON_KEY) return validarToken(token);
+    if (env.SUPABASE_URL && clavePublicaSupabase(env)) return validarToken(token);
     const dispositivo = String(req.headers['x-vigia-dispositivo'] || '').trim();
     if (/^[A-Za-z0-9-]{16,80}$/.test(dispositivo)) {
       limitar(req, dispositivo);
@@ -2446,7 +2462,10 @@ function crearServidor(opciones) {
         /* Publica y minima: el detalle de la base y la configuracion
            solo se ve con sesion de admin en /api/admin/salud. */
         return responder(res, 200, {
-          ok: true, servicio: 'Nexgile + VIGIA', version: VERSION, hora: ahora()
+          ok: true, servicio: 'Nexgile + VIGIA', version: VERSION, hora: ahora(),
+          supabase: !!(env.SUPABASE_URL && clavePublicaSupabase(env)),
+          registroDirecto: !!(env.SUPABASE_URL && claveSecretaSupabase(env)),
+          baseDatos: almacen.tipo
         });
       }
       if (ruta === '/api/gps/buscar' && req.method === 'GET') {
@@ -2499,7 +2518,7 @@ function crearServidor(opciones) {
           llavesApi: {
             DATABASE_URL: !!env.DATABASE_URL,
             SUPABASE_URL: !!env.SUPABASE_URL,
-            SUPABASE_ANON_KEY: !!env.SUPABASE_ANON_KEY,
+            SUPABASE_ANON_KEY: !!clavePublicaSupabase(env),
             SUPABASE_SERVICE_ROLE_KEY: !!configStorage(env),
             ADMIN_PASSWORD: !!claveAdminEsperada(env),
             ADMIN_SESSION_SECRET: !!env.ADMIN_SESSION_SECRET,
@@ -2509,7 +2528,7 @@ function crearServidor(opciones) {
           },
           baseDatos: almacen.tipo,
           baseDatosDetalle: almacen.descripcion || null,
-          supabaseConfigurado: !!(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
+          supabaseConfigurado: !!(env.SUPABASE_URL && clavePublicaSupabase(env)),
           supabaseStorageConfigurado: supabaseStorageConfigurado(env),
           supabaseStorageBucket: configStorage(env) ? configStorage(env).bucket : '',
           adminConfigurado: adminConfigurado(env),
@@ -2606,7 +2625,7 @@ function crearServidor(opciones) {
       if (ruta.endsWith('/03-Compartido/01-configuracion.js') || ruta === '/03-Compartido/01-configuracion.js') {
         const config = {
           supabaseUrl: String(env.SUPABASE_URL || ''),
-          supabaseAnonKey: String(env.SUPABASE_ANON_KEY || ''),
+          supabaseAnonKey: clavePublicaSupabase(env),
           apiUrl: '',
           registroAbierto: String(env.VIGIA_REGISTRO_ABIERTO || '').toLowerCase() !== 'false',
           mesesGratis: 1
@@ -3057,7 +3076,7 @@ async function main() {
     const faltan = [];
     if (!env.DATABASE_URL) faltan.push('DATABASE_URL');
     if (!env.SUPABASE_URL) faltan.push('SUPABASE_URL');
-    if (!env.SUPABASE_ANON_KEY) faltan.push('SUPABASE_ANON_KEY');
+    if (!clavePublicaSupabase(env)) faltan.push('SUPABASE_ANON_KEY');
     if (!claveAdminEsperada(env) && !adminConfigurado(env)) faltan.push('ADMIN_PASSWORD');
     if (faltan.length) {
       console.error('Faltan variables de entorno en produccion: ' + faltan.join(', ') + '.');

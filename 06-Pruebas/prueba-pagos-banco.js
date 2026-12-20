@@ -109,6 +109,8 @@ async function main() {
     assert.ok(publica.includes('vigia-scroll-fluido'), 'scroll fluido instalado');
     assert.ok(publica.includes('vigia-proporcion-fluida-final') && publica.includes('.wrap{width:min(1120px,100%);max-width:1120px') && publica.includes('html{scroll-behavior:auto}'), 'proporcion coherente y scroll sin friza');
     assert.ok(!publica.includes('content-visibility:auto') && publica.includes('temporizadorSync') && publica.includes('loading="lazy" decoding="async"'), 'sin content-visibility, observers con pausa, fotos lazy');
+    assert.ok(!publica.includes("usuario=localStorage.getItem('vigia-ultimo-usuario')") && publica.includes('sin sesion validada NO se carga') && publica.includes('vigia-estabilidad-final'), 'sin sesion no se pinta el estado de nadie y scroll desbloqueado');
+    assert.ok(fs.readFileSync(path.join(__dirname,'../01-Backend/server.js'),'utf8').includes('SUPABASE_PUBLISHABLE_KEY') && publica.includes('sb_publishable: solo en apikey'), 'llaves nuevas solo en apikey y alias publishable');
     assert.ok(publica.includes('function pintarBancos()'), 'pintarBancos existe y no corta la pasarela');
     assert.ok(publica.includes('>Pagar planes</button>'), 'boton Pagar planes en Ajustes');
     assert.ok(publica.includes('pp-checkout') && publica.includes('pp-card-number'), 'cuadro premium con campos de tarjeta');
