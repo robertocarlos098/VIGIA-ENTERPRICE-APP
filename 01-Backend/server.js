@@ -895,6 +895,9 @@ class AlmacenPostgres {
         ultimo_uso TIMESTAMPTZ
       );
       CREATE INDEX IF NOT EXISTS vigia_enlaces_usuario_idx ON vigia_enlaces (usuario_id, obra_id);
+      CREATE INDEX IF NOT EXISTS vigia_acciones_usuario_idx ON vigia_acciones (usuario_id, creado_en DESC);
+      CREATE INDEX IF NOT EXISTS vigia_fotos_obra_idx ON vigia_fotos (usuario_id, obra_id);
+      CREATE INDEX IF NOT EXISTS vigia_estados_actualizado_idx ON vigia_estados (actualizado_en DESC);
       `);
     } catch (e) {
       const d = this.descripcion || {};
@@ -1975,7 +1978,14 @@ function ejecutarMotor(comando, argumentos, datos, nombre) {
 
 function responder(res, status, datos, headers) {
   const esBinario = Buffer.isBuffer(datos);
-  const cuerpo = esBinario || typeof datos === 'string' ? datos : JSON.stringify(datos);
+  let cuerpo = esBinario || typeof datos === 'string' ? datos : JSON.stringify(datos);
+  let cabeceras = headers || {};
+  /* Estado y vista del cliente comprimidos: menos espera, menos freeze. */
+  if (!esBinario && res.__aceptaGzip && cuerpo.length > 2048 && !cabeceras['Content-Encoding']) {
+    cuerpo = zlib.gzipSync(Buffer.from(cuerpo, 'utf8'), { level: 6 });
+    cabeceras = Object.assign({}, cabeceras,
+      { 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' });
+  }
   res.writeHead(status, Object.assign({
     'Content-Type': esBinario ? ((headers && headers['Content-Type']) || 'application/octet-stream') : (typeof datos === 'string' ? 'text/html; charset=utf-8' : 'application/json; charset=utf-8'),
     'Cache-Control': 'no-store',
@@ -1983,7 +1993,7 @@ function responder(res, status, datos, headers) {
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'X-Frame-Options': 'SAMEORIGIN',
     'Permissions-Policy': 'geolocation=(self), camera=(self), microphone=()'
-  }, headers || {}));
+  }, cabeceras));
   res.end(cuerpo);
 }
 
@@ -2396,13 +2406,10 @@ function paginaCliente(obra, entradas, expiraEn, volver) {
     const u = typeof a === 'string' ? a : ((a && (a.url || a.datos || a.src)) || '');
     return /^\/api\/(fotos|archivos)\//.test(u) ? u : '';
   };
-  const fotos = lista(obra.fotos)
-    .filter((f) => f && adjuntoUrl(f.src))
-    .slice(-60).reverse();
+  const fotos = lista(obra.fotos).filter((f) => f && adjuntoUrl(f.src)).slice(-60).reverse();
   const bitacora = lista(entradas)
     .filter((x) => x && String(x.obra || '') === String(obra.id))
-    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
-    .slice(0, 100);
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 100);
   const seccion = (titulo, cuerpo) => cuerpo
     ? '<section><h2>' + titulo + '</h2>' + cuerpo + '</section>' : '';
   const adjuntoHtml = (a) => {
@@ -2421,9 +2428,8 @@ function paginaCliente(obra, entradas, expiraEn, volver) {
       + (obra.penalidadTope !== '' && obra.penalidadTope != null
           ? ', tope ' + obra.penalidadTope + '% del monto' : '');
   const datos = [
-    ['Estado', obra.estado], ['Código', obra.code],
-    ['Zona', obra.zone], ['Lugar', obra.lugar],
-    ['Responsable', obra.resp],
+    ['Estado', obra.estado], ['Código', obra.code], ['Zona', obra.zone],
+    ['Lugar', obra.lugar], ['Responsable', obra.resp],
     ['Inicio', obra.cronoInicio ? fechaCliente(obra.cronoInicio) : ''],
     ['Entrega estimada', obra.cronoEntrega ? fechaCliente(obra.cronoEntrega) : ''],
     ['Penalidad por atraso', penalidad]
@@ -2431,8 +2437,7 @@ function paginaCliente(obra, entradas, expiraEn, volver) {
   const evidencias = lista(obra.evidencias).slice(-30).reverse();
   const seguridad = lista(obra.seguridad).slice(-30).reverse();
   const ensayos = lista(obra.ensayos).slice(-20).reverse();
-  const vencimientos = lista(obra.vencimientos)
-    .filter((v) => v && v.fecha)
+  const vencimientos = lista(obra.vencimientos).filter((v) => v && v.fecha)
     .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).slice(0, 10);
   const equipos = lista(obra.equipos);
   const herramientas = lista(obra.herramientas);
@@ -2814,6 +2819,7 @@ function crearServidor(opciones) {
 
   const servidor = http.createServer(async (req, res) => {
     try {
+      res.__aceptaGzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
       aplicarCors(req, res, env);
       if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
       const url = new URL(req.url, 'http://localhost');
@@ -2824,6 +2830,11 @@ function crearServidor(opciones) {
            solo se ve con sesion de admin en /api/admin/salud. */
         return responder(res, 200, {
           ok: true, servicio: 'Nexgile + VIGIA', version: VERSION, hora: ahora(),
+          supabase: {
+            baseDatos: almacen.tipo || 'local',
+            storage: supabaseStorageConfigurado(env),
+            bucket: String(env.SUPABASE_STORAGE_BUCKET || 'vigia-archivos')
+          },
           motores: {
             java: fs.existsSync(RUTA_MOTOR_JAVA),
             cpp: fs.existsSync(RUTA_MOTOR_CPP),
