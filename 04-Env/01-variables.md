@@ -15,6 +15,8 @@ el HTML, en GitHub ni en el frontend.
 | ADMIN_SESSION_SECRET | Si | Firma interna de la sesion del admin; no se escribe en pantalla |
 | ADMIN_EMAILS | No | Correos Supabase autorizados a entrar tambien al admin |
 | CORS_ORIGINS | No | Solo si la publica se hospeda en otro dominio |
+| VIGIA_TRUST_PROXY | No | true en Render para leer la IP real del cliente detras del proxy y aplicar limites por IP |
+| PUBLIC_BASE_URL | No | URL publica de VIGIA, por ejemplo https://tu-servicio.onrender.com; se usa para el regreso de PayPal |
 | PAYPAL_CLIENT_ID | Para cobrar | Client ID de tu app en developer.paypal.com |
 | PAYPAL_CLIENT_SECRET | Para cobrar | Secret de tu app PayPal; nunca va en el HTML |
 | PAYPAL_MODE | No | sandbox para pruebas, live para cobro real |

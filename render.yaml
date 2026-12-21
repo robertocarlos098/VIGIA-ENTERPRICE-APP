@@ -39,6 +39,10 @@ services:
         value: "true"
       - key: CORS_ORIGINS
         sync: false
+      - key: VIGIA_TRUST_PROXY
+        value: "true"
+      - key: PUBLIC_BASE_URL
+        sync: false
       - key: DB_POOL_MAX
         value: "12"
       - key: VIGIA_FOTO_SECRET

@@ -255,6 +255,19 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
 /* Rendimiento: no pintar filas/fotos fuera de pantalla. */
 .actividad{content-visibility:auto;contain-intrinsic-size:auto 64px}
 .galeria figure{content-visibility:auto;contain-intrinsic-size:auto 190px}
+
+.adm-perfil{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.adm-perfil-avatar{width:56px;height:56px;flex:0 0 56px;border-radius:50%;background:linear-gradient(145deg,#0f2a4a,#1e3a5f);color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;background-size:cover;background-position:center}
+.adm-perfil-avatar.con-foto,.avatar.con-foto{color:transparent;background-size:cover;background-position:center}
+.adm-perfil-txt{flex:1;min-width:0}
+.adm-perfil-txt b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adm-perfil-txt span{color:var(--gris);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.adm-perfil-acciones{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.cab .avatar{width:40px;height:40px;flex:0 0 40px;margin-right:11px;font-size:15px}
+.cab .cab-txt{min-width:0}
+.cab .cab-txt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cab .cab-txt span{margin-left:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:640px){.adm-perfil{flex-wrap:wrap}.adm-perfil-acciones{width:100%;justify-content:flex-start}}
 </style>
 <script src="../03-Compartido/01-configuracion.js"></script>
 </head>
@@ -352,7 +365,7 @@ var ICONOS = {
 var MENU = [
  ['dashboard','Dashboard'],['proyectos','Proyectos'],['bitacora','Bitácora'],
  ['inventario','Inventario'],['equipos','Equipos'],['personal','Personal'],
- ['reportes','Reportes'],['configuracion','Configuración']
+ ['reportes','Reportes'],['configuracion','Ajustes']
 ];
 
 var ICONO={
@@ -574,16 +587,95 @@ function pintarNotificaciones(){
    }else{vista='bitacora';pintar()}
   }});
 }
+
+var fotoAdmin = '';
+try{ fotoAdmin = localStorage.getItem('vigia_admin_foto') || ''; }catch(e){}
+var fotoAdminPedida = false;
+function detalleAdmin(){
+  if(sesionInfo.usuario && String(sesionInfo.usuario).indexOf('@')>=0){
+    return String(sesionInfo.usuario);
+  }
+  return 'Administrador · sesión activa'+
+    (sesionInfo.expiraEn?' hasta '+String(sesionInfo.expiraEn).slice(0,16).replace('T',' '):'');
+}
+function inicialAdmin(){
+  return String(sesionInfo.usuario||'A').trim().charAt(0).toUpperCase()||'A';
+}
+async function cargarFotoAdmin(){
+  if(fotoAdminPedida || !token) return;
+  fotoAdminPedida = true;
+  try{
+    var j = await pedir('/api/admin/acciones',{method:'POST',
+      body:JSON.stringify({action:'records.get',
+        args:{collection:'nexgile_profile',id:'admin'}})});
+    var v = (j.data && j.data.value) || j.value || {};
+    if(v.foto && v.foto !== fotoAdmin){
+      fotoAdmin = v.foto;
+      try{ localStorage.setItem('vigia_admin_foto',fotoAdmin); }catch(e){}
+      firmaUsuarioPintada = '';
+      pintarMenuUsuario();
+      if(vista==='configuracion') pintar();
+    }
+  }catch(e){}
+}
+async function guardarFotoAdmin(foto){
+  fotoAdmin = foto || '';
+  try{
+    if(fotoAdmin) localStorage.setItem('vigia_admin_foto',fotoAdmin);
+    else localStorage.removeItem('vigia_admin_foto');
+  }catch(e){}
+  firmaUsuarioPintada = '';
+  pintarMenuUsuario();
+  if(vista==='configuracion') pintar();
+  try{
+    await guardar('nexgile_profile','admin',{id:'admin',
+      usuario:sesionInfo.usuario,foto:fotoAdmin,
+      actualizadoEn:new Date().toISOString()});
+    aviso(fotoAdmin?'Foto de perfil guardada.':'Foto de perfil quitada.');
+  }catch(e){
+    aviso('Foto guardada en este equipo.');
+  }
+}
+function procesarFotoAdmin(archivo){
+  if(!archivo) return;
+  var url = URL.createObjectURL(archivo);
+  var img = new Image();
+  img.onload = function(){
+    try{
+      var lado = Math.min(img.naturalWidth,img.naturalHeight);
+      var lienzo = document.createElement('canvas');
+      lienzo.width = 320; lienzo.height = 320;
+      var ctx = lienzo.getContext('2d');
+      ctx.drawImage(img,(img.naturalWidth-lado)/2,(img.naturalHeight-lado)/2,
+        lado,lado,0,0,320,320);
+      guardarFotoAdmin(lienzo.toDataURL('image/jpeg',0.85));
+    }catch(e){ aviso('No se pudo usar esa foto.'); }
+    URL.revokeObjectURL(url);
+  };
+  img.onerror = function(){
+    URL.revokeObjectURL(url);
+    aviso('No se pudo usar esa foto.');
+  };
+  img.src = url;
+}
 function pintarMenuUsuario(){
- var firma=String(sesionInfo.usuario||'')+'|'+String(sesionInfo.expiraEn||'');
+ cargarFotoAdmin();
+ var firma=String(sesionInfo.usuario||'')+'|'+String(sesionInfo.expiraEn||'')+'|'+
+  String(fotoAdmin||'').length+'|'+String(fotoAdmin||'').slice(0,40);
  if(firmaUsuarioPintada===firma&&document.getElementById('menu-usuario').innerHTML)return;
  firmaUsuarioPintada=firma;
  document.getElementById('nombre-usuario').textContent=sesionInfo.usuario;
- document.getElementById('avatar-usuario').textContent=String(sesionInfo.usuario||'A').charAt(0).toUpperCase();
+ var avatar=document.getElementById('avatar-usuario');
+ avatar.textContent=inicialAdmin();
+ avatar.classList.toggle('con-foto',!!fotoAdmin);
+ avatar.style.backgroundImage=fotoAdmin?'url("'+fotoAdmin+'")':'';
  document.getElementById('menu-usuario').innerHTML=
-  '<div class="cab"><b>'+esc(sesionInfo.usuario)+'</b><span>Administrador · sesión activa'+
-  (sesionInfo.expiraEn?' hasta '+esc(String(sesionInfo.expiraEn).slice(0,16).replace('T',' ')):'')+'</span></div>'+
-  '<button id="mu-config">Configuración</button>'+
+  '<div class="cab"><div class="avatar'+(fotoAdmin?' con-foto':'')+'"'+
+  (fotoAdmin?' style="background-image:url(&quot;'+esc(fotoAdmin)+'&quot;)"':'')+'>'+
+  esc(inicialAdmin())+'</div>'+
+  '<div class="cab-txt"><b>'+esc(sesionInfo.usuario)+'</b><span>'+
+  esc(detalleAdmin())+'</span></div></div>'+
+  '<button id="mu-config">Ajustes</button>'+
   '<button id="mu-actualizar">Actualizar datos</button>'+
   '<button id="mu-salir">Cerrar Sesión</button>';
  document.getElementById('mu-config').onclick=function(){cerrarFlotantes();vista='configuracion';pintar()};
@@ -918,6 +1010,151 @@ function llaveApi(nombre,ok){
  return '<div class="llave"><code title="'+nombre+'">'+nombre+'</code>'+
   badgeEstado(ok?'Configurada':'Falta')+'</div>';
 }
+
+var migrandoFotos=false;
+function configSupabaseMigracion(){
+ var c=window.VIGIA_CONFIG||{};
+ return {url:String(c.supabaseUrl||'').replace(/\/+$/,''),
+  anon:String(c.supabaseAnonKey||c.supabasePublishableKey||'')};
+}
+function olvidarTokenSupabaseMigracion(){
+ try{
+  sessionStorage.removeItem('vigia_supabase_token');
+  sessionStorage.removeItem('vigia_supabase_token_vence');
+ }catch(e){}
+}
+function tokenSupabaseMigracion(){
+ try{
+  var t=sessionStorage.getItem('vigia_supabase_token')||'';
+  var vence=Number(sessionStorage.getItem('vigia_supabase_token_vence')||0);
+  if(t&&vence>Date.now()+30000)return t;
+ }catch(e){}
+ olvidarTokenSupabaseMigracion();
+ return '';
+}
+function guardarTokenSupabaseMigracion(t,segundos){
+ try{
+  var seg=Math.max(60,Number(segundos||3600));
+  sessionStorage.setItem('vigia_supabase_token',t);
+  sessionStorage.setItem('vigia_supabase_token_vence',String(Date.now()+seg*1000));
+ }catch(e){}
+}
+function estadoMigracionFotos(texto){
+ var el=document.getElementById('estado-migracion-fotos');
+ if(el)el.textContent=texto;
+}
+async function rpcSupabaseMigracion(nombre,cuerpo){
+ var cfg=configSupabaseMigracion(),t=tokenSupabaseMigracion();
+ if(!cfg.url||!cfg.anon)throw new Error('Falta la configuración de Supabase.');
+ if(!t)throw new Error('Falta la sesión de Google para migrar.');
+ var r=await fetch(cfg.url+'/rest/v1/rpc/'+nombre,{method:'POST',
+  headers:{apikey:cfg.anon,Authorization:'Bearer '+t,'Content-Type':'application/json'},
+  body:JSON.stringify(cuerpo||{})});
+ var j=await r.json().catch(function(){return{}});
+ if(r.status===401){
+  olvidarTokenSupabaseMigracion();
+  throw new Error('La sesión de Google venció. Toca Migrar otra vez.');
+ }
+ if(!r.ok)throw new Error(j.message||j.error||j.details||('Error de Supabase '+r.status));
+ return j;
+}
+function segmentoRutaMigracion(valor,respaldo){
+ var x=String(valor||'').trim().replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'');
+ return x||respaldo;
+}
+function extensionFotoMigracion(f){
+ var mime=String(f.mime||'').toLowerCase();
+ var mapa={'image/jpeg':'jpg','image/jpg':'jpg','image/png':'png','image/webp':'webp',
+  'image/heic':'heic','image/heif':'heif','image/gif':'gif','application/pdf':'pdf'};
+ if(mapa[mime])return mapa[mime];
+ var m=String(f.nombre||'').match(/\.([A-Za-z0-9]{2,5})$/);
+ return m?m[1].toLowerCase():'jpg';
+}
+function blobBase64Migracion(base64,mime){
+ var bin=atob(String(base64||'')),partes=[];
+ for(var i=0;i<bin.length;i+=32768){
+  var trozo=bin.slice(i,i+32768),bytes=new Uint8Array(trozo.length);
+  for(var j=0;j<trozo.length;j++)bytes[j]=trozo.charCodeAt(j);
+  partes.push(bytes);
+ }
+ return new Blob(partes,{type:mime||'application/octet-stream'});
+}
+async function subirFotoStorageMigracion(ruta,blob,mime){
+ var cfg=configSupabaseMigracion(),t=tokenSupabaseMigracion();
+ var destino=cfg.url+'/storage/v1/object/vigia-archivos/'+
+  ruta.split('/').map(function(x){return encodeURIComponent(x)}).join('/');
+ var r=await fetch(destino,{method:'POST',
+  headers:{apikey:cfg.anon,Authorization:'Bearer '+t,
+   'Content-Type':mime||'application/octet-stream','x-upsert':'false'},
+  body:blob});
+ if(r.ok)return;
+ var j=await r.json().catch(function(){return{}});
+ var msg=String(j.message||j.error||j.statusCode||'');
+ if(r.status===409||/duplicate|already exists/i.test(msg))return;
+ if(r.status===401){
+  olvidarTokenSupabaseMigracion();
+  throw new Error('La sesión de Google venció. Toca Migrar otra vez.');
+ }
+ throw new Error(msg||('No se pudo subir a Storage ('+r.status+').'));
+}
+async function migrarFotosViejas(btn,yaConfirmado){
+ if(migrandoFotos)return;
+ var cfg=configSupabaseMigracion();
+ if(!cfg.url||!cfg.anon){
+  estadoMigracionFotos('Falta la configuración de Supabase en 03-Compartido.');
+  aviso('Falta la configuración de Supabase.');
+  return;
+ }
+ if(!tokenSupabaseMigracion()){
+  try{sessionStorage.setItem('vigia_migrar_fotos_tras_google','1')}catch(e){}
+  estadoMigracionFotos('Confirmando tu cuenta Google admin para migrar…');
+  aviso('Confirma tu cuenta Google admin y la migración continúa sola.');
+  if(window.vigiaEntrarConGoogle)window.vigiaEntrarConGoogle();
+  else estadoMigracionFotos('Cierra sesión y entra con Google, luego toca Migrar otra vez.');
+  return;
+ }
+ if(!yaConfirmado&&!confirm('¿Migrar las fotos viejas a Storage? Va una por una y no limpia la tabla hasta confirmar cada archivo.'))return;
+ migrandoFotos=true;
+ var textoBtn=btn?btn.textContent:'';
+ if(btn){btn.disabled=true;btn.textContent='Migrando…';}
+ var hechas=0;
+ try{
+  estadoMigracionFotos('Revisando tu perfil admin…');
+  var perfil=await rpcSupabaseMigracion('vigia_mi_perfil',{});
+  var p=Array.isArray(perfil)?perfil[0]:perfil;
+  if(p&&p.rol&&p.rol!=='admin')throw new Error('Esta cuenta Google no es admin en Supabase.');
+  estadoMigracionFotos('Revisando fotos pendientes…');
+  while(hechas<200){
+   var filas=await rpcSupabaseMigracion('vigia_foto_pendiente_para_migrar',{});
+   if(!filas||!filas.length)break;
+   var f=filas[0];
+   if(!f.datos_base64)throw new Error('Una foto pendiente vino sin contenido.');
+   var usuario=String(f.usuario_id||'').trim();
+   if(!/^[A-Za-z0-9-]+$/.test(usuario))throw new Error('Una foto pendiente no tiene usuario válido.');
+   var ruta=usuario+'/'+segmentoRutaMigracion(f.obra_id,'sin-obra')+'/'+
+    segmentoRutaMigracion(f.id,'foto')+'.'+extensionFotoMigracion(f);
+   estadoMigracionFotos('Migrando '+(hechas+1)+': '+(f.nombre||f.id||'foto'));
+   var blob=blobBase64Migracion(f.datos_base64,f.mime);
+   await subirFotoStorageMigracion(ruta,blob,f.mime);
+   var marca=await rpcSupabaseMigracion('vigia_marcar_foto_migrada',
+    {p_id:f.id,p_bucket:'vigia-archivos',p_storage_path:ruta});
+   if(!marca||marca.ok!==true)throw new Error('No se pudo marcar migrada: '+((marca&&marca.error)||'error desconocido'));
+   hechas++;
+   estadoMigracionFotos('Migradas: '+hechas+'. Revisando si quedan…');
+  }
+  estadoMigracionFotos(hechas?
+   ('Migración terminada: '+hechas+' foto(s) movida(s) a Storage. Ya no quedan pendientes.') :
+   'No quedan fotos viejas pendientes para esta cuenta Google.');
+  aviso(hechas?('Migración terminada: '+hechas+' foto(s).'):'No quedan fotos viejas pendientes.');
+ }catch(e){
+  estadoMigracionFotos('Se detuvo: '+e.message+' Las ya migradas quedan migradas; toca Migrar otra vez para continuar.');
+  aviso(e.message);
+ }finally{
+  migrandoFotos=false;
+  var b=document.getElementById('btn-migrar-fotos');
+  if(b){b.disabled=false;b.textContent=textoBtn||'Migrar fotos viejas';}
+ }
+}
 function vConfiguracion(){
  var enLinea=!!(salud&&salud.ok);
 
@@ -982,6 +1219,12 @@ function vConfiguracion(){
  '<button class="btn primario" id="btn-respaldo-descargar">Descargar respaldo</button>'+
  '<button class="btn" id="btn-respaldo-ahora">Crear copia ahora</button></div>'+
  '<p class="mini">Descarga el respaldo una vez por semana y guárdalo fuera de Render: esa copia es tu seguro si la base se pierde.</p></div>';
+ var tarjetaMigracion='<div class="caja"><h3>Fotos viejas a Storage</h3>'+
+  '<div class="actividad"><div><b>Migración segura</b><span>Sube una por una a vigia-archivos y limpia la tabla solo cuando el archivo ya existe.</span></div>'+
+  '<div style="margin-left:auto">'+badgeEstado('Pendiente')+'</div></div>'+
+  '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">'+
+  '<button class="btn primario" id="btn-migrar-fotos" type="button">Migrar fotos viejas</button></div>'+
+  '<p class="mini" id="estado-migracion-fotos" style="margin-top:10px">Listo para revisar pendientes.</p></div>';
  var llaves=(salud&&salud.llavesApi)||{};
  function okLlave(nombre,alt){return llaves[nombre]!==undefined?!!llaves[nombre]:!!alt}
  var entornoTxt=(salud&&salud.entorno)==='production'?'Producción':
@@ -1009,7 +1252,19 @@ function vConfiguracion(){
  llaveApi('PAYPAL_WEBHOOK_ID',okLlave('PAYPAL_WEBHOOK_ID',false))+
  '</div><p class="mini" style="margin-top:9px">Por seguridad aquí solo se ve si cada llave está configurada. '+
  'Los valores nunca se muestran en esta pantalla: se cambian en Render &gt; Environment, según 03-API-Keys.</p></div></div>';
- return encabezado('Configuración','Recibir pagos con tarjeta y PayPal, usuario, conexión, llaves de API y auditoría')+tarjetaCobro+tarjetaSistema+
+ var tarjetaPerfil='<div class="caja adm-perfil">'+
+  '<div class="adm-perfil-avatar'+(fotoAdmin?' con-foto':'')+'"'+
+  (fotoAdmin?' style="background-image:url(&quot;'+esc(fotoAdmin)+'&quot;)"':'')+'>'+
+  esc(inicialAdmin())+'</div>'+
+  '<div class="adm-perfil-txt"><b>'+esc(sesionInfo.usuario)+'</b><span>'+
+  esc(detalleAdmin())+'</span></div>'+
+  '<div class="adm-perfil-acciones">'+
+  '<button class="btn" id="adm-foto-cambiar" type="button">'+
+  (fotoAdmin?'Cambiar foto':'Agregar foto')+'</button>'+
+  (fotoAdmin?'<button class="btn" id="adm-foto-quitar" type="button">Quitar foto</button>':'')+
+  '<input type="file" id="adm-foto-input" accept="image/*" hidden>'+
+  '</div></div>';
+ return encabezado('Perfil','Ajustes del administrador · VIGIA 3.1.0 · Recibir pagos, usuario, conexión, llaves de API y auditoría')+tarjetaPerfil+tarjetaCobro+tarjetaSistema+
  '<div class="columnas"><div class="caja"><h3>Conexión Área Pública</h3>'+
  '<div class="actividad"><div><b>Servidor</b><span>'+(enLinea?'En línea':'Sin conexión')+'</span></div>'+
  '<div style="margin-left:auto">'+badgeEstado(enLinea?'Activo':'Incidencia')+'</div></div>'+
@@ -1022,7 +1277,7 @@ function vConfiguracion(){
  '<div class="actividad"><div><b>Proyectos desde la pública</b><span>'+(comunicacion?comunicacion.proyectosDesdePublica:0)+'</span></div></div>'+
  '<div class="actividad"><div><b>Última sincronización</b><span>'+esc((comunicacion&&comunicacion.ultimaSync)||'Sin datos todavía')+'</span></div></div>'+
  '<div style="margin-top:16px"><button class="btn primario" id="btn-recargar">Actualizar datos ahora</button></div></div>'+
- tarjetaRespaldo+
+ tarjetaRespaldo+tarjetaMigracion+
  '<div class="caja"><h3>Auditoría reciente</h3>'+
  (datos.auditoria.length?datos.auditoria.slice(0,8).map(function(a){var v=a.value;
   return '<div class="actividad"><div><b>'+esc(v.action||v.accion||'Actividad')+'</b><span>'+
@@ -1030,6 +1285,15 @@ function vConfiguracion(){
   :'<p class="vacio">Sin actividad registrada todavía.</p>')+'</div></div>';
 }
 function enlazar(){
+ var fotoInput=document.getElementById('adm-foto-input');
+ var fotoCambiar=document.getElementById('adm-foto-cambiar');
+ var fotoQuitar=document.getElementById('adm-foto-quitar');
+ if(fotoCambiar&&fotoInput)fotoCambiar.onclick=function(){fotoInput.click()};
+ if(fotoInput)fotoInput.onchange=function(){
+  procesarFotoAdmin(fotoInput.files&&fotoInput.files[0]);
+  fotoInput.value='';
+ };
+ if(fotoQuitar)fotoQuitar.onclick=function(){guardarFotoAdmin('')};
  if(relojServidor)clearInterval(relojServidor);
  var hs=document.getElementById('hora-servidor');
  if(hs){var tick=function(){hs.textContent=horaServidorTexto()};tick();relojServidor=setInterval(tick,1000)}
@@ -1055,6 +1319,8 @@ function enlazar(){
    return pedir('/api/admin/respaldo',{method:'POST',body:'{}'});
   },'Copia de respaldo creada en el servidor.');
  };
+ var bm=document.getElementById('btn-migrar-fotos');
+ if(bm)bm.onclick=function(){migrarFotosViejas(bm,false)};
  var gc=document.getElementById('guardar-cobro');
  if(gc)gc.onclick=function(){
   function plan(id){return {
@@ -1271,6 +1537,7 @@ function mostrarPanel(){
 }
 function cerrarSesionLocal(){
  token='';localStorage.removeItem('vigia_admin_token');sessionStorage.removeItem('vigia_admin_token');
+ olvidarTokenSupabaseMigracion();try{sessionStorage.removeItem('vigia_migrar_fotos_tras_google')}catch(e){}
  document.getElementById('panel').style.display='none';
  document.getElementById('login').style.display='flex';
 }
@@ -1349,7 +1616,7 @@ if(location.protocol==='file:'){
  errSuelto.style.display='block';
 }
 setInterval(function(){
- if(!token||document.hidden)return;
+ if(!token||document.hidden||migrandoFotos)return;
  var activo=document.activeElement;
  if(activo&&/INPUT|SELECT|TEXTAREA/.test(activo.tagName))return;
  if(document.getElementById('panel').style.display==='none')return;
@@ -1396,6 +1663,7 @@ setInterval(function(){
      .catch(function(){ errorLogin('No hay conexion con Supabase. Revisa tu internet.'); });
  }
  document.getElementById('login-google').onclick=function(){ entrarConProveedor('google'); };
+ window.vigiaEntrarConGoogle=function(){ entrarConProveedor('google'); };
  document.getElementById('login-apple').onclick=function(){ entrarConProveedor('apple'); };
  var retorno=new URLSearchParams(String(location.hash||'').replace(/^#/,''));
  if(retorno.get('access_token') || retorno.get('error')){
@@ -1412,8 +1680,21 @@ setInterval(function(){
        token=j.token;
        if(document.getElementById('mantener').checked)localStorage.setItem('vigia_admin_token',token);
        else sessionStorage.setItem('vigia_admin_token',token);
+       guardarTokenSupabaseMigracion(acceso,retorno.get('expires_in'));
+       var seguirMigracion=false;
+       try{
+         seguirMigracion=sessionStorage.getItem('vigia_migrar_fotos_tras_google')==='1';
+         sessionStorage.removeItem('vigia_migrar_fotos_tras_google');
+       }catch(e){}
        sesionInfo={usuario:j.usuario||'Administrador',expiraEn:j.expiraEn||null};
-       mostrarPanel();return cargar();
+       if(seguirMigracion)vista='configuracion';
+       mostrarPanel();
+       return cargar().then(function(){
+         if(seguirMigracion){
+           vista='configuracion';pintar();
+           migrarFotosViejas(document.getElementById('btn-migrar-fotos'),true);
+         }
+       });
      }); })
      .catch(function(e){ errorLogin(e.message); });
  }

@@ -105,4 +105,4 @@ desplegar una app a medias.
   con {"resistenciaDiseno":210,"roturas":[{"edadDias":28,"resistencia":225}]}.
 
 Las tres rutas piden la sesion del cliente, igual que /api/estado.
-GET /api/salud dice en "motores" cuales estan disponibles.
+GET /api/salud publico solo confirma ok y version; el detalle de motores y llaves se ve con sesion admin en /api/admin/salud.

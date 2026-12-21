@@ -43,7 +43,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '2.5.13';
+const VERSION = '3.1.1';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -662,11 +662,19 @@ class AlmacenArchivo {
       this.guardar();
     });
   }
-  async listRecords(coleccion, limite) {
+  async listRecords(coleccion, limite, opciones) {
     const col = this.datos.records[coleccion] || {};
-    return Object.values(col)
+    const lista = Object.values(col)
       .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
       .slice(0, limite || 1000);
+    if (opciones && opciones.sinDatosRespaldo) {
+      return lista.map((r) => {
+        const valor = Object.assign({}, r.value || {});
+        delete valor.datosGzipBase64;
+        return Object.assign({}, r, { value: valor });
+      });
+    }
+    return lista;
   }
   async getRecord(coleccion, id) {
     const col = this.datos.records[coleccion] || {};
@@ -733,6 +741,14 @@ class AlmacenArchivo {
     };
   }
   async contarFotos() { return Object.keys(this.datos.fotos || {}).length; }
+  async contarFotosUsuario(usuarioId) {
+    return Object.values(this.datos.fotos || {})
+      .filter((f) => String(f.usuarioId) === String(usuarioId)).length;
+  }
+  async existeFoto(id, usuarioId) {
+    const f = (this.datos.fotos || {})[id];
+    return !!f && String(f.usuarioId) === String(usuarioId);
+  }
   async listFotos() {
     return Object.values(this.datos.fotos || {}).map((f) => ({
       id: f.id, usuarioId: f.usuarioId, obraId: f.obraId, nombre: f.nombre,
@@ -1011,9 +1027,15 @@ class AlmacenPostgres {
   filaRecord(f) {
     return f ? { id: f.id, collection: f.collection, value: f.value, origen: f.origen, created_at: f.created_at, updated_at: f.updated_at } : null;
   }
-  async listRecords(coleccion, limite) {
+  async listRecords(coleccion, limite, opciones) {
+    const ligero = !!(opciones && opciones.sinDatosRespaldo);
     const r = await this.pool.query(
-      'SELECT * FROM nexgile_records WHERE collection = $1 ORDER BY updated_at DESC LIMIT $2',
+      ligero
+        ? `SELECT id, collection, origen, created_at, updated_at,
+                  (value - 'datosGzipBase64') AS value
+             FROM nexgile_records WHERE collection = $1
+             ORDER BY updated_at DESC LIMIT $2`
+        : 'SELECT * FROM nexgile_records WHERE collection = $1 ORDER BY updated_at DESC LIMIT $2',
       [coleccion, limite || 1000]
     );
     return r.rows.map((f) => this.filaRecord(f));
@@ -1091,6 +1113,18 @@ class AlmacenPostgres {
   async contarFotos() {
     const r = await this.pool.query('SELECT COUNT(*)::int AS total FROM vigia_fotos');
     return numero(r.rows[0] && r.rows[0].total, 0);
+  }
+  async contarFotosUsuario(usuarioId) {
+    const r = await this.pool.query(
+      'SELECT COUNT(*)::int AS total FROM vigia_fotos WHERE usuario_id = $1',
+      [String(usuarioId)]);
+    return numero(r.rows[0] && r.rows[0].total, 0);
+  }
+  async existeFoto(id, usuarioId) {
+    const r = await this.pool.query(
+      'SELECT 1 FROM vigia_fotos WHERE id = $1 AND usuario_id = $2 LIMIT 1',
+      [String(id), String(usuarioId)]);
+    return r.rows.length > 0;
   }
   async listFotos() {
     const r = await this.pool.query('SELECT * FROM vigia_fotos ORDER BY creado_en');
@@ -1971,30 +2005,42 @@ function ejecutarMotor(comando, argumentos, datos, nombre) {
             'El motor ' + nombre + ' devolvio una respuesta no valida.'));
         }
       });
-    hijo.stdin.end(JSON.stringify(datos || {}));
+    hijo.on('error', () => {});
+    if (hijo.stdin) {
+      hijo.stdin.on('error', () => {});
+      hijo.stdin.end(JSON.stringify(datos || {}));
+    }
   });
 }
 
 
 function responder(res, status, datos, headers) {
   const esBinario = Buffer.isBuffer(datos);
-  let cuerpo = esBinario || typeof datos === 'string' ? datos : JSON.stringify(datos);
-  let cabeceras = headers || {};
-  /* Estado y vista del cliente comprimidos: menos espera, menos freeze. */
+  const cuerpo = esBinario || typeof datos === 'string' ? datos : JSON.stringify(datos);
+  const cabeceras = headers || {};
+  const enviar = (contenido, extra) => {
+    if (res.writableEnded || res.destroyed) return;
+    res.writeHead(status, Object.assign({
+      'Content-Type': esBinario ? ((headers && headers['Content-Type']) || 'application/octet-stream') : (typeof datos === 'string' ? 'text/html; charset=utf-8' : 'application/json; charset=utf-8'),
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'X-Frame-Options': 'SAMEORIGIN',
+      'Permissions-Policy': 'geolocation=(self), camera=(self), microphone=()'
+    }, cabeceras, extra || {}));
+    res.end(contenido);
+  };
+  /* Estado y vista del cliente comprimidos sin bloquear el servidor:
+     gzip asincrono; si falla o el cliente se fue, sale sin comprimir. */
   if (!esBinario && res.__aceptaGzip && cuerpo.length > 2048 && !cabeceras['Content-Encoding']) {
-    cuerpo = zlib.gzipSync(Buffer.from(cuerpo, 'utf8'), { level: 6 });
-    cabeceras = Object.assign({}, cabeceras,
-      { 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' });
+    zlib.gzip(Buffer.from(cuerpo, 'utf8'), { level: 6 }, (error, comprimido) => {
+      if (error || !comprimido) return enviar(cuerpo);
+      return enviar(comprimido, { 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' });
+    });
+    return res;
   }
-  res.writeHead(status, Object.assign({
-    'Content-Type': esBinario ? ((headers && headers['Content-Type']) || 'application/octet-stream') : (typeof datos === 'string' ? 'text/html; charset=utf-8' : 'application/json; charset=utf-8'),
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'X-Frame-Options': 'SAMEORIGIN',
-    'Permissions-Policy': 'geolocation=(self), camera=(self), microphone=()'
-  }, cabeceras));
-  res.end(cuerpo);
+  enviar(cuerpo);
+  return res;
 }
 
 function aplicarCors(req, res, env) {
@@ -2007,7 +2053,7 @@ function aplicarCors(req, res, env) {
   if (permitidos.includes(origen) || esLocal) {
     res.setHeader('Access-Control-Allow-Origin', origen);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Vigia-Version, X-Vigia-Dispositivo, X-Vigia-Usuario, X-Vigia-Nombre, X-Admin-Key, X-Admin-Session');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Vigia-Version, X-Vigia-Dispositivo, X-Vigia-Usuario, X-Vigia-Nombre, X-Vigia-Borrado-Total, X-Admin-Key, X-Admin-Session');
     res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, POST, DELETE, OPTIONS');
   }
 }
@@ -2020,6 +2066,15 @@ function leerHtml(ruta) {
   const html = fs.readFileSync(ruta, 'utf8');
   cacheHtml[ruta] = { mtime: stat.mtimeMs, html };
   return html;
+}
+const cacheArchivos = {};
+function leerArchivoCache(ruta) {
+  const stat = fs.statSync(ruta);
+  const enCache = cacheArchivos[ruta];
+  if (enCache && enCache.mtime === stat.mtimeMs) return enCache.buffer;
+  const buffer = fs.readFileSync(ruta);
+  cacheArchivos[ruta] = { mtime: stat.mtimeMs, buffer };
+  return buffer;
 }
 /* HTML comprimido y con ETag: la app pesa mas de 2 MB; sin esto cada
    visita la descargaba entera sin comprimir y se sentia frizada.
@@ -2220,6 +2275,13 @@ function configCobroPublica(env, config) {
 async function activarAlquilerPagado(almacen, pago, usuario, proveedor, ordenId) {
   const previoCliente = await almacen.getRecord('nexgile_clients', pago.clienteId);
   const clientePrevio = previoCliente ? previoCliente.value : {};
+  /* Idempotente: reintentar el mismo pago ya activado no suma dias otra
+     vez; y si el pago quedo Completado pero la activacion fallo antes,
+     el reintento entra aqui y activa sin cobrar de nuevo. */
+  if (clientePrevio.ultimoPago && String(clientePrevio.ultimoPago.id) === String(pago.id) &&
+      clientePrevio.expiry) {
+    return String(clientePrevio.expiry).slice(0, 10);
+  }
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
   const vencimientoPrevio = clientePrevio.expiry
     ? new Date(clientePrevio.expiry + 'T00:00:00') : null;
@@ -2239,7 +2301,8 @@ async function activarAlquilerPagado(almacen, pago, usuario, proveedor, ordenId)
     ultimoPago: {
       id: pago.id, proveedor: proveedor || pago.proveedor || 'PayPal',
       monto: pago.monto, moneda: pago.moneda,
-      fecha: pago.completadoEn || ahora(), ordenId: ordenId || undefined
+      fecha: pago.completadoEn || ahora(),
+      ordenId: ordenId || (clientePrevio.ultimoPago && clientePrevio.ultimoPago.ordenId) || undefined
     }
   });
   await almacen.upsertRecord('nexgile_clients', pago.clienteId, cliente, 'publica');
@@ -2273,7 +2336,10 @@ async function datosRespaldo(almacen) {
 }
 async function crearRespaldo(almacen, origen) {
   const { datos, resumen } = await datosRespaldo(almacen);
-  const comprimido = zlib.gzipSync(Buffer.from(JSON.stringify(datos), 'utf8')).toString('base64');
+  const comprimido = (await new Promise((resolve, reject) => {
+    zlib.gzip(Buffer.from(JSON.stringify(datos), 'utf8'), { level: 6 },
+      (error, buffer) => (error ? reject(error) : resolve(buffer)));
+  })).toString('base64');
   const id = 'RESP-' + ahora().replace(/[-:T]/g, '').slice(0, 14) + '-' +
     crypto.randomUUID().slice(0, 6).toUpperCase();
   resumen.bytesComprimidos = Buffer.byteLength(comprimido);
@@ -2282,7 +2348,7 @@ async function crearRespaldo(almacen, origen) {
     resumen, datosGzipBase64: comprimido
   }, 'privada');
   /* Se guardan solo las ultimas 3 copias para no llenar la base. */
-  const previos = await almacen.listRecords('nexgile_respaldos', 50);
+  const previos = await almacen.listRecords('nexgile_respaldos', 50, { sinDatosRespaldo: true });
   for (const extra of previos.slice(3)) {
     await almacen.deleteRecord('nexgile_respaldos', extra.id).catch(() => {});
   }
@@ -2292,7 +2358,7 @@ function programarRespaldos(almacen, env) {
   if (String(env.RESPALDO_AUTOMATICO || '').toLowerCase() === 'false') return;
   const revisar = async () => {
     try {
-      const ultimos = await almacen.listRecords('nexgile_respaldos', 1);
+      const ultimos = await almacen.listRecords('nexgile_respaldos', 1, { sinDatosRespaldo: true });
       const ultimo = ultimos[0] && ultimos[0].value && ultimos[0].value.creadoEn;
       if (!ultimo || Date.now() - new Date(ultimo).getTime() > 24 * 3600000) {
         await crearRespaldo(almacen, 'automatico');
@@ -2406,7 +2472,14 @@ function paginaCliente(obra, entradas, expiraEn, volver) {
     const u = typeof a === 'string' ? a : ((a && (a.url || a.datos || a.src)) || '');
     return /^\/api\/(fotos|archivos)\//.test(u) ? u : '';
   };
-  const fotos = lista(obra.fotos).filter((f) => f && adjuntoUrl(f.src)).slice(-60).reverse();
+  const esPdfAdjunto = (a) => {
+    const u = adjuntoUrl(a);
+    const tipo = String((a && (a.tipo || a.mime)) || '').toLowerCase();
+    const nombre = String((a && a.nombre) || '').toLowerCase();
+    return u.startsWith('/api/archivos/') || tipo === 'application/pdf' || nombre.endsWith('.pdf');
+  };
+  const fotos = lista(obra.fotos)
+    .filter((f) => f && adjuntoUrl(f.src) && !esPdfAdjunto(f)).slice(-60).reverse();
   const bitacora = lista(entradas)
     .filter((x) => x && String(x.obra || '') === String(obra.id))
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 100);
@@ -2414,8 +2487,14 @@ function paginaCliente(obra, entradas, expiraEn, volver) {
     ? '<section><h2>' + titulo + '</h2>' + cuerpo + '</section>' : '';
   const adjuntoHtml = (a) => {
     const u = adjuntoUrl(a);
-    return u ? '<div class="adj"><a href="' + escaparHtml(u) + '" target="_blank" rel="noopener">' +
-      '<img src="' + escaparHtml(u) + '" alt="Foto adjunta" loading="lazy"></a></div>' : '';
+    if (!u) return '';
+    if (esPdfAdjunto(a)) {
+      const nombre = (a && a.nombre) || 'Documento PDF';
+      return '<div class="adj"><a href="' + escaparHtml(u) + '" target="_blank" rel="noopener">' +
+        'Ver documento: ' + escaparHtml(nombre) + '</a></div>';
+    }
+    return '<div class="adj"><a href="' + escaparHtml(u) + '" target="_blank" rel="noopener">' +
+      '<img src="' + escaparHtml(u) + '" alt="Foto adjunta" loading="lazy"></a></div>';
   };
   const item = (titulo, meta, cuerpo, adj) =>
     '<div class="item">' + (titulo ? '<b>' + escaparHtml(titulo) + '</b> ' : '') +
@@ -2492,11 +2571,11 @@ function paginaCliente(obra, entradas, expiraEn, volver) {
         escaparHtml(x.act) + '</div>' + adjuntoHtml(x.adjunto) + '</div>';
     }).join('') : '') +
     seccion('Evidencias de estado', evidencias.length ? evidencias.map((x) =>
-      item(x.estado || 'Evidencia', x.fecha ? fechaCliente(x.fecha) : '', x.texto, x.foto)).join('') : '') +
+      item(x.estado || 'Evidencia', x.fecha ? fechaCliente(x.fecha) : '', x.texto, x.adjunto || x.foto)).join('') : '') +
     seccion('Seguridad y cierres', seguridad.length ? seguridad.map((x) =>
       item(x.tipo || 'Seguridad',
         [x.estado, x.calle, x.fecha ? fechaCliente(x.fecha) : ''].filter(Boolean).join(' · '),
-        x.descripcion, x.foto)).join('') : '') +
+        x.descripcion, x.adjunto || x.foto)).join('') : '') +
     seccion('Ensayos de calidad', ensayos.length ? ensayos.map((x) =>
       '<div class="item"><span class="pill" style="background:' + (x.cumple ? '#15803d' : '#b91c1c') +
       '">' + (x.cumple ? 'Cumple' : 'No cumple') + '</span> <b>' + escaparHtml(x.tipo) + '</b>' +
@@ -2576,8 +2655,18 @@ function crearServidor(opciones) {
   programarRespaldos(almacen, env);
 
   const golpes = new Map();
+  function ipCliente(req) {
+    const confiarProxy = String(env.VIGIA_TRUST_PROXY || '').toLowerCase() === 'true' ||
+      !!env.RENDER;
+    if (confiarProxy) {
+      const reenviada = String(req.headers['x-forwarded-for'] || '')
+        .split(',')[0].trim();
+      if (/^[0-9a-fA-F:.]{3,64}$/.test(reenviada)) return reenviada;
+    }
+    return String(req.socket && req.socket.remoteAddress || '');
+  }
   function limitar(req, clave, maximo) {
-    const ip = String(req.socket && req.socket.remoteAddress || '');
+    const ip = ipCliente(req);
     const llave = ip + '|' + clave;
     const ahoraMs = Date.now();
     const lista = (golpes.get(llave) || []).filter((t) => ahoraMs - t < 60000);
@@ -2596,7 +2685,7 @@ function crearServidor(opciones) {
     // Con Supabase configurado, la publica exige su sesion real. La
     // identidad por dispositivo queda solo para desarrollo local sin
     // Supabase, nunca como puerta alterna en produccion.
-    if (env.SUPABASE_URL && clavePublicaSupabase(env)) return validarToken(token);
+    if (env.SUPABASE_URL || clavePublicaSupabase(env) || claveSecretaSupabase(env)) return validarToken(token);
     const dispositivo = String(req.headers['x-vigia-dispositivo'] || '').trim();
     if (/^[A-Za-z0-9-]{16,80}$/.test(dispositivo)) {
       limitar(req, dispositivo);
@@ -2686,8 +2775,17 @@ function crearServidor(opciones) {
     } catch (e) {
       throw new ErrorHttp(502, 'No se pudo verificar la cuenta con Supabase.');
     }
-    const correo = String(respuesta.datos && respuesta.datos.email || '').toLowerCase();
-    if (respuesta.status !== 200 || !correo) {
+    const datosUsuario = respuesta.datos || {};
+    const correo = String(datosUsuario.email || '').toLowerCase();
+    const meta = datosUsuario.app_metadata || {};
+    const proveedores = []
+      .concat(meta.provider || [], meta.providers || [],
+        (Array.isArray(datosUsuario.identities) ? datosUsuario.identities : [])
+          .map((identidad) => identidad && identidad.provider))
+      .map((proveedor) => String(proveedor || '').toLowerCase());
+    const proveedorOAuth = proveedores.includes('google') || proveedores.includes('apple');
+    const correoConfirmado = !!(datosUsuario.email_confirmed_at || datosUsuario.confirmed_at);
+    if (respuesta.status !== 200 || !correo || !proveedorOAuth || !correoConfirmado) {
       throw new ErrorHttp(401, 'La sesion de Google o Apple no es valida. Inicia sesion de nuevo.');
     }
     if (!correosAdmin(env).includes(correo)) {
@@ -2744,6 +2842,7 @@ function crearServidor(opciones) {
       if (!esObjeto(valor)) throw new ErrorHttp(400, 'value debe ser un objeto.');
       let id = String(cuerpo.id || valor.id || '');
       if (!id) id = COLECCIONES_SINGLETON.has(coleccion) ? 'main' : 'rec-' + crypto.randomUUID();
+      valor = Object.assign({}, valor, { id });
       const previo = await almacen.getRecord(coleccion, id);
       let registro;
       if (coleccion === 'nexgile_documents' && esArchivoEnEstado(valor.src)) {
@@ -2829,17 +2928,7 @@ function crearServidor(opciones) {
         /* Publica y minima: el detalle de la base y la configuracion
            solo se ve con sesion de admin en /api/admin/salud. */
         return responder(res, 200, {
-          ok: true, servicio: 'Nexgile + VIGIA', version: VERSION, hora: ahora(),
-          supabase: {
-            baseDatos: almacen.tipo || 'local',
-            storage: supabaseStorageConfigurado(env),
-            bucket: String(env.SUPABASE_STORAGE_BUCKET || 'vigia-archivos')
-          },
-          motores: {
-            java: fs.existsSync(RUTA_MOTOR_JAVA),
-            cpp: fs.existsSync(RUTA_MOTOR_CPP),
-            python: fs.existsSync(RUTA_MOTOR_PYTHON)
-          }
+          ok: true, servicio: 'Nexgile + VIGIA', version: VERSION, hora: ahora()
         });
       }
       if ((ruta === '/api/motor/presupuesto'
@@ -2933,7 +3022,15 @@ function crearServidor(opciones) {
           throw new ErrorHttp(400, 'Ese pago no es una transferencia bancaria.');
         }
         if (pago.estado === 'Completado') {
-          return responder(res, 200, { ok: true, yaEstaba: true, pago });
+          if (decision === 'rechazar') {
+            throw new ErrorHttp(409, 'Esa transferencia ya fue aprobada y completada.');
+          }
+          const vencimientoYa = await activarAlquilerPagado(
+            almacen, pago, null, 'Transferencia bancaria', '');
+          return responder(res, 200, {
+            ok: true, yaEstaba: true, pago,
+            alquiler: { plan: pago.plan, estado: 'Activo', vencimiento: vencimientoYa }
+          });
         }
         if (decision === 'rechazar') {
           const rechazado = Object.assign({}, pago, {
@@ -2981,7 +3078,7 @@ function crearServidor(opciones) {
       }
       if (ruta === '/api/admin/respaldos' && req.method === 'GET') {
         await exigirAdmin(req);
-        const lista = await almacen.listRecords('nexgile_respaldos', 10);
+        const lista = await almacen.listRecords('nexgile_respaldos', 10, { sinDatosRespaldo: true });
         return responder(res, 200, {
           ok: true,
           respaldos: lista.map((r) => ({
@@ -3017,12 +3114,12 @@ function crearServidor(opciones) {
       if (ruta === '/03-Compartido/manifest.webmanifest' ||
           ruta.endsWith('/03-Compartido/manifest.webmanifest')) {
         return responder(res, 200,
-          fs.readFileSync(path.join(RAIZ, '02-Frontend', '03-Compartido', 'manifest.webmanifest'), 'utf8'),
+          leerArchivoCache(path.join(RAIZ, '02-Frontend', '03-Compartido', 'manifest.webmanifest')),
           { 'Content-Type': 'application/manifest+json; charset=utf-8' });
       }
       if (ruta === '/service-worker.js') {
         return responder(res, 200,
-          fs.readFileSync(path.join(RAIZ, '02-Frontend', '03-Compartido', 'service-worker.js'), 'utf8'),
+          leerArchivoCache(path.join(RAIZ, '02-Frontend', '03-Compartido', 'service-worker.js')),
           { 'Content-Type': 'application/javascript; charset=utf-8', 'Service-Worker-Allowed': '/' });
       }
       if (ruta === '/03-Compartido/icon-192.png' || ruta === '/03-Compartido/icon-512.png' ||
@@ -3033,7 +3130,7 @@ function crearServidor(opciones) {
           : ruta.endsWith('logo-vigia.png') ? 'logo-vigia.png'
           : ruta.endsWith('512.png') ? 'icon-512.png' : 'icon-192.png';
         return responder(res, 200,
-          fs.readFileSync(path.join(RAIZ, '02-Frontend', '03-Compartido', icono)),
+          leerArchivoCache(path.join(RAIZ, '02-Frontend', '03-Compartido', icono)),
           { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
       }
 
@@ -3099,7 +3196,26 @@ function crearServidor(opciones) {
         const modo = paypalModo(env, config);
         const pagoId = 'PAY-' + crypto.randomUUID().slice(0, 8).toUpperCase();
         const clienteId = idCorto('CL', usuario.id);
-        const origen = String(req.headers.origin || ('https://' + String(req.headers.host || '')));
+        const origen = (() => {
+          const basePublica = String(env.PUBLIC_BASE_URL || env.APP_BASE_URL || '').trim();
+          const candidatos = [basePublica, String(req.headers.origin || '')];
+          const permitidos = String(env.CORS_ORIGINS || '').split(',')
+            .map((x) => x.trim()).filter(Boolean);
+          const hostPropio = String(req.headers.host || '').trim();
+          for (const candidato of candidatos) {
+            if (!candidato) continue;
+            try {
+              const u = new URL(candidato);
+              const esLocal = ['localhost', '127.0.0.1'].includes(u.hostname);
+              if ((u.protocol === 'https:' || (esLocal && u.protocol === 'http:')) &&
+                  (u.host === hostPropio || permitidos.includes(u.origin) || esLocal ||
+                   candidato === basePublica)) {
+                return u.origin;
+              }
+            } catch (e) { /* origen no valido: se usa el host propio */ }
+          }
+          return 'https://' + hostPropio;
+        })();
         const respuesta = await paypalPedir(env, modo, '/v2/checkout/orders', 'POST', {
           intent: 'CAPTURE',
           purchase_units: [{
@@ -3149,7 +3265,12 @@ function crearServidor(opciones) {
           throw new ErrorHttp(403, 'Esa orden pertenece a otra cuenta.');
         }
         if (pago.estado === 'Completado') {
-          return responder(res, 200, { ok: true, yaEstaba: true, pago });
+          const vencimientoYa = await activarAlquilerPagado(
+            almacen, pago, usuario, 'PayPal', ordenId);
+          return responder(res, 200, {
+            ok: true, yaEstaba: true, pago,
+            alquiler: { plan: pago.plan, estado: 'Activo', vencimiento: vencimientoYa }
+          });
         }
         if (!paypalConfigurado(env)) {
           throw new ErrorHttp(503, 'La pasarela de pago está en activación. Inténtalo más tarde.');
@@ -3165,6 +3286,13 @@ function crearServidor(opciones) {
         if (respuesta.status !== 200 && respuesta.status !== 201 ||
             datos.status !== 'COMPLETED' || !captura || captura.status !== 'COMPLETED') {
           throw new ErrorHttp(502, 'PayPal no completo el cobro. No se activo ningun alquiler.');
+        }
+        const referenciaCaptura = String(unidad.reference_id || unidad.invoice_id || '');
+        const customCaptura = String(unidad.custom_id || '');
+        if ((datos.id && String(datos.id) !== ordenId) ||
+            (referenciaCaptura && referenciaCaptura !== pago.id) ||
+            (customCaptura && !customCaptura.startsWith(pago.clienteId + '|' + pago.planId + '|'))) {
+          throw new ErrorHttp(502, 'La orden capturada por PayPal no coincide con el alquiler. Revisa el pago en PayPal.');
         }
         const montoCapturado = numero(captura.amount && captura.amount.value, 0);
         const monedaCapturada = String(captura.amount && captura.amount.currency_code || '');
@@ -3193,68 +3321,7 @@ function crearServidor(opciones) {
         });
       }
       if (ruta === '/api/pagos/transferencia/reportar' && req.method === 'POST') {
-    throw new ErrorHttp(410, 'La transferencia bancaria no esta disponible. Usa tarjeta o PayPal en Ajustes > Planes y pagos.');
-        const usuario = await usuarioPublico(req);
-        const cuerpo = await leerJson(req);
-        const config = await leerConfigCobro(almacen);
-        if (!config.activo) throw new ErrorHttp(503, 'El cobro esta desactivado en Configuracion.');
-        if (!config.bancos.length) {
-          throw new ErrorHttp(503, 'Todavia no hay cuentas bancarias configuradas para transferencia.');
-        }
-        const plan = PLANES_ALQUILER.find((x) => x.id === String(cuerpo.plan || '').toLowerCase());
-        if (!plan || plan.gratis) throw new ErrorHttp(400, 'Plan de alquiler no valido.');
-        const montoRD = config.planes[plan.id].precioVisibleRD;
-        if (!(montoRD > 0)) {
-          throw new ErrorHttp(503, 'El precio en pesos del plan ' + plan.nombre +
-            ' todavia no esta puesto en Configuracion > Cobro.');
-        }
-        const banco = config.bancos.find((b) => b.id === String(cuerpo.bancoId || '')) ||
-          config.bancos[0];
-        const referencia = texto(cuerpo.referencia, 80).trim();
-        const comprobante = String(cuerpo.comprobante || '');
-        if (!referencia && !comprobante) {
-          throw new ErrorHttp(400, 'Escribe el numero de referencia de la transferencia o sube el comprobante.');
-        }
-        if (comprobante.length > 6000000) {
-          throw new ErrorHttp(413, 'El comprobante es demasiado grande (maximo 4 MB).');
-        }
-        limitar(req, 'transferencia:' + usuario.id, 10);
-        const clienteId = idCorto('CL', usuario.id);
-        const pendiente = (await almacen.listRecords('nexgile_payments', 5000))
-          .map((x) => x.value)
-          .find((p) => p && String(p.usuarioId) === String(usuario.id) &&
-            p.planId === plan.id && /pendiente/i.test(String(p.estado || '')));
-        if (pendiente) {
-          return responder(res, 200, { ok: true, yaReportado: true, pago: pendiente });
-        }
-        const pagoId = 'TRF-' + crypto.randomUUID().slice(0, 8).toUpperCase();
-        let comprobanteUrl = '';
-        if (comprobante) {
-          const guardado = await guardarArchivo(almacen, env, usuario, {
-            datos: comprobante, nombre: 'comprobante-' + pagoId,
-            clave: 'comprobante:' + pagoId, obraId: ''
-          });
-          comprobanteUrl = guardado.url;
-        }
-        const pago = {
-          id: pagoId, proveedor: 'Transferencia bancaria',
-          estado: 'Pendiente de aprobacion', clienteId,
-          usuarioId: usuario.id, email: texto(usuario.email, 200),
-          nombre: texto(usuario.nombre, 160), plan: plan.nombre, planId: plan.id,
-          monto: montoRD, moneda: 'DOP', precioVisibleRD: montoRD,
-          dias: config.planes[plan.id].dias, fecha: ahora(),
-          banco: banco.banco, bancoId: banco.id, cuentaDestino: banco.numero,
-          referencia, comprobanteUrl
-        };
-        await almacen.upsertRecord('nexgile_payments', pagoId, pago, 'publica');
-        const auditId = 'AUD-' + crypto.randomUUID();
-        await almacen.upsertRecord('nexgile_audit', auditId, {
-          id: auditId, action: 'Transferencia reportada', module: 'Pagos',
-          detail: pago.plan + ' · RD$' + montoRD.toFixed(2) + ' · ' + banco.banco +
-            ' · ' + (pago.email || pago.nombre || clienteId),
-          by: texto(usuario.email || usuario.nombre, 160), time: ahora()
-        }, 'publica').catch(() => {});
-        return responder(res, 201, { ok: true, pago });
+        throw new ErrorHttp(410, 'La transferencia bancaria no esta disponible. Usa tarjeta o PayPal en Ajustes > Planes y pagos.');
       }
       if (ruta === '/api/pagos/paypal/webhook' && req.method === 'POST') {
         const evento = await leerJson(req);
@@ -3262,6 +3329,9 @@ function crearServidor(opciones) {
         const configWebhook = await leerConfigCobro(almacen);
         if (paypalModo(env, configWebhook) === 'live' && !webhookId) {
           throw new ErrorHttp(401, 'Webhook de PayPal sin configurar: falta configurar el webhook.');
+        }
+        if (webhookId && !paypalConfigurado(env)) {
+          throw new ErrorHttp(401, 'Webhook de PayPal sin verificar: faltan credenciales de PayPal.');
         }
         if (webhookId && paypalConfigurado(env)) {
           const verificacion = await paypalPedir(env, paypalModo(env, configWebhook),
@@ -3296,14 +3366,23 @@ function crearServidor(opciones) {
         }
         const acceso = await accesoCliente(almacen, usuario, true);
         if (!acceso.permitido) throw new ErrorHttp(403, mensajeAcceso(acceso));
-        const estadoActual = await almacen.getEstado(usuario.id).catch(() => null);
-        if (contarUsoEstado(estadoActual && estadoActual.estado).fotos >=
-            acceso.limites.fotos) {
-          throw new ErrorHttp(402, mensajeLimite(acceso,
-            { obras: 0, fotos: acceso.limites.fotos + 1 }));
+        const claveArchivo = texto(cuerpo.clave, 240) || crypto.randomUUID();
+        const archivoPrevio = parseArchivoDataUrl(cuerpo.datos);
+        const idPrevio = idArchivo(env, usuario.id, claveArchivo, archivoPrevio.buffer);
+        const yaGuardado = almacen.existeFoto
+          ? await almacen.existeFoto(idPrevio, usuario.id).catch(() => false) : false;
+        if (!yaGuardado) {
+          const estadoActual = await almacen.getEstado(usuario.id).catch(() => null);
+          const guardados = almacen.contarFotosUsuario
+            ? await almacen.contarFotosUsuario(usuario.id).catch(() => 0) : 0;
+          if (contarUsoEstado(estadoActual && estadoActual.estado).fotos >= acceso.limites.fotos ||
+              guardados >= acceso.limites.fotos + 100) {
+            throw new ErrorHttp(402, mensajeLimite(acceso,
+              { obras: 0, fotos: acceso.limites.fotos + 1 }));
+          }
         }
         const guardada = await guardarArchivo(almacen, env, usuario, {
-          clave: texto(cuerpo.clave, 240) || crypto.randomUUID(),
+          clave: claveArchivo,
           obraId: texto(cuerpo.obraId, 120),
           nombre: texto(cuerpo.nombre, 200),
           datos: cuerpo.datos

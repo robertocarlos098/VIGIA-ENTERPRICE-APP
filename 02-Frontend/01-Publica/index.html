@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- VIGIA 3.0.7 publica: idiomas, fecha y hora, tipo de letra, actualizacion y secciones de obra corregidas -->
+<!-- VIGIA 3.1.0 publica: idiomas, fecha y hora, tipo de letra, actualizacion y secciones de obra corregidas -->
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -1241,7 +1241,7 @@ body.dark #m-ajustes .set-row small{color:#9fb0c5}
 
 <!-- Modal ajustes -->
 <div class="modal" role="dialog" aria-modal="true" id="m-ajustes"><div class="mbox" style="max-width:600px">
-  <div class="mhead"><div><h3>Configuración</h3><p>VIGIA 3.0.7 · Un solo despliegue, sin botones duplicados y foto de perfil · Los cambios se guardan al momento.</p></div></div>
+  <div class="mhead"><div><h3>Perfil</h3><p>VIGIA 3.1.0 · Perfil como las apps de hoy · Los cambios se guardan al momento.</p></div></div>
   <form id="f-ajustes" class="vert">
 
     <section class="set-sec usuario-premium" id="vigia-usuario-ajustes"><h4>Usuario</h4>
@@ -7255,6 +7255,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       "Agregar lugar": "Add place",
       "Al quitar un lugar, las obras que lo usan conservan su zona escrita.": "When a place is removed, the projects that use it keep their written zone.",
       "Configuración": "Settings",
+      "Perfil": "Profile",
       "Los cambios se guardan en este navegador al momento.": "Changes are saved in this browser right away.",
       "Usuario": "User",
       "Nombre completo": "Full name",
@@ -7474,8 +7475,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return usuarioPrefs ? CLAVE_AJUSTES+':'+encodeURIComponent(usuarioPrefs) : null;
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
-  var VERSION_APP='3.0.7';
-  var NOTA_VERSION='Sin botón azul duplicado en toda la app: queda solo el despliegue. Sin color rojizo en los iconos. Foto de perfil discreta en Usuario, la elige cada usuario.';
+  var VERSION_APP='3.1.0';
+  var NOTA_VERSION='Admin con Ajustes, usuario, Perfil y foto como el área pública. Proyecto completo preparado para descargar y subir a GitHub.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
     idioma:'es', hora:'24', letra:'sora', tamano:'normal', altoContraste:false,
@@ -12432,6 +12433,10 @@ body.dark .btn-texto:hover{background:#172554}
 body.dark #m-ajustes .modulo-panel{background:transparent}
 .bitacora-ajustes-discretos .modulo-resumen{cursor:pointer}
 .ajustes-perfil-avatar.con-foto,#usuario-avatar.con-foto{background-size:cover;background-position:center;color:transparent!important}
+.head [data-act="ajustes"] .ic-btn{display:none}
+.head div [data-act="ajustes"]{padding:0 12px 0 7px!important}
+.ajustes-foto-usuario{width:30px;height:30px;flex:0 0 30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font:800 11px/1 "Sora",system-ui,sans-serif;background:linear-gradient(145deg,#0f2a4a,#1e3a5f);background-size:cover;background-position:center}
+.ajustes-foto-usuario.con-foto{color:transparent!important}
 #m-ajustes .usuario-resumen{display:none}
 #m-ajustes .set-row{font-size:12.5px;gap:10px}
 #m-ajustes .set-row small{font-size:11px}
@@ -12444,6 +12449,25 @@ body.dark #m-ajustes .modulo-panel{background:transparent}
   box-shadow:0 2px 10px rgba(15,42,74,.06)}
 .ajustes-perfil-item .ajustes-perfil{box-shadow:none;border-radius:0}
 .ajustes-perfil-item.abierto .ajustes-nav-flecha{transform:rotate(90deg)}
+/* Perfil como las apps de hoy: tarjeta, grupos y filas con valor. */
+#m-ajustes .mhead{text-align:center}
+#m-ajustes .mhead h3{font-size:17px}
+.ajustes-perfil{gap:14px;padding:14px}
+.ajustes-perfil-avatar{width:56px;height:56px;flex:0 0 56px;font-size:18px}
+.ajustes-perfil-txt b{font-size:16px}
+.ajustes-perfil-txt small{font-size:12.5px}
+.ajustes-perfil .ajustes-nav-flecha{display:none}
+.ajustes-grupo-tit{margin:0 2px;font-size:12.5px;font-weight:600;letter-spacing:0;color:#8a94a6;text-transform:none}
+.ajustes-nav-btn{min-height:50px;padding:8px 14px;font-size:13.5px;font-weight:600}
+.ajustes-nav-ico{width:24px;height:24px;flex:0 0 24px;border-radius:0;background:transparent;color:#111827}
+.ajustes-item.abierto .ajustes-nav-ico{background:transparent;color:#111827}
+#m-ajustes .ajustes-nav-ico .ico-funcion,#m-ajustes .ajustes-nav-ico svg{width:19px;height:19px}
+.ajustes-nav-valor{color:#8a94a6;font-size:12.5px;font-weight:500;white-space:nowrap}
+.ajustes-nav-flecha{color:#111827;font-size:15px}
+body.dark .ajustes-nav-ico,body.dark .ajustes-item.abierto .ajustes-nav-ico{background:transparent;color:#f1f5f9}
+body.dark .ajustes-nav-flecha{color:#f1f5f9}
+body.dark .ajustes-nav-valor{color:#94a3b8}
+body.dark .ajustes-grupo-tit{color:#7d8aa3}
 /* Menu de obra / fotos: mismo despliegue en el sitio. */
 #m-fotos .mbox{box-sizing:border-box;width:min(372px,100%);
   max-width:372px!important;padding:16px 14px 14px;border-radius:24px;
@@ -12581,10 +12605,9 @@ body.dark .vencimientos-btn{color:#f1f5f9}
      se muestran. Planes y Copia viven dentro de Usuario.
      Tipos de vencimiento vive en la Bitacora. */
   var GRUPOS=[
+    ['Cuenta',['IA de VIGIA','Notificaciones']],
     ['Preferencias',['Apariencia','Tipo de letra','Idiomas','Mapa']],
-    ['Obra',['IA de VIGIA','Notificaciones']],
-    ['Datos',['Almacenamiento']],
-    ['Privacidad',['Privacidad','Versión']]
+    ['Datos y privacidad',['Almacenamiento','Privacidad','Versión']]
   ];
   function secciones(){
     return Array.prototype.slice.call(
@@ -12686,15 +12709,45 @@ body.dark .vencimientos-btn{color:#f1f5f9}
     item.appendChild(panel);
     return item;
   }
+  function valorDe(titulo){
+    if(titulo.indexOf('Apariencia')===0){
+      var tema=formulario.elements['tema'];
+      return tema?(tema.value==='oscuro'?'Oscuro':'Claro'):'';
+    }
+    if(titulo.indexOf('Tipo de letra')===0){
+      var letra=document.getElementById('pf-letra');
+      return letra?letra.options[letra.selectedIndex].text:'';
+    }
+    if(titulo.indexOf('Idiomas')===0){
+      var idioma=document.getElementById('pf-idioma');
+      return idioma?(idioma.value==='en'?'English':'Español'):'';
+    }
+    if(titulo.indexOf('Versión')===0){
+      var sub=document.querySelector('#m-ajustes .mhead p');
+      var m=sub?sub.textContent.match(/VIGIA ([0-9]+\.[0-9]+\.[0-9]+)/):null;
+      return m?m[1]:'';
+    }
+    return '';
+  }
+  function actualizarValores(){
+    Array.prototype.forEach.call(
+      document.querySelectorAll('#ajustes-nav .ajustes-nav-btn'),function(b){
+        var txt=b.querySelector('.ajustes-nav-txt');
+        var valor=b.querySelector('.ajustes-nav-valor');
+        if(txt&&valor) valor.textContent=valorDe(txt.textContent);
+      });
+  }
   function botonDe(sec){
     var titulo=tituloDe(sec);
     var b=document.createElement('button');
     b.type='button'; b.className='ajustes-nav-btn';
     b.innerHTML='<span class="ajustes-nav-ico" aria-hidden="true"></span>'+
       '<span class="ajustes-nav-txt"></span>'+
+      '<span class="ajustes-nav-valor"></span>'+
       '<span class="ajustes-nav-flecha" aria-hidden="true">›</span>';
     b.querySelector('.ajustes-nav-ico').textContent=iconoDe(sec,titulo);
     b.querySelector('.ajustes-nav-txt').textContent=titulo;
+    b.querySelector('.ajustes-nav-valor').textContent=valorDe(titulo);
     return b;
   }
 
@@ -12863,7 +12916,12 @@ body.dark .vencimientos-btn{color:#f1f5f9}
       }
       var detalle=(document.getElementById('usuario-detalle-resumen')||{})
         .textContent||'';
-      if(detalle.indexOf('Toca Mis datos')===0){
+      if(campoCorreo&&String(campoCorreo.value||'').trim()){
+        detalle=String(campoCorreo.value).trim();
+      }else if(sesionCuenta&&sesionCuenta.usuario&&
+          String(sesionCuenta.usuario).indexOf('@')>=0){
+        detalle=String(sesionCuenta.usuario).trim();
+      }else if(detalle.indexOf('Toca Mis datos')===0){
         detalle='Tu cuenta, planes y sesión';
       }
       var perfil=document.createElement('button');
@@ -12924,6 +12982,9 @@ body.dark .vencimientos-btn{color:#f1f5f9}
     if(e.target.closest('[data-act="ajustes"]')){
       setTimeout(function(){ construir(); mostrarLista(); },0);
     }
+  });
+  formulario.addEventListener('change',function(){
+    setTimeout(actualizarValores,60);
   });
   document.addEventListener('vigia-abrir-pagos',function(){
     setTimeout(function(){
@@ -13302,10 +13363,36 @@ body.dark .guia-ia-barra{background:#22314d}
     return 'vigia-foto-perfil'+(u?':'+u:'');
   }
   function foto(){ try{ return localStorage.getItem(clave())||''; }catch(e){ return ''; } }
+  function iniciales(){
+    var nombre='';
+    try{ var s=JSON.parse(sessionStorage.getItem('vigia-usuario')||'null');
+      if(s&&s.nombre&&String(s.nombre).indexOf('@')<0) nombre=String(s.nombre).trim();
+      else if(s&&s.usuario) nombre=String(s.usuario).trim().split(/[._-]+/).filter(Boolean).join(' ');
+    }catch(e){}
+    if(!nombre){
+      var campo=document.querySelector('#f-ajustes [name="nombre"]');
+      if(campo) nombre=String(campo.value||'').trim();
+    }
+    if(!nombre){
+      var resumen=document.getElementById('usuario-nombre-resumen');
+      if(resumen&&resumen.textContent.indexOf('Sin nombre')<0) nombre=resumen.textContent.trim();
+    }
+    return nombre.split(/\s+/).filter(Boolean).slice(0,2)
+      .map(function(p){ return p.charAt(0).toUpperCase(); }).join('')||'V';
+  }
   function pintar(){
+    var btn=document.querySelector('.head [data-act="ajustes"]');
+    if(btn&&!document.getElementById('ajustes-foto-usuario')){
+      var av=document.createElement('span');
+      av.id='ajustes-foto-usuario'; av.className='ajustes-foto-usuario';
+      av.setAttribute('aria-hidden','true');
+      btn.insertBefore(av,btn.firstChild);
+    }
+    var fuera=document.getElementById('ajustes-foto-usuario');
+    if(fuera) fuera.textContent=iniciales();
     var f=foto();
     Array.prototype.forEach.call(
-      document.querySelectorAll('.ajustes-perfil-avatar,#usuario-avatar'),function(a){
+      document.querySelectorAll('.ajustes-perfil-avatar,#usuario-avatar,#ajustes-foto-usuario'),function(a){
         if(f){ a.style.backgroundImage='url("'+f+'")'; a.classList.add('con-foto'); }
         else{ a.style.backgroundImage=''; a.classList.remove('con-foto'); }
       });
@@ -13343,6 +13430,9 @@ body.dark .guia-ia-barra{background:#22314d}
     if(e.target.closest('[data-act="ajustes"]')) setTimeout(pintar,80);
   });
   document.addEventListener('vigia-usuario',function(){ setTimeout(pintar,120); });
+  document.addEventListener('input',function(e){
+    if(e.target&&e.target.name==='nombre') pintar();
+  });
   pintar();
 })();
 </script>
