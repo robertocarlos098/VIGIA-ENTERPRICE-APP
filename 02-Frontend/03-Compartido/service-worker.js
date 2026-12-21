@@ -1,7 +1,7 @@
 /* VIGIA: red primero para no quedarse con una version vieja.
    La portada solo se guarda una vez como respaldo sin conexion;
    reescribirla en cada visita frizaba la carga. */
-const CACHE = 'vigia-red-primero-v21';
+const CACHE = 'vigia-red-primero-v34';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());

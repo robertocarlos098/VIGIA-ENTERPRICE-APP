@@ -90,3 +90,19 @@ desplegar una app a medias.
   vigia_fotos de PostgreSQL y en las apps queda solo su URL corta
   /api/fotos/... El scroll de Ajustes y de cada modal queda contenido:
   al llegar al final, la app de atras no se mueve.
+
+## Motores Java, C++ y Python (codigo util, conectado)
+
+- Java: 01-Backend/01-Java/MotorPresupuesto.java calcula subtotal,
+  imprevistos, ITBIS y total. Ruta: POST /api/motor/presupuesto
+  con {"partidas":[{"cantidad":10,"precioUnitario":250}]}.
+- C++: 01-Backend/02-Cpp/motor.cpp cubicacion de hormigon y
+  materiales. Ruta: POST /api/motor/cubicacion con
+  {"largo":5,"ancho":0.4,"alto":0.6}. El Dockerfile lo compila;
+  en Render se compila en el build si hay g++.
+- Python: 01-Backend/03-Python/motor_ensayos.py promedia roturas
+  por edad y dice si cumple el diseno. Ruta: POST /api/motor/ensayos
+  con {"resistenciaDiseno":210,"roturas":[{"edadDias":28,"resistencia":225}]}.
+
+Las tres rutas piden la sesion del cliente, igual que /api/estado.
+GET /api/salud dice en "motores" cuales estan disponibles.

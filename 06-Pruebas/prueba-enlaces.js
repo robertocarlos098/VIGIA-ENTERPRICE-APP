@@ -1,0 +1,119 @@
+'use strict';
+/* Enlace de solo lectura para el cliente: crear, ver, revocar.
+   La pagina no debe mostrar montos ni datos internos. */
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+const { crearServidor, AlmacenArchivo } = require('../01-Backend/server.js');
+
+function pedir(puerto, metodo, ruta, cuerpo, headers) {
+  return new Promise((resolve, reject) => {
+    const datos = cuerpo == null ? null : JSON.stringify(cuerpo);
+    const req = http.request({
+      host: '127.0.0.1', port: puerto, path: ruta, method: metodo,
+      headers: Object.assign({ 'Content-Type': 'application/json',
+        'Content-Length': datos ? Buffer.byteLength(datos) : 0 }, headers || {})
+    }, (res) => {
+      const partes = [];
+      res.on('data', (c) => partes.push(c));
+      res.on('end', () => {
+        const texto = Buffer.concat(partes).toString('utf8');
+        let json = null;
+        try { json = JSON.parse(texto); } catch (e) { /* pagina html */ }
+        resolve({ status: res.statusCode, json, texto });
+      });
+    });
+    req.on('error', reject);
+    if (datos) req.write(datos);
+    req.end();
+  });
+}
+
+async function main() {
+  const temporal = fs.mkdtempSync(path.join(os.tmpdir(), 'vigia-enlaces-'));
+  const almacen = new AlmacenArchivo(path.join(temporal, 'datos.json'));
+  await almacen.init();
+  const servidor = crearServidor({
+    env: {
+      ADMIN_USER: 'admin', ADMIN_PASSWORD: 'clave-admin-prueba',
+      ADMIN_SESSION_SECRET: 'secreto-sesion-prueba', ADMIN_API_KEY: 'clave-prueba',
+      SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon',
+      RESPALDO_AUTOMATICO: 'false'
+    },
+    almacen,
+    validarToken: async (token) => {
+      if (token !== 'token-cliente') {
+        const e = new Error('sesion no valida'); e.status = 401; throw e;
+      }
+      return { id: 'usuario-1', email: 'cliente@ejemplo.com', nombre: 'Cliente Prueba' };
+    }
+  });
+  await new Promise((r) => servidor.listen(0, '127.0.0.1', r));
+  const puerto = servidor.address().port;
+  const sesion = { Authorization: 'Bearer token-cliente' };
+  try {
+    const estado = {
+      obras: [{
+        id: 'obra-1', name: 'Torre Enlace', code: 'TE01', zone: 'La Romana',
+        resp: 'Ing. Interno', monto: '987654', avance: 45, estado: 'Activo',
+        archivada: false, cronoEntrega: '2027-03-01', fotos: [],
+        ensayos: [{ id: 'n1', tipo: 'Resistencia a compresión del concreto (kg/cm²)',
+          muestra: 'C-1', valor: 240, cumple: true, fecha: '2026-12-19',
+          responsable: 'Lab Interno' }],
+        vencimientos: []
+      }],
+      entradas: [{
+        id: 'b1', fecha: '2026-12-19T10:00:00.000Z', tipo: 'ACTIVIDAD',
+        clase: 'Obra', act: 'Vaciado de losa nivel 2', resp: 'Ing. Interno',
+        obra: 'obra-1', estado: 'Pendiente', refiere: null, adjunto: null
+      }]
+    };
+    let r = await pedir(puerto, 'PUT', '/api/estado', estado,
+      Object.assign({ 'X-Vigia-Version': '0' }, sesion));
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+
+    r = await pedir(puerto, 'POST', '/api/enlaces', { obraId: 'obra-1', dias: 30 });
+    assert.strictEqual(r.status, 401, 'sin sesion no crea enlaces');
+
+    r = await pedir(puerto, 'POST', '/api/enlaces', { obraId: 'no-existe' }, sesion);
+    assert.strictEqual(r.status, 404, 'obra inexistente');
+
+    r = await pedir(puerto, 'POST', '/api/enlaces', { obraId: 'obra-1', dias: 30 }, sesion);
+    assert.strictEqual(r.status, 201, JSON.stringify(r.json));
+    assert.ok(r.json.url.includes('/cliente/'), 'url del cliente');
+    const rutaCliente = new URL(r.json.url).pathname;
+    const enlaceId = r.json.id;
+
+    r = await pedir(puerto, 'GET', rutaCliente);
+    assert.strictEqual(r.status, 200);
+    assert.ok(r.texto.includes('Torre Enlace'), 'muestra la obra');
+    assert.ok(r.texto.includes('45%'), 'muestra el avance');
+    assert.ok(r.texto.includes('Vaciado de losa nivel 2'), 'muestra la bitacora');
+    assert.ok(r.texto.includes('Cumple'), 'muestra ensayos');
+    assert.ok(!r.texto.includes('987654'), 'no muestra el monto');
+    assert.ok(!r.texto.includes('Lab Interno'), 'no muestra responsables internos');
+
+    r = await pedir(puerto, 'GET', '/api/enlaces?obraId=obra-1', null, sesion);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.json.enlaces.length, 1);
+    assert.strictEqual(r.json.enlaces[0].vigente, true);
+    assert.ok(!JSON.stringify(r.json).includes('token'), 'la lista no expone el token');
+
+    r = await pedir(puerto, 'DELETE', '/api/enlaces', { id: enlaceId }, sesion);
+    assert.strictEqual(r.status, 200);
+    r = await pedir(puerto, 'GET', rutaCliente);
+    assert.strictEqual(r.status, 410, 'revocado deja de abrir');
+    assert.ok(r.texto.includes('ya no está disponible'));
+
+    r = await pedir(puerto, 'GET', '/cliente/tokeninventado1234567890');
+    assert.strictEqual(r.status, 410, 'token inventado no abre');
+
+    console.log('prueba-enlaces: OK');
+  } finally {
+    servidor.close();
+    fs.rmSync(temporal, { recursive: true, force: true });
+  }
+}
+main().catch((e) => { console.error(e); process.exit(1); });

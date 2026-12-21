@@ -42,13 +42,23 @@ assert.strictEqual(posPlan, publica.lastIndexOf("vigia-plan-basica"),
   "el script del plan esta duplicado");
 console.log("OK auditoria: scroll sin codigo, libreria intacta, plan al final.");
 
-/* Suavidad premium y cierres de calle en GPS (2.4.0). */
-for (const id of ["vigia-suavidad-premium", "vigia-gps-cierres"]) {
+/* Scroll limpio (2.5.4): una sola seccion nueva, cero capas viejas
+   una encima de otra, y cierres de calle en GPS intactos. */
+for (const id of ["vigia-scroll", "gps-cierre-css", "vigia-gps-cierres"]) {
   assert.strictEqual(publica.split('id="' + id + '"').length - 1, 1,
     id + " debe existir una sola vez");
 }
+for (const idViejo of ["vigia-scroll-estable", "vigia-suavidad-premium",
+    "vigia-scroll-fluido", "vigia-estabilidad-final"]) {
+  assert.ok(!publica.includes(idViejo),
+    "capa vieja de scroll todavia presente: " + idViejo);
+}
+assert.ok(!publica.includes("scroll-behavior:smooth"),
+  "el scroll suave viejo congela la pagina");
+assert.ok(!publica.includes("setInterval(desbloquear"),
+  "el desbloqueo cada segundo debe estar fuera");
 for (const regla of [
-  "html{scroll-behavior:smooth",
+  "html{scroll-behavior:auto",
   "overscroll-behavior:contain",
   "-webkit-overflow-scrolling:touch",
   "@media (prefers-reduced-motion:reduce)",
@@ -73,4 +83,4 @@ const paquete = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.j
 const servidor = fs.readFileSync(path.join(__dirname, "..", "01-Backend/server.js"), "utf8");
 assert.ok(servidor.includes(paquete.version),
   "la version del servidor y package.json deben coincidir");
-console.log("OK auditoria 2.4.0: scroll suave seguro y cierres GPS reales.");
+console.log("OK auditoria 2.5.4: scroll limpio en una seccion y cierres GPS reales.");

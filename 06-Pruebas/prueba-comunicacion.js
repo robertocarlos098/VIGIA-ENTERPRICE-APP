@@ -462,9 +462,9 @@ async function main() {
       !publicaHtml.includes('pp-banco-reportar') &&
       publicaHtml.includes('pp-boton-tarjeta') && publicaHtml.includes('pp-boton-paypal'),
       'La publica trae pasarela tarjeta/PayPal sin datos bancarios');
-    assert.ok(publicaHtml.includes('>Agregar tarjeta</button>') && publicaHtml.includes('function pintarBancos()') && publicaHtml.includes('#pp-desplegar{align-self:flex-start;width:auto') && publicaHtml.includes('background:#dc2626;color:#ffffff'),
-      'Ajustes despliega Agregar tarjeta rojo pequeno sin cortarse');
-    assert.ok(publicaHtml.includes('Agregar tarjeta de crédito o débito'),
+    assert.ok(publicaHtml.includes('>Pagar planes</button>') && publicaHtml.includes('function pintarBancos()') && publicaHtml.includes('#pp-desplegar{align-self:flex-start;width:auto'),
+      'Ajustes despliega Pagar planes premium sin cortarse');
+    assert.ok(publicaHtml.includes('Número de tarjeta') && publicaHtml.includes('pp-form-tarjeta'),
       'La publica trae pasarela de tarjeta');
     assert.ok(publicaHtml.includes('id="pp-metodo-tarjeta"') &&
       publicaHtml.includes('id="pp-boton-tarjeta"') &&

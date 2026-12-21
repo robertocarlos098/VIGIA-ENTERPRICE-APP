@@ -83,3 +83,12 @@ conserva las ultimas 3. En VIGIA ADMIN > Configuracion > Respaldo de
 datos puedes crear una copia al momento y descargar el respaldo
 completo en JSON. Descargalo una vez por semana y guardalo fuera de
 Render.
+
+## Google / Apple en el inicio de sesion
+
+Activa Google y Apple en Supabase > Authentication > Providers con las
+credenciales de cada proveedor. En Authentication > URL Configuration
+deja la Site URL de VIGIA y agrega como Redirect URLs la raiz de la app
+publica y la ruta del panel privado (/privada). En la app publica entra
+cada cliente con su cuenta; en el panel privado solo entran los correos
+que esten en ADMIN_EMAILS.

@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VIGIA · Área Administrativa</title>
-<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=2.2.8">
-<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=2.2.8">
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=2.2.9">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=2.2.9">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -210,6 +210,53 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
 .cliente-control{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .cliente-control select,.cliente-control input{border:1px solid #d1d5db;border-radius:8px;padding:7px 8px;font-size:13px}
 </style>
+<style id="vigia-login-compacto">
+/* Solo inicio de sesion: mismo tamano pequeno y coherente en iPhone,
+   tablet y laptop. No toca ninguna pantalla interior del panel. */
+#login{min-height:100dvh;padding:16px;box-sizing:border-box}
+#login .login-caja{box-sizing:border-box;overflow-x:hidden;background:rgba(255,255,255,.98);color:#111827;width:min(336px,100%);
+  max-width:336px;border:1px solid rgba(255,255,255,.7);border-radius:22px;
+  box-shadow:0 16px 38px rgba(15,23,42,.22);max-height:calc(100dvh - 32px);overflow:auto}
+#login .login-top{padding:16px 20px 8px;border-bottom:0;background:none}
+#login .login-top .logo-vigia{width:58px;height:58px;border-radius:16px;margin-bottom:4px}
+#login .login-caja *{box-sizing:border-box}
+#login .login-top h1{font-size:17.5px;margin-top:2px;white-space:nowrap}
+#login .login-top h1 span{display:inline}
+#login .login-top p{font-size:11.5px;margin-top:3px;color:#475569}
+#login .login-cuerpo{padding:10px 20px 14px}
+#login .login-cuerpo h2{font-size:16px;text-align:center}
+#login .login-cuerpo .sub{color:#64748b;font-size:11.5px;margin:2px 0 12px;text-align:center}
+#login .login-cuerpo input[type=text],#login .login-cuerpo input[type=password]{
+  min-height:44px;border:1px solid #d7dee8;border-radius:999px;padding:10px 16px;
+  font-size:16px;margin-bottom:9px;box-sizing:border-box;background:#fff}
+#login .clave-wrap button{right:8px;top:8px;border-radius:999px}
+#login .login-fila{font-size:11px;margin:1px 2px 11px;color:#334155;flex-wrap:wrap;white-space:normal;row-gap:4px}
+#login .login-fila a{color:#c00511}
+#login #login-error{background:#fef2f2;border-color:#fecaca;color:#991b1b;border-radius:12px}
+#login .btn-rojo{min-height:45px;border-radius:999px;padding:11px 16px;font-size:14.5px}
+#login .login-o{color:#64748b;margin:12px 0 9px;font-size:11.5px;font-weight:700}
+#login .login-o:before,#login .login-o:after{background:#d7dee8}
+#login .login-oauth{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#login .login-oauth button{min-height:42px;border:1px solid #cfd8e3;border-radius:999px;background:#fff;
+  color:#111827;font-size:13.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;
+  justify-content:center;gap:8px;padding:0 10px}
+#login .login-oauth button:hover{border-color:#94a3b8;background:#f8fafc}
+#login .login-oauth button:disabled{opacity:.6;cursor:wait}
+#login .login-oauth svg{width:19px;height:19px;flex:0 0 auto}
+#login .volver{border:0;color:#475569;padding:9px 6px 2px;font-size:12.5px;text-decoration:underline}
+#login .login-pie{color:#64748b;font-size:11px;padding:0 0 13px}
+@media(max-width:430px){
+  #login{padding:14px}
+  #login .login-caja{width:min(318px,100%);max-width:318px;max-height:calc(100dvh - 28px)}
+  #login .login-cuerpo{padding:10px 18px 13px}
+}
+</style>
+<style id="vigia-rendimiento-admin">
+/* Rendimiento: no pintar filas/fotos fuera de pantalla. */
+.actividad{content-visibility:auto;contain-intrinsic-size:auto 64px}
+.galeria figure{content-visibility:auto;contain-intrinsic-size:auto 190px}
+</style>
+<script src="../03-Compartido/01-configuracion.js"></script>
 </head>
 <body>
 
@@ -234,7 +281,11 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
       </div>
       <p id="login-error"></p>
       <button class="btn-rojo" type="submit" id="entrar">Acceder al Panel</button>
-      <div class="login-o">o</div>
+      <div class="login-o">o continúa con</div>
+      <div class="login-oauth" id="login-oauth">
+        <button type="button" id="login-google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.1 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>Google</button>
+        <button type="button" id="login-apple"><svg viewBox="0 0 384 512" aria-hidden="true"><path fill="currentColor" d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.7 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>Apple</button>
+      </div>
       <a class="volver" id="volver-inicio" href="/">Volver al inicio</a>
     </div>
     <p class="login-pie">VIGIA · Acceso Restringido</p>
@@ -282,6 +333,10 @@ var proyectoAbierto = null;
 var salud = null, comunicacion = null, ultimaCarga = null;
 var sesionInfo = {usuario:'Administrador', expiraEn:null};
 var desfaseServidor = 0, relojServidor = null;
+var indices = {proyectoPorValorId:Object.create(null),documentosPorProyecto:Object.create(null),
+ fotosPorProyecto:Object.create(null),documentosPorTipo:Object.create(null),gpsPorProyecto:Object.create(null)};
+var versionDatos = 0, cacheNotificaciones = null, versionNotificacionesPintadas = -1;
+var firmaUsuarioPintada = '', cargando = null, cargaPendiente = false, tCarga = null, ultimaSistema = 0;
 
 var ICONOS = {
  dashboard:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>',
@@ -336,9 +391,9 @@ async function pedir(ruta,opciones){
  if(!r.ok)throw new Error(j.error||'Error del servidor');
  return j;
 }
-async function listar(coleccion){
+async function listar(coleccion,limite){
  var j=await pedir('/api/admin/acciones',{method:'POST',
-  body:JSON.stringify({action:'records.list',args:{collection:coleccion,limit:20000}})});
+  body:JSON.stringify({action:'records.list',args:{collection:coleccion,limit:limite||20000}})});
  return (j.data&&j.data.records)||j.records||[];
 }
 async function guardar(coleccion,id,valor){
@@ -361,9 +416,18 @@ function opcionesProyecto(seleccionado){
 function opcionesCliente(){
  return datos.clientes.map(function(c){return '<option value="'+esc(c.value.name||c.value.email||'')+'">'}).join('');
 }
+function programarCarga(btn){
+ clearTimeout(tCarga);
+ tCarga=setTimeout(function(){
+  cargar().catch(function(e){
+   aviso(e.message);
+   if(btn&&btn.isConnected){btn.disabled=false;btn.textContent=btn.dataset.texto||'Guardar'}
+  });
+ },350);
+}
 async function ejecutar(btn,texto,fn,mensaje){
  if(btn){btn.disabled=true;btn.dataset.texto=btn.textContent;btn.textContent=texto}
- try{await fn();aviso(mensaje);await cargar()}
+ try{await fn();aviso(mensaje);programarCarga(btn)}
  catch(e){aviso(e.message);if(btn){btn.disabled=false;btn.textContent=btn.dataset.texto||'Guardar'}}
 }
 function leerArchivo(file){
@@ -400,23 +464,58 @@ function leerArchivo(file){
   }else procesar(file,file.name);
  });
 }
-async function cargar(){
- var r=await Promise.all([
-  listar('nexgile_projects'),listar('nexgile_documents'),listar('nexgile_tasks'),
-  listar('nexgile_clients'),listar('nexgile_gps'),listar('nexgile_audit'),
-  listar('nexgile_payments'),listar('nexgile_payment_method'),
-  pedir('/api/admin/salud').catch(function(){return null}),
-  pedir('/api/admin/estado-comunicacion').catch(function(){return null})
- ]);
- datos={proyectos:r[0],documentos:r[1],tareas:r[2],clientes:r[3],gps:r[4],auditoria:r[5],
-  pagos:r[6],cobro:(r[7][0]&&r[7][0].value)||null};
- salud=r[8];comunicacion=r[9];ultimaCarga=new Date();
- if(salud&&salud.hora)desfaseServidor=Date.parse(salud.hora)-Date.now();
- pintar();
+function reconstruirIndices(){
+ var proyectoPorValorId=Object.create(null),documentosPorProyecto=Object.create(null);
+ var fotosPorProyecto=Object.create(null),documentosPorTipo=Object.create(null),gpsPorProyecto=Object.create(null);
+ datos.proyectos.forEach(function(r){if(r.value&&r.value.id!=null)proyectoPorValorId[r.value.id]=r});
+ datos.documentos.forEach(function(d){
+  var v=d.value||{};
+  if(v.project!=null){
+   (documentosPorProyecto[v.project]=documentosPorProyecto[v.project]||[]).push(d);
+   if(v.type==='Foto')fotosPorProyecto[v.project]=(fotosPorProyecto[v.project]||0)+1;
+  }
+  if(v.type!=null)(documentosPorTipo[v.type]=documentosPorTipo[v.type]||[]).push(d);
+ });
+ datos.gps.forEach(function(g){
+  var v=g.value||{};
+  if(v.project!=null&&!gpsPorProyecto[v.project])gpsPorProyecto[v.project]=g;
+ });
+ indices={proyectoPorValorId:proyectoPorValorId,documentosPorProyecto:documentosPorProyecto,
+  fotosPorProyecto:fotosPorProyecto,documentosPorTipo:documentosPorTipo,gpsPorProyecto:gpsPorProyecto};
+ versionDatos++;cacheNotificaciones=null;
 }
-function docsDe(tipos){return datos.documentos.filter(function(d){return tipos.indexOf(d.value.type)>=0})}
+async function cargar(){
+ if(cargando){cargaPendiente=true;return cargando}
+ cargando=(async function(){
+  do{
+   cargaPendiente=false;
+   var sistemaReciente=!!(ultimaSistema&&Date.now()-ultimaSistema<60000);
+   var r=await Promise.all([
+    listar('nexgile_projects'),listar('nexgile_documents'),listar('nexgile_tasks'),
+    listar('nexgile_clients'),listar('nexgile_gps'),listar('nexgile_audit',200),
+    listar('nexgile_payments',500),listar('nexgile_payment_method',5),
+    sistemaReciente?Promise.resolve(salud):pedir('/api/admin/salud').catch(function(){return null}),
+    sistemaReciente?Promise.resolve(comunicacion):pedir('/api/admin/estado-comunicacion').catch(function(){return null})
+   ]);
+   datos={proyectos:r[0],documentos:r[1],tareas:r[2],clientes:r[3],gps:r[4],auditoria:r[5],
+    pagos:r[6],cobro:(r[7][0]&&r[7][0].value)||null};
+   salud=r[8];comunicacion=r[9];ultimaCarga=new Date();
+   if(!sistemaReciente)ultimaSistema=Date.now();
+   if(salud&&salud.hora)desfaseServidor=Date.parse(salud.hora)-Date.now();
+   reconstruirIndices();
+   pintar();
+  }while(cargaPendiente);
+ })();
+ try{return await cargando}finally{cargando=null}
+}
+function docsDe(tipos){
+ if(tipos.length===1)return indices.documentosPorTipo[tipos[0]]||[];
+ var lista=[];
+ tipos.forEach(function(tipo){lista=lista.concat(indices.documentosPorTipo[tipo]||[])});
+ return lista;
+}
 function nombreProyecto(id){
- var p=datos.proyectos.find(function(x){return x.value.id===id});
+ var p=indices.proyectoPorValorId[id];
  return p?p.value.name:(id||'—');
 }
 function pendientes(){
@@ -431,6 +530,7 @@ function encabezado(titulo,sub){
 }
 
 function notificaciones(){
+ if(cacheNotificaciones&&cacheNotificaciones.version===versionDatos)return cacheNotificaciones.items;
  var items=[];
  datos.documentos.forEach(function(d){var v=d.value;
   if(v.type==='Incidencia')items.push({icono:'!',color:'#e30613',titulo:'Incidencia: '+v.name,
@@ -442,7 +542,9 @@ function notificaciones(){
  });
  datos.clientes.forEach(function(c){items.push({icono:'C',color:'#8b5cf6',
   titulo:'Cliente conectado: '+(c.value.name||c.value.email),detalle:'App pública',fecha:c.updated_at,proyecto:null})});
- return items.sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''))}).slice(0,12);
+ items=items.sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''))}).slice(0,12);
+ cacheNotificaciones={version:versionDatos,items:items};
+ return items;
 }
 function notificacionesSinVer(){
  var vistas=localStorage.getItem('vigia_notif_vistas')||'';
@@ -452,6 +554,8 @@ function notificacionesSinVer(){
  }).length;
 }
 function pintarNotificaciones(){
+ var panel=document.getElementById('panel-notificaciones');
+ if(versionNotificacionesPintadas===versionDatos&&panel.innerHTML)return;
  var lista=notificaciones();
  document.getElementById('panel-notificaciones').innerHTML=
   '<div class="cab"><b>Notificaciones</b><span>'+lista.length+' reciente(s)</span></div>'+
@@ -459,6 +563,7 @@ function pintarNotificaciones(){
    return '<button class="notificacion" data-notificacion="'+i+'"><div class="circulo" style="background:'+n.color+'">'+
    n.icono+'</div><div><b>'+esc(n.titulo)+'</b><span>'+esc(n.detalle)+'</span></div><time>'+hace(n.fecha)+'</time></button>';
   }).join(''):'<p class="vacio">Sin notificaciones. Cuando un cliente suba algo, aparece aquí.</p>');
+ versionNotificacionesPintadas=versionDatos;
  document.querySelectorAll('[data-notificacion]').forEach(function(b){
   b.onclick=function(){
    var n=notificaciones()[Number(b.dataset.notificacion)];
@@ -470,6 +575,9 @@ function pintarNotificaciones(){
   }});
 }
 function pintarMenuUsuario(){
+ var firma=String(sesionInfo.usuario||'')+'|'+String(sesionInfo.expiraEn||'');
+ if(firmaUsuarioPintada===firma&&document.getElementById('menu-usuario').innerHTML)return;
+ firmaUsuarioPintada=firma;
  document.getElementById('nombre-usuario').textContent=sesionInfo.usuario;
  document.getElementById('avatar-usuario').textContent=String(sesionInfo.usuario||'A').charAt(0).toUpperCase();
  document.getElementById('menu-usuario').innerHTML=
@@ -491,12 +599,19 @@ function pintarMenu(){
  if(ba&&!ba.innerHTML)ba.innerHTML=ICONO.actualizar;
  var ci=document.getElementById('campana-icono');
  if(ci&&!ci.innerHTML)ci.innerHTML=ICONO.campana;
- document.getElementById('menu').innerHTML=MENU.map(function(m){
-  return '<button data-vista="'+m[0]+'" class="'+(vista===m[0]?'activo':'')+'">'+ICONOS[m[0]]+'<span>'+m[1]+'</span></button>';
- }).join('');
- document.querySelectorAll('#menu button').forEach(function(b){
-  b.onclick=function(){vista=b.dataset.vista;proyectoAbierto=null;pintar()};
- });
+ var menu=document.getElementById('menu');
+ if(menu.children.length===MENU.length){
+  Array.prototype.forEach.call(menu.children,function(b){
+   b.classList.toggle('activo',b.dataset.vista===vista);
+  });
+ }else{
+  menu.innerHTML=MENU.map(function(m){
+   return '<button data-vista="'+m[0]+'" class="'+(vista===m[0]?'activo':'')+'">'+ICONOS[m[0]]+'<span>'+m[1]+'</span></button>';
+  }).join('');
+  document.querySelectorAll('#menu button').forEach(function(b){
+   b.onclick=function(){vista=b.dataset.vista;proyectoAbierto=null;pintar()};
+  });
+ }
  var n=notificacionesSinVer(),c=document.getElementById('campana-num');
  c.textContent=n;c.style.display=n?'flex':'none';
 }
@@ -561,6 +676,20 @@ function vDashboard(){
  '</span></div><div class="ultima"><span class="punto"></span>Última actualización: '+
  (ultimaCarga?fechaHora().hora:'—')+'</div></div>';
 }
+function penalidadProyecto(p){
+ var tipo=(p.penaltyType==='monto'||p.penaltyType==='porcentaje')?p.penaltyType:'';
+ var valor=Math.max(0,Number(p.penaltyValue)||0);
+ var tope=Math.max(0,Math.min(100,Number(p.penaltyCap)||0));
+ var pres=Math.max(0,Number(p.budget)||0);
+ var porDia=!tipo?0:(tipo==='monto'?valor:pres*valor/100);
+ var entrega=p.deadline?new Date(String(p.deadline).slice(0,10)+'T00:00:00'):null;
+ var hoy=new Date();hoy.setHours(0,0,0,0);
+ var atraso=(entrega&&!isNaN(entrega)&&Number(p.progress)<100)
+  ?Math.max(0,Math.round((hoy-entrega)/86400000)):0;
+ var acumulada=porDia*atraso;
+ if(tope>0&&pres>0)acumulada=Math.min(acumulada,pres*tope/100);
+ return {tipo:tipo,valor:valor,tope:tope,porDia:porDia,atraso:atraso,acumulada:acumulada};
+}
 function medicion(p){
  var pres=Number(p.budget||0),gast=Number(p.spent||0);
  return {pres:pres,gast:gast,rest:pres-gast,
@@ -574,7 +703,7 @@ function badgeEstado(e){
 }
 function vProyectos(){
  var filas=datos.proyectos.map(function(r){var p=r.value,m=medicion(p);
-  var fotos=datos.documentos.filter(function(d){return d.value.project===p.id&&d.value.type==='Foto'}).length;
+  var fotos=indices.fotosPorProyecto[p.id]||0;
   return '<tr class="clic" data-proyecto="'+esc(r.id)+'"><td><b>'+esc(p.name)+'</b><br><span style="color:var(--gris)">'+
   esc(p.region||p.location||'')+'</span></td><td>'+esc(p.client||'—')+'</td><td>'+dinero(m.pres)+'</td>'+
   '<td>'+dinero(m.gast)+'<br><span style="color:var(--gris)">'+m.pct+'% ejecutado</span></td>'+
@@ -604,10 +733,10 @@ function vProyectos(){
 }
 function detalleProyecto(r){
  var p=r.value,m=medicion(p);
- var docs=datos.documentos.filter(function(d){return d.value.project===p.id});
+ var docs=indices.documentosPorProyecto[p.id]||[];
  var fotos=docs.filter(function(d){return d.value.type==='Foto'&&d.value.src&&d.value.formato!=='PDF'&&d.value.mime!=='application/pdf'});
  var otros=docs.filter(function(d){return !(d.value.type==='Foto'&&d.value.src&&d.value.formato!=='PDF'&&d.value.mime!=='application/pdf')});
- var gps=datos.gps.find(function(g){return g.value.project===p.id});
+ var gps=indices.gpsPorProyecto[p.id];
  return '<div class="caja" style="margin-top:20px"><h3>'+esc(p.name)+
  '<button class="ver-todo" id="cerrar-detalle">Cerrar ✕</button></h3>'+
  '<p style="color:var(--gris);margin-top:6px">'+esc(p.client||'')+' · '+esc(p.region||p.location||'')+
@@ -617,13 +746,23 @@ function detalleProyecto(r){
  '<div class="dato"><span>Presupuesto</span><b>'+dinero(m.pres)+'</b></div>'+
  '<div class="dato"><span>Gastado</span><b>'+dinero(m.gast)+'</b></div>'+
  '<div class="dato"><span>Restante</span><b>'+dinero(m.rest)+'</b></div>'+
- '<div class="dato"><span>Avance de obra</span><b>'+m.avance+'%</b></div></div>'+
+ '<div class="dato"><span>Avance de obra</span><b>'+m.avance+'%</b></div>'+
+ '<div class="dato"><span>Fecha de entrega</span><b>'+(p.deadline?esc(String(p.deadline).slice(0,10).split('-').reverse().join('/')):'Sin fecha')+'</b></div>'+
+ '<div class="dato"><span>Penalidad acumulada</span><b>'+dinero(penalidadProyecto(p).acumulada)+
+ (penalidadProyecto(p).atraso?' ('+penalidadProyecto(p).atraso+' día(s) de atraso)':'')+'</b></div></div>'+
  '<div class="formulario">'+
  '<label>Nombre<input id="ed-nombre" value="'+esc(p.name)+'"></label>'+
  '<label>Cliente<input id="ed-cliente" value="'+esc(p.client||'')+'"></label>'+
  '<label>Zona<input id="ed-zona" value="'+esc(p.region||p.location||'')+'"></label>'+
  '<label>Responsable<input id="ed-responsable" value="'+esc(p.manager||'')+'"></label>'+
- '<label>Presupuesto RD$<input type="number" id="ed-presupuesto" min="0" value="'+m.pres+'"></label></div>'+
+ '<label>Presupuesto RD$<input type="number" id="ed-presupuesto" min="0" value="'+m.pres+'"></label>'+
+ '<label>Fecha de entrega<input type="date" id="ed-entrega" value="'+esc(String(p.deadline||'').slice(0,10))+'"></label>'+
+ '<label>Penalidad<select id="ed-penalidad-tipo">'+
+ '<option value=""'+(!p.penaltyType?' selected':'')+'>Sin penalidad</option>'+
+ '<option value="monto"'+(p.penaltyType==='monto'?' selected':'')+'>Monto por día de atraso</option>'+
+ '<option value="porcentaje"'+(p.penaltyType==='porcentaje'?' selected':'')+'>% del monto por día</option></select></label>'+
+ '<label>Valor de la penalidad<input type="number" id="ed-penalidad-valor" min="0" step="0.01" value="'+esc(p.penaltyValue==null?'':p.penaltyValue)+'"></label>'+
+ '<label>Tope de penalidad (% del monto)<input type="number" id="ed-penalidad-tope" min="0" max="100" step="0.01" value="'+esc(p.penaltyCap==null?'':p.penaltyCap)+'"></label></div>'+
  '<div class="editar"><div><label>Avance %<br><input type="number" id="ed-avance" min="0" max="100" value="'+m.avance+'"></label></div>'+
  '<div><label>Gastado RD$<br><input type="number" id="ed-gastado" min="0" value="'+m.gast+'"></label></div>'+
  '<div><label>Estado<br><select id="ed-estado">'+
@@ -640,11 +779,22 @@ function detalleProyecto(r){
  '<button class="btn primario" id="subir-documento">Subir a la obra</button></div>'+
  '<h3 style="margin-top:22px">Fotos de la obra ('+fotos.length+')</h3>'+
  (fotos.length?'<div class="galeria">'+fotos.map(function(d){var v=d.value;
-   return '<figure><img src="'+v.src+'" alt="'+esc(v.name)+'" data-foto="'+esc(d.id)+'"><figcaption><b>'+esc(v.name)+
+   return '<figure><img loading="lazy" decoding="async" src="'+v.src+'" alt="'+esc(v.name)+'" data-foto="'+esc(d.id)+'"><figcaption><b>'+esc(v.name)+
    '</b>'+esc(v.formato||'JPG')+' · '+esc(v.size||'')+' · '+esc(v.date||'')+'</figcaption></figure>'}).join('')+'</div>'
   :'<p class="vacio">Esta obra todavía no tiene fotos.</p>')+
  '<h3 style="margin-top:26px">Documentos y control ('+otros.length+')</h3>'+
  tablaDocumentos(otros)+'</div>';
+}
+var ESTADOS_DOC=['Pendiente','En Revisión','Aprobado','Rechazado','Recibida','Recibido','Buena','Alta','Media','Baja','Activo','Programado','Retirado'];
+var opcionesEstadoCache=Object.create(null);
+function opcionesEstado(actual){
+ var clave=String(actual||'');
+ if(opcionesEstadoCache[clave])return opcionesEstadoCache[clave];
+ var lista=ESTADOS_DOC.concat(ESTADOS_DOC.indexOf(actual)>=0||!actual?[]:[actual]);
+ var html=lista.map(function(e){
+  return '<option'+(actual===e?' selected':'')+'>'+e+'</option>'}).join('');
+ opcionesEstadoCache[clave]=html;
+ return html;
 }
 function tablaDocumentos(lista){
  if(!lista.length)return '<p class="vacio">Sin documentos todavía.</p>';
@@ -654,10 +804,7 @@ function tablaDocumentos(lista){
   return '<tr><td><b>'+esc(v.name)+'</b>'+(v.type==='Seguridad'&&v.notes?'<br><small>'+esc(v.notes)+'</small>':'')+'</td><td>'+esc(nombreProyecto(v.project))+'</td><td>'+esc(v.type)+'</td>'+
   '<td>'+esc([v.formato,v.size].filter(Boolean).join(' · ')||'—')+'</td><td>'+esc(v.by||'—')+'</td>'+
   '<td>'+esc(v.date||'—')+'</td><td><select class="estado" data-doc-estado="'+esc(d.id)+'">'+
-  ['Pendiente','En Revisión','Aprobado','Rechazado','Recibida','Recibido','Buena','Alta','Media','Baja','Activo','Programado','Retirado']
-  .concat(['Pendiente','En Revisión','Aprobado','Rechazado','Recibida','Recibido','Buena','Alta','Media','Baja','Activo','Programado','Retirado'].indexOf(v.status)>=0||!v.status?[]:[v.status])
-  .map(function(e){
-   return '<option'+(v.status===e?' selected':'')+'>'+e+'</option>'}).join('')+'</select></td>'+
+  opcionesEstado(v.status)+'</select></td>'+
   '<td><div style="display:flex;gap:6px">'+(v.src?'<button class="btn" data-foto="'+esc(d.id)+'">Ver</button>':'')+
   '<button class="btn peligro" data-borrar="nexgile_documents|'+esc(d.id)+'">Borrar</button></div></td></tr>';
  }).join('')+'</tbody></table></div>';
@@ -744,7 +891,7 @@ function vPersonal(){
 function vReportes(){
  var tot={pres:0,gast:0};
  var filas=datos.proyectos.map(function(r){var p=r.value,m=medicion(p);tot.pres+=m.pres;tot.gast+=m.gast;
-  var docs=datos.documentos.filter(function(d){return d.value.project===p.id}).length;
+  var docs=(indices.documentosPorProyecto[p.id]||[]).length;
   return '<tr><td><b>'+esc(p.name)+'</b></td><td>'+esc(p.client||'—')+'</td><td>'+dinero(m.pres)+'</td>'+
   '<td>'+dinero(m.gast)+'</td><td>'+dinero(m.rest)+'</td><td>'+m.avance+'%</td><td>'+docs+'</td></tr>'}).join('');
  return encabezado('Reportes','Medición general de todas las obras')+
@@ -1051,9 +1198,13 @@ function enlazar(){
  if(cerrar)cerrar.onclick=function(){proyectoAbierto=null;pintar()};
  var buscar=document.getElementById('buscar');
  if(buscar)buscar.oninput=function(){
-  var q=buscar.value.toLowerCase();
-  document.querySelectorAll('#filas tr').forEach(function(tr){
-   tr.style.display=tr.textContent.toLowerCase().indexOf(q)>=0?'':'none'})};
+  clearTimeout(buscar._t);
+  buscar._t=setTimeout(function(){
+   var q=buscar.value.toLowerCase();
+   document.querySelectorAll('#filas tr').forEach(function(tr){
+    if(!tr._texto)tr._texto=tr.textContent.toLowerCase();
+    tr.style.display=tr._texto.indexOf(q)>=0?'':'none'});
+  },120)};
  var guardarBtn=document.getElementById('guardar-proyecto');
  if(guardarBtn)guardarBtn.onclick=async function(){
   var r=datos.proyectos.find(function(x){return x.id===proyectoAbierto});if(!r)return;
@@ -1066,16 +1217,23 @@ function enlazar(){
    budget:Math.max(0,Number(document.getElementById('ed-presupuesto').value||0)),
    progress:Math.max(0,Math.min(100,Number(document.getElementById('ed-avance').value||0))),
    spent:Math.max(0,Number(document.getElementById('ed-gastado').value||0)),
-   status:document.getElementById('ed-estado').value});
+   status:document.getElementById('ed-estado').value,
+   deadline:document.getElementById('ed-entrega').value||'',
+   penaltyType:document.getElementById('ed-penalidad-tipo').value||'',
+   penaltyValue:document.getElementById('ed-penalidad-tipo').value
+    ?Math.max(0,Number(document.getElementById('ed-penalidad-valor').value)||0):'',
+   penaltyCap:document.getElementById('ed-penalidad-tipo').value&&document.getElementById('ed-penalidad-tope').value!==''
+    ?Math.max(0,Math.min(100,Number(document.getElementById('ed-penalidad-tope').value)||0)):''});
   guardarBtn.disabled=true;guardarBtn.textContent='Guardando…';
   try{await guardar('nexgile_projects',r.id,valor);aviso('Control guardado. La app pública recibe el avance.');
-   await cargar()}catch(e){aviso(e.message);guardarBtn.disabled=false;guardarBtn.textContent='Guardar control'}
+   programarCarga(guardarBtn)}catch(e){aviso(e.message);guardarBtn.disabled=false;guardarBtn.textContent='Guardar control'}
  };
  document.querySelectorAll('[data-doc-estado]').forEach(function(sel){
   sel.onchange=async function(){
    var d=datos.documentos.find(function(x){return x.id===sel.dataset.docEstado});if(!d)return;
    try{await guardar('nexgile_documents',d.id,Object.assign({},d.value,{status:sel.value}));
-    d.value.status=sel.value;aviso('Estado actualizado.');pintarMenu()}
+    d.value.status=sel.value;versionDatos++;cacheNotificaciones=null;
+    aviso('Estado actualizado.');pintarMenu();pintarNotificaciones()}
    catch(e){aviso(e.message)}
   }});
  document.querySelectorAll('[data-foto]').forEach(function(el){
@@ -1096,7 +1254,7 @@ function enlazar(){
   var lineas=[['Proyecto','Cliente','Presupuesto','Gastado','Restante','Avance %','Documentos']];
   datos.proyectos.forEach(function(r){var p=r.value,m=medicion(p);
    lineas.push([p.name,p.client||'',m.pres,m.gast,m.rest,m.avance,
-    datos.documentos.filter(function(d){return d.value.project===p.id}).length])});
+    (indices.documentosPorProyecto[p.id]||[]).length])});
   var texto=lineas.map(function(l){return l.map(function(c){
    return '"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n');
   var a=document.createElement('a');
@@ -1195,8 +1353,71 @@ setInterval(function(){
  var activo=document.activeElement;
  if(activo&&/INPUT|SELECT|TEXTAREA/.test(activo.tagName))return;
  if(document.getElementById('panel').style.display==='none')return;
+ if(document.getElementById('visor').style.display==='flex')return;
+ if(document.querySelector('.menu-flotante.abierto'))return;
  cargar().catch(function(){});
 },45000);
+/* Google / Apple solo para correos en ADMIN_EMAILS: Supabase confirma
+   la cuenta y el servidor decide si ese correo puede administrar. */
+(function(){
+ var caja=document.getElementById('login-oauth');
+ var apple=document.getElementById('login-apple');
+ var ua=navigator.userAgent||'';
+ var esApple=/iPhone|iPad|iPod|Macintosh|Mac OS X/i.test(ua) ||
+   (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+ if(caja && apple && esApple) caja.insertBefore(apple,caja.firstChild);
+ function errorLogin(texto){
+   var err=document.getElementById('login-error');
+   err.textContent=texto;err.style.display='block';
+ }
+ function configPublica(){
+   var c=window.VIGIA_CONFIG||{};
+   return {url:String(c.supabaseUrl||'').replace(/\/+$/,''),
+     anon:String(c.supabaseAnonKey||c.supabasePublishableKey||'')};
+ }
+ function entrarConProveedor(proveedor){
+   var nombre=proveedor==='apple'?'Apple':'Google';
+   var cfg=configPublica();
+   if(!cfg.url || !cfg.anon){
+     errorLogin('Falta la configuracion de Supabase en el servidor.');
+     return;
+   }
+   fetch(cfg.url+'/auth/v1/settings',{headers:{apikey:cfg.anon}})
+     .then(function(r){ return r.json().catch(function(){return{}}); })
+     .then(function(ajustes){
+       var externos=(ajustes && ajustes.external)||{};
+       if(!externos[proveedor]){
+         errorLogin(nombre+' todavia no esta activado en Supabase. Activalo en Authentication > Providers y vuelve a probar.');
+         return;
+       }
+       location.href=cfg.url+'/auth/v1/authorize?provider='+proveedor+
+         '&redirect_to='+encodeURIComponent(location.origin+location.pathname);
+     })
+     .catch(function(){ errorLogin('No hay conexion con Supabase. Revisa tu internet.'); });
+ }
+ document.getElementById('login-google').onclick=function(){ entrarConProveedor('google'); };
+ document.getElementById('login-apple').onclick=function(){ entrarConProveedor('apple'); };
+ var retorno=new URLSearchParams(String(location.hash||'').replace(/^#/,''));
+ if(retorno.get('access_token') || retorno.get('error')){
+   var acceso=retorno.get('access_token');
+   var detalle=retorno.get('error_description');
+   try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+   if(!acceso){ errorLogin(detalle||'No se pudo entrar con esa cuenta. Prueba otra vez.'); return; }
+   fetch(API+'/api/admin/login-oauth',{method:'POST',
+     headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({access_token:acceso,
+       mantener:document.getElementById('mantener').checked})})
+     .then(function(r){ return r.json().catch(function(){return{}}).then(function(j){
+       if(!r.ok || !j.token) throw new Error(j.error||'Esa cuenta no esta autorizada para administrar VIGIA.');
+       token=j.token;
+       if(document.getElementById('mantener').checked)localStorage.setItem('vigia_admin_token',token);
+       else sessionStorage.setItem('vigia_admin_token',token);
+       sesionInfo={usuario:j.usuario||'Administrador',expiraEn:j.expiraEn||null};
+       mostrarPanel();return cargar();
+     }); })
+     .catch(function(e){ errorLogin(e.message); });
+ }
+})();
 if(token){
  pedir('/api/admin/sesion').then(function(j){
   sesionInfo={usuario:j.usuario||'Administrador',expiraEn:j.expiraEn||null};

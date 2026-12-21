@@ -28,6 +28,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
+const { execFile } = require('child_process');
 
 const RAIZ = path.join(__dirname, '..');
 const RUTA_PUBLICA = path.join(RAIZ, '02-Frontend', '01-Publica', 'index.html');
@@ -42,7 +43,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '2.4.0';
+const VERSION = '2.5.13';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -138,7 +139,9 @@ function claveSecretaSupabase(env) {
 function cabecerasSupabase(clave, tokenUsuario) {
   const h = { apikey: clave };
   if (tokenUsuario) h.Authorization = 'Bearer ' + tokenUsuario;
-  else if (/^eyJ/.test(String(clave || ''))) h.Authorization = 'Bearer ' + clave;
+  else if (!/^sb_(publishable|secret)_/.test(String(clave || ''))) {
+    h.Authorization = 'Bearer ' + clave;
+  }
   return h;
 }
 function configStorage(env) {
@@ -562,7 +565,7 @@ class AlmacenArchivo {
   constructor(ruta) {
     this.ruta = ruta;
     this.tipo = 'archivo-local';
-    this.datos = { estados: {}, acciones: [], records: {}, fotos: {} };
+    this.datos = { estados: {}, acciones: [], records: {}, fotos: {}, enlaces: {} };
     this.guardadoPendiente = null;
     this.cola = Promise.resolve();
   }
@@ -572,6 +575,7 @@ class AlmacenArchivo {
       const parsed = JSON.parse(crudo);
       if (esObjeto(parsed)) this.datos = Object.assign(this.datos, parsed);
       if (!esObjeto(this.datos.fotos)) this.datos.fotos = {};
+      if (!esObjeto(this.datos.enlaces)) this.datos.enlaces = {};
       if (!esObjeto(this.datos.records)) this.datos.records = {};
       if (!esObjeto(this.datos.estados)) this.datos.estados = {};
       if (!Array.isArray(this.datos.acciones)) this.datos.acciones = [];
@@ -602,6 +606,28 @@ class AlmacenArchivo {
     return tarea;
   }
   async getEstado(usuarioId) { return this.datos.estados[usuarioId] || null; }
+  async putEnlace(enlace) {
+    return this.enSerie(() => { this.datos.enlaces[enlace.id] = enlace; this.guardar(); return enlace; });
+  }
+  async getEnlacePorHash(tokenHash) {
+    return Object.values(this.datos.enlaces).find((e) => e.tokenHash === tokenHash) || null;
+  }
+  async listEnlaces(usuarioId, obraId) {
+    return Object.values(this.datos.enlaces)
+      .filter((e) => e.usuarioId === usuarioId && (!obraId || e.obraId === obraId))
+      .sort((a, b) => String(b.creadoEn).localeCompare(String(a.creadoEn)));
+  }
+  async revocarEnlace(usuarioId, id) {
+    return this.enSerie(() => {
+      const e = this.datos.enlaces[id];
+      if (!e || e.usuarioId !== usuarioId) return false;
+      e.revocado = true; this.guardar(); return true;
+    });
+  }
+  async tocarEnlace(id) {
+    const e = this.datos.enlaces[id];
+    if (e) { e.ultimoUso = ahora(); this.guardar(); }
+  }
   async putEstado(usuario, estado, versionEsperada) {
     return this.enSerie(() => {
       const actual = this.datos.estados[usuario.id];
@@ -686,6 +712,7 @@ class AlmacenArchivo {
   async putFoto(foto) {
     return this.enSerie(() => {
       if (!esObjeto(this.datos.fotos)) this.datos.fotos = {};
+      if (!esObjeto(this.datos.enlaces)) this.datos.enlaces = {};
       this.datos.fotos[foto.id] = {
         id: foto.id, usuarioId: foto.usuarioId, obraId: foto.obraId || '',
         nombre: foto.nombre || '', mime: foto.mime, bytes: foto.bytes,
@@ -857,6 +884,17 @@ class AlmacenPostgres {
       );
       CREATE INDEX IF NOT EXISTS vigia_fotos_usuario_idx ON vigia_fotos (usuario_id);
       ALTER TABLE vigia_fotos ADD COLUMN IF NOT EXISTS storage_path TEXT NOT NULL DEFAULT '';
+      CREATE TABLE IF NOT EXISTS vigia_enlaces (
+        id TEXT PRIMARY KEY,
+        token_hash TEXT NOT NULL UNIQUE,
+        usuario_id TEXT NOT NULL,
+        obra_id TEXT NOT NULL,
+        creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+        expira_en TIMESTAMPTZ NOT NULL,
+        revocado BOOLEAN NOT NULL DEFAULT false,
+        ultimo_uso TIMESTAMPTZ
+      );
+      CREATE INDEX IF NOT EXISTS vigia_enlaces_usuario_idx ON vigia_enlaces (usuario_id, obra_id);
       `);
     } catch (e) {
       const d = this.descripcion || {};
@@ -878,6 +916,42 @@ class AlmacenPostgres {
   async getEstado(usuarioId) {
     const r = await this.pool.query('SELECT * FROM vigia_estados WHERE usuario_id = $1', [usuarioId]);
     return this.filaEstado(r.rows[0]);
+  }
+  filaEnlace(f) {
+    return f ? {
+      id: f.id, tokenHash: f.token_hash, usuarioId: f.usuario_id, obraId: f.obra_id,
+      creadoEn: f.creado_en, expiraEn: f.expira_en, revocado: !!f.revocado, ultimoUso: f.ultimo_uso
+    } : null;
+  }
+  async putEnlace(enlace) {
+    await this.pool.query(
+      `INSERT INTO vigia_enlaces (id, token_hash, usuario_id, obra_id, expira_en)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [enlace.id, enlace.tokenHash, enlace.usuarioId, enlace.obraId, enlace.expiraEn]
+    );
+    return enlace;
+  }
+  async getEnlacePorHash(tokenHash) {
+    const r = await this.pool.query('SELECT * FROM vigia_enlaces WHERE token_hash = $1', [tokenHash]);
+    return this.filaEnlace(r.rows[0]);
+  }
+  async listEnlaces(usuarioId, obraId) {
+    const r = obraId
+      ? await this.pool.query(
+          'SELECT * FROM vigia_enlaces WHERE usuario_id = $1 AND obra_id = $2 ORDER BY creado_en DESC',
+          [usuarioId, obraId])
+      : await this.pool.query(
+          'SELECT * FROM vigia_enlaces WHERE usuario_id = $1 ORDER BY creado_en DESC', [usuarioId]);
+    return r.rows.map((f) => this.filaEnlace(f));
+  }
+  async revocarEnlace(usuarioId, id) {
+    const r = await this.pool.query(
+      'UPDATE vigia_enlaces SET revocado = true WHERE id = $1 AND usuario_id = $2', [id, usuarioId]);
+    return r.rowCount > 0;
+  }
+  async tocarEnlace(id) {
+    await this.pool.query('UPDATE vigia_enlaces SET ultimo_uso = now() WHERE id = $1', [id])
+      .catch(() => {});
   }
   async putEstado(usuario, estado, versionEsperada) {
     const cliente = await this.pool.connect();
@@ -1068,8 +1142,11 @@ function proyectoDesdeObra(usuario, obra, entradas, clienteId) {
     status: ESTADO_A_STATUS[obra.estado] || 'on-track',
     manager: texto(obra.resp, 160),
     team: 1,
-    start: '',
-    deadline: '',
+    start: texto(obra.cronoInicio, 10),
+    deadline: texto(obra.cronoEntrega, 10),
+    penaltyType: (obra.penalidadTipo === 'monto' || obra.penalidadTipo === 'porcentaje') ? obra.penalidadTipo : '',
+    penaltyValue: obra.penalidadValor === '' || obra.penalidadValor == null ? '' : Math.max(0, numero(obra.penalidadValor, 0)),
+    penaltyCap: obra.penalidadTope === '' || obra.penalidadTope == null ? '' : Math.max(0, Math.min(100, numero(obra.penalidadTope, 0))),
     location: texto(obra.zone, 160),
     published: !obra.archivada,
     photoNote: fotos.length ? texto(fotos[0].name, 160) : '',
@@ -1404,6 +1481,17 @@ async function sincronizarPrivadaAPublica(almacen, coleccion, accion, registroPr
       if (valor.region) obra.zone = texto(valor.region, 160);
       if (valor.status && STATUS_A_ESTADO[valor.status]) obra.estado = STATUS_A_ESTADO[valor.status];
       if (valor.published != null) obra.archivada = valor.published === false;
+      if (valor.start != null) obra.cronoInicio = texto(valor.start, 10);
+      if (valor.deadline != null) obra.cronoEntrega = texto(valor.deadline, 10);
+      if (valor.penaltyType != null) {
+        obra.penalidadTipo = (valor.penaltyType === 'monto' || valor.penaltyType === 'porcentaje') ? valor.penaltyType : '';
+      }
+      if (valor.penaltyValue != null) {
+        obra.penalidadValor = valor.penaltyValue === '' ? '' : Math.max(0, numero(valor.penaltyValue, 0));
+      }
+      if (valor.penaltyCap != null) {
+        obra.penalidadTope = valor.penaltyCap === '' ? '' : Math.max(0, Math.min(100, numero(valor.penaltyCap, 0)));
+      }
       if (typeof valor.lat === 'number' && typeof valor.lng === 'number') {
         obra.coords = valor.lat.toFixed(6) + ', ' + valor.lng.toFixed(6);
       }
@@ -1850,6 +1938,41 @@ async function leerJson(req) {
   catch (e) { throw new ErrorHttp(400, 'El cuerpo no es JSON valido.'); }
 }
 
+/* ===== Motores utiles de VIGIA =====
+   Java calcula el presupuesto, C++ la cubicacion de hormigon y
+   Python los ensayos de rotura. Node solo les pasa JSON por la
+   entrada estandar y devuelve su JSON; sin claves ni datos guardados. */
+const RUTA_MOTOR_JAVA = path.join(__dirname, '01-Java', 'MotorPresupuesto.java');
+const RUTA_MOTOR_CPP = path.join(__dirname, '02-Cpp', 'motor-vigia');
+const RUTA_MOTOR_PYTHON = path.join(__dirname, '03-Python', 'motor_ensayos.py');
+
+function ejecutarMotor(comando, argumentos, datos, nombre) {
+  return new Promise((resolve, reject) => {
+    const hijo = execFile(comando, argumentos,
+      { timeout: 15000, maxBuffer: 1024 * 1024 },
+      (error, stdout) => {
+        if (error && !stdout) {
+          reject(new ErrorHttp(503,
+            'El motor ' + nombre + ' no esta disponible en este servidor.'));
+          return;
+        }
+        try {
+          const resultado = JSON.parse(String(stdout).trim());
+          if (!resultado.ok) {
+            reject(new ErrorHttp(400, resultado.error || 'Datos no validos.'));
+            return;
+          }
+          resolve(resultado);
+        } catch (e) {
+          reject(new ErrorHttp(502,
+            'El motor ' + nombre + ' devolvio una respuesta no valida.'));
+        }
+      });
+    hijo.stdin.end(JSON.stringify(datos || {}));
+  });
+}
+
+
 function responder(res, status, datos, headers) {
   const esBinario = Buffer.isBuffer(datos);
   const cuerpo = esBinario || typeof datos === 'string' ? datos : JSON.stringify(datos);
@@ -2254,6 +2377,192 @@ async function direccionGps(lat, lon) {
   return lugar || { display_name: '', address: {} };
 }
 
+
+/* ---------- enlace de solo lectura para el cliente de una obra ---------- */
+function escaparHtml(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+function fechaCliente(v) {
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return '-';
+  return d.toLocaleDateString('es-DO', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+function paginaCliente(obra, entradas, expiraEn, volver) {
+  const avance = Math.max(0, Math.min(100, numero(obra.avance, 0)));
+  const lista = (v) => (Array.isArray(v) ? v : []);
+  const adjuntoUrl = (a) => {
+    const u = typeof a === 'string' ? a : ((a && (a.url || a.datos || a.src)) || '');
+    return /^\/api\/(fotos|archivos)\//.test(u) ? u : '';
+  };
+  const fotos = lista(obra.fotos)
+    .filter((f) => f && adjuntoUrl(f.src))
+    .slice(-60).reverse();
+  const bitacora = lista(entradas)
+    .filter((x) => x && String(x.obra || '') === String(obra.id))
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)))
+    .slice(0, 100);
+  const seccion = (titulo, cuerpo) => cuerpo
+    ? '<section><h2>' + titulo + '</h2>' + cuerpo + '</section>' : '';
+  const adjuntoHtml = (a) => {
+    const u = adjuntoUrl(a);
+    return u ? '<div class="adj"><a href="' + escaparHtml(u) + '" target="_blank" rel="noopener">' +
+      '<img src="' + escaparHtml(u) + '" alt="Foto adjunta" loading="lazy"></a></div>' : '';
+  };
+  const item = (titulo, meta, cuerpo, adj) =>
+    '<div class="item">' + (titulo ? '<b>' + escaparHtml(titulo) + '</b> ' : '') +
+    (meta ? '<span class="muted">' + escaparHtml(meta) + '</span>' : '') +
+    (cuerpo ? '<div>' + escaparHtml(cuerpo) + '</div>' : '') + adjuntoHtml(adj) + '</div>';
+  const penalidad = !obra.penalidadTipo ? ''
+    : (obra.penalidadTipo === 'monto'
+        ? 'RD$ ' + numero(obra.penalidadValor, 0).toLocaleString('es-DO') + ' por día de atraso'
+        : numero(obra.penalidadValor, 0) + '% del monto por día de atraso')
+      + (obra.penalidadTope !== '' && obra.penalidadTope != null
+          ? ', tope ' + obra.penalidadTope + '% del monto' : '');
+  const datos = [
+    ['Estado', obra.estado], ['Código', obra.code],
+    ['Zona', obra.zone], ['Lugar', obra.lugar],
+    ['Responsable', obra.resp],
+    ['Inicio', obra.cronoInicio ? fechaCliente(obra.cronoInicio) : ''],
+    ['Entrega estimada', obra.cronoEntrega ? fechaCliente(obra.cronoEntrega) : ''],
+    ['Penalidad por atraso', penalidad]
+  ].filter((d) => d[1]);
+  const evidencias = lista(obra.evidencias).slice(-30).reverse();
+  const seguridad = lista(obra.seguridad).slice(-30).reverse();
+  const ensayos = lista(obra.ensayos).slice(-20).reverse();
+  const vencimientos = lista(obra.vencimientos)
+    .filter((v) => v && v.fecha)
+    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).slice(0, 10);
+  const equipos = lista(obra.equipos);
+  const herramientas = lista(obra.herramientas);
+  const almacen = lista(obra.almacen);
+  const notas = lista(obra.notas).slice(-20).reverse();
+  return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="robots" content="noindex,nofollow">' +
+    '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
+    '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
+    'background:#f4f5f7;color:#111827;line-height:1.5}' +
+    '.caja{max-width:760px;margin:0 auto;padding:28px 18px 48px}' +
+    '.marca{font-size:12px;letter-spacing:.18em;font-weight:800;color:#b91c1c}' +
+    'h1{font-size:28px;margin:6px 0 2px}.zona{color:#4b5563;margin:0 0 18px}' +
+    '.tarjeta{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:18px;margin:0 0 14px}' +
+    '.barra{height:10px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin:10px 0 6px}' +
+    '.barra i{display:block;height:100%;background:#15803d;border-radius:99px}' +
+    '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
+    '.datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 18px;margin-top:12px}' +
+    '.datos span{color:#6b7280;font-size:13px;display:block}' +
+    '.muted{color:#6b7280;font-size:13px}section{margin:22px 0}h2{font-size:16px;margin:0 0 10px}' +
+    '.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}' +
+    '.fotos figure{margin:0}.fotos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;display:block}' +
+    '.fotos figcaption{font-size:12px;color:#6b7280;margin-top:4px}' +
+    '.item{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;margin:0 0 8px}' +
+    '.adj img{width:100%;max-height:320px;object-fit:cover;border-radius:10px;display:block;margin-top:8px}' +
+    '.pill{display:inline-block;font-size:11px;font-weight:700;color:#fff;border-radius:99px;padding:2px 9px}' +
+    'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
+    '<div class="marca">VIGIA · AVANCE DE OBRA</div>' +
+    (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
+    '<h1>' + escaparHtml(obra.name) + '</h1>' +
+    '<p class="zona">' + escaparHtml(obra.zone || '') +
+      (obra.sub ? ' · ' + escaparHtml(obra.sub) : '') + '</p>' +
+    '<div class="tarjeta"><div class="fila"><b>Avance general</b><b>' + avance + '%</b></div>' +
+    '<div class="barra"><i style="width:' + avance + '%"></i></div>' +
+    (datos.length ? '<div class="datos">' + datos.map((d) =>
+      '<div><span>' + escaparHtml(d[0]) + '</span><b>' + escaparHtml(d[1]) + '</b></div>').join('') +
+      '</div>' : '') + '</div>' +
+    seccion('Fotos de la obra (' + fotos.length + ')', fotos.length
+      ? '<div class="fotos">' + fotos.map((f) =>
+          '<figure><a href="' + escaparHtml(f.src) + '" target="_blank" rel="noopener">' +
+          '<img src="' + escaparHtml(f.src) + '" alt="' + escaparHtml(f.name || 'Foto de obra') +
+          '" loading="lazy"></a><figcaption>' + escaparHtml(f.name || '') +
+          (f.fecha ? ' · ' + fechaCliente(f.fecha) : '') + '</figcaption></figure>').join('') +
+        '</div>' : '') +
+    seccion('Bitácora de obra (' + bitacora.length + ')', bitacora.length ? bitacora.map((x) => {
+      const color = x.estado === 'Aprobado' ? '#15803d' : (x.estado === 'Crítica' ? '#b91c1c' : '#b45309');
+      return '<div class="item"><span class="pill" style="background:' + color + '">' +
+        escaparHtml(x.estado || '') + '</span> <span class="muted">' + fechaCliente(x.fecha) +
+        ' · ' + escaparHtml(x.tipo || '') + (x.clase ? ' · ' + escaparHtml(x.clase) : '') +
+        (x.resp ? ' · ' + escaparHtml(x.resp) : '') + '</span><div>' +
+        escaparHtml(x.act) + '</div>' + adjuntoHtml(x.adjunto) + '</div>';
+    }).join('') : '') +
+    seccion('Evidencias de estado', evidencias.length ? evidencias.map((x) =>
+      item(x.estado || 'Evidencia', x.fecha ? fechaCliente(x.fecha) : '', x.texto, x.foto)).join('') : '') +
+    seccion('Seguridad y cierres', seguridad.length ? seguridad.map((x) =>
+      item(x.tipo || 'Seguridad',
+        [x.estado, x.calle, x.fecha ? fechaCliente(x.fecha) : ''].filter(Boolean).join(' · '),
+        x.descripcion, x.foto)).join('') : '') +
+    seccion('Ensayos de calidad', ensayos.length ? ensayos.map((x) =>
+      '<div class="item"><span class="pill" style="background:' + (x.cumple ? '#15803d' : '#b91c1c') +
+      '">' + (x.cumple ? 'Cumple' : 'No cumple') + '</span> <b>' + escaparHtml(x.tipo) + '</b>' +
+      '<div class="muted">Muestra ' + escaparHtml(x.muestra) + ' · ' + fechaCliente(x.fecha) +
+      ' · obtenido ' + escaparHtml(x.valor) + '</div></div>').join('') : '') +
+    seccion('Próximas fechas', vencimientos.length ? vencimientos.map((v) =>
+      item(v.tipo, fechaCliente(v.fecha), v.nombre)).join('') : '') +
+    seccion('Equipo de trabajo', equipos.length ? equipos.map((x) =>
+      item(x.nombre, [x.rol, x.turno].filter(Boolean).join(' · '), '')).join('') : '') +
+    seccion('Herramientas', herramientas.length ? herramientas.map((x) =>
+      item(x.nombre, ['Cantidad: ' + (x.cant != null ? x.cant : ''), x.estado].filter(Boolean).join(' · '), '')).join('') : '') +
+    seccion('Almacén', almacen.length ? almacen.map((x) =>
+      item(x.material, 'Cantidad: ' + (x.cant != null ? x.cant : '') + ' ' + (x.unidad || ''), '')).join('') : '') +
+    seccion('Notas', notas.length ? notas.map((x) =>
+      item('', x.fecha ? fechaCliente(x.fecha) : '', x.texto)).join('') : '') +
+    '<footer>Vista de solo lectura generada por VIGIA. Este enlace vence el ' +
+    fechaCliente(expiraEn) + '.</footer></div></body></html>';
+}
+function paginaClienteTodas(obras, expiraEn, token) {
+  const tarjetas = (obras || []).map((obra) => {
+    const avance = Math.max(0, Math.min(100, numero(obra.avance, 0)));
+    const foto = (Array.isArray(obra.fotos) ? obra.fotos : [])
+      .filter((f) => f && typeof f.src === 'string' && /^\/api\/(fotos|archivos)\//.test(f.src))
+      .slice(-1)[0];
+    return '<a class="tarjeta" href="/cliente/' + escaparHtml(token) + '/' +
+      encodeURIComponent(String(obra.id)) + '">' +
+      (foto ? '<img src="' + escaparHtml(foto.src) + '" alt="">' : '') +
+      '<div class="fila"><b>' + escaparHtml(obra.name) + '</b><b>' + avance + '%</b></div>' +
+      '<div class="barra"><i style="width:' + avance + '%"></i></div>' +
+      '<div class="fila muted"><span>' + escaparHtml(obra.zone || '') +
+      (obra.estado ? ' · ' + escaparHtml(obra.estado) : '') + '</span>' +
+      (obra.cronoEntrega ? '<span>Entrega: ' + fechaCliente(obra.cronoEntrega) + '</span>' : '') +
+      '</div><div class="ver">Ver avance →</div></a>';
+  }).join('');
+  return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="robots" content="noindex,nofollow">' +
+    '<title>Sus obras · Avance de obra</title><style>' +
+    '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
+    'background:#f4f5f7;color:#111827;line-height:1.5}' +
+    '.caja{max-width:760px;margin:0 auto;padding:28px 18px 48px}' +
+    '.marca{font-size:12px;letter-spacing:.18em;font-weight:800;color:#b91c1c}' +
+    'h1{font-size:28px;margin:6px 0 2px}.zona{color:#4b5563;margin:0 0 18px}' +
+    '.tarjeta{display:block;background:#fff;border:1px solid #e5e7eb;border-radius:16px;' +
+    'padding:18px;margin:0 0 14px;color:inherit;text-decoration:none}' +
+    '.tarjeta img{width:100%;aspect-ratio:16/7;object-fit:cover;border-radius:12px;' +
+    'display:block;margin:0 0 12px}' +
+    '.barra{height:10px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin:10px 0 6px}' +
+    '.barra i{display:block;height:100%;background:#15803d;border-radius:99px}' +
+    '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
+    '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
+    'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
+    '<div class="marca">VIGIA · AVANCE DE OBRA</div>' +
+    '<h1>Sus obras</h1>' +
+    '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
+    (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
+    '<footer>Vista de solo lectura generada por VIGIA. Este enlace vence el ' +
+    fechaCliente(expiraEn) + '.</footer></div></body></html>';
+}
+function paginaEnlaceVencido() {
+  return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="robots" content="noindex,nofollow"><title>Enlace no disponible</title></head>' +
+    '<body style="font-family:system-ui,sans-serif;background:#f4f5f7;color:#111827;' +
+    'display:grid;place-items:center;min-height:100vh;margin:0;padding:20px;text-align:center">' +
+    '<div><div style="font-size:12px;letter-spacing:.18em;font-weight:800;color:#b91c1c">VIGIA</div>' +
+    '<h1 style="font-size:22px">Este enlace ya no está disponible</h1>' +
+    '<p style="color:#4b5563">Pida a su ingeniero un enlace nuevo para ver el avance de la obra.</p>' +
+    '</div></body></html>';
+}
+
 function crearServidor(opciones) {
   const opts = opciones || {};
   const env = opts.env || process.env;
@@ -2354,6 +2663,37 @@ function crearServidor(opciones) {
     });
   }
 
+
+  async function iniciarSesionAdminOauth(req, res) {
+    const cuerpo = await leerJson(req);
+    const acceso = String(cuerpo.access_token || '');
+    const mantener = !!cuerpo.mantener;
+    if (!acceso) throw new ErrorHttp(400, 'Falta la sesion de Google o Apple.');
+    limitar(req, 'admin-login-oauth', 20);
+    const url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
+    const anon = clavePublicaSupabase(env);
+    if (!url || !anon || !correosAdmin(env).length) {
+      throw new ErrorHttp(503, 'El acceso con Google o Apple no esta configurado: falta ADMIN_EMAILS o Supabase.');
+    }
+    let respuesta;
+    try {
+      respuesta = await pedirJson(url + '/auth/v1/user', cabecerasSupabase(anon, acceso));
+    } catch (e) {
+      throw new ErrorHttp(502, 'No se pudo verificar la cuenta con Supabase.');
+    }
+    const correo = String(respuesta.datos && respuesta.datos.email || '').toLowerCase();
+    if (respuesta.status !== 200 || !correo) {
+      throw new ErrorHttp(401, 'La sesion de Google o Apple no es valida. Inicia sesion de nuevo.');
+    }
+    if (!correosAdmin(env).includes(correo)) {
+      throw new ErrorHttp(403, 'Esa cuenta no esta autorizada para administrar VIGIA.');
+    }
+    const sesion = firmarSesionAdmin(env, correo, mantener);
+    return responder(res, 200, {
+      ok: true, token: sesion.token, usuario: correo, expiraEn: sesion.expiraEn
+    });
+  }
+
   async function recuperarSesionAdmin(req, res) {
     const cuerpo = await leerJson(req);
     const usuario = texto(cuerpo.usuario, 160).trim();
@@ -2451,6 +2791,27 @@ function crearServidor(opciones) {
     throw new ErrorHttp(400, 'Accion no soportada: ' + accion);
   }
 
+
+  async function rutaMotor(req, res, ruta) {
+    await usuarioPublico(req);
+    limitar(req, 'motor', 60);
+    const datos = await leerJson(req);
+    if (ruta === '/api/motor/presupuesto') {
+      return responder(res, 200, await ejecutarMotor(
+        process.env.JAVA_BIN || 'java', [RUTA_MOTOR_JAVA], datos, 'Java'));
+    }
+    if (ruta === '/api/motor/cubicacion') {
+      if (!fs.existsSync(RUTA_MOTOR_CPP)) {
+        throw new ErrorHttp(503,
+          'El motor C++ no esta compilado en este servidor.');
+      }
+      return responder(res, 200, await ejecutarMotor(
+        RUTA_MOTOR_CPP, [], datos, 'C++'));
+    }
+    return responder(res, 200, await ejecutarMotor(
+      process.env.PYTHON_BIN || 'python3', [RUTA_MOTOR_PYTHON], datos, 'Python'));
+  }
+
   const servidor = http.createServer(async (req, res) => {
     try {
       aplicarCors(req, res, env);
@@ -2463,10 +2824,17 @@ function crearServidor(opciones) {
            solo se ve con sesion de admin en /api/admin/salud. */
         return responder(res, 200, {
           ok: true, servicio: 'Nexgile + VIGIA', version: VERSION, hora: ahora(),
-          supabase: !!(env.SUPABASE_URL && clavePublicaSupabase(env)),
-          registroDirecto: !!(env.SUPABASE_URL && claveSecretaSupabase(env)),
-          baseDatos: almacen.tipo
+          motores: {
+            java: fs.existsSync(RUTA_MOTOR_JAVA),
+            cpp: fs.existsSync(RUTA_MOTOR_CPP),
+            python: fs.existsSync(RUTA_MOTOR_PYTHON)
+          }
         });
+      }
+      if ((ruta === '/api/motor/presupuesto'
+          || ruta === '/api/motor/cubicacion'
+          || ruta === '/api/motor/ensayos') && req.method === 'POST') {
+        return await rutaMotor(req, res, ruta);
       }
       if (ruta === '/api/gps/buscar' && req.method === 'GET') {
         limitar(req, 'gps-buscar', 120);
@@ -2940,6 +3308,98 @@ function crearServidor(opciones) {
           'Cache-Control': 'private, max-age=31536000, immutable'
         });
       }
+      if (ruta === '/api/enlaces' && req.method === 'POST') {
+        const usuario = await usuarioPublico(req);
+        limitar(req, 'enlace:' + usuario.id, 60);
+        const cuerpo = await leerJson(req);
+        const automatico = !!(cuerpo && cuerpo.automatico);
+        const obraId = automatico ? 'auto' : texto(cuerpo && cuerpo.obraId, 120);
+        if (!obraId) throw new ErrorHttp(400, 'Falta la obra del enlace.');
+        if (obraId !== 'todas' && obraId !== 'auto') {
+          const guardado = await almacen.getEstado(usuario.id);
+          const obra = guardado && guardado.estado && Array.isArray(guardado.estado.obras)
+            ? guardado.estado.obras.find((o) => o && String(o.id) === obraId) : null;
+          if (!obra) throw new ErrorHttp(404, 'Esa obra no existe en su cuenta. Sincronice primero.');
+        }
+        const dias = automatico ? 365
+          : ([7, 30, 90].includes(Number(cuerpo.dias)) ? Number(cuerpo.dias) : 30);
+        if (automatico) {
+          const previos = await almacen.listEnlaces(usuario.id, 'auto');
+          for (const previo of previos) {
+            if (!previo.revocado) await almacen.revocarEnlace(usuario.id, previo.id);
+          }
+        }
+        const token = crypto.randomBytes(32).toString('base64')
+          .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        const enlace = {
+          id: 'en' + crypto.randomBytes(8).toString('hex'),
+          tokenHash: hash(token), usuarioId: usuario.id, obraId,
+          creadoEn: ahora(),
+          expiraEn: new Date(Date.now() + dias * 86400000).toISOString(),
+          revocado: false, ultimoUso: null
+        };
+        await almacen.putEnlace(enlace);
+        const protoCrudo = String(req.headers['x-forwarded-proto'] || '')
+          .split(',')[0].trim().toLowerCase();
+        const protocolo = (protoCrudo === 'https' || protoCrudo === 'http')
+          ? protoCrudo
+          : (req.socket && req.socket.encrypted ? 'https' : 'http');
+        const host = String(req.headers.host || '').trim();
+        const origen = host ? protocolo + '://' + host : '';
+        return responder(res, 201, {
+          ok: true, id: enlace.id, expiraEn: enlace.expiraEn,
+          url: origen + '/cliente/' + token
+        });
+      }
+      if (ruta === '/api/enlaces' && req.method === 'GET') {
+        const usuario = await usuarioPublico(req);
+        const obraId = texto(url.searchParams.get('obraId') || '', 120);
+        const lista = await almacen.listEnlaces(usuario.id, obraId || null);
+        return responder(res, 200, {
+          enlaces: lista.map((e) => ({
+            id: e.id, obraId: e.obraId, creadoEn: e.creadoEn, expiraEn: e.expiraEn,
+            revocado: !!e.revocado, ultimoUso: e.ultimoUso || null,
+            vigente: !e.revocado && new Date(e.expiraEn) > new Date()
+          }))
+        });
+      }
+      if (ruta === '/api/enlaces' && req.method === 'DELETE') {
+        const usuario = await usuarioPublico(req);
+        const cuerpo = await leerJson(req);
+        const idEnlace = texto((cuerpo && cuerpo.id) || url.searchParams.get('id') || '', 80);
+        const ok = await almacen.revocarEnlace(usuario.id, idEnlace);
+        if (!ok) throw new ErrorHttp(404, 'Ese enlace no existe en su cuenta.');
+        return responder(res, 200, { ok: true });
+      }
+      if (req.method === 'GET' && /^\/cliente\/[A-Za-z0-9_-]{20,80}(\/[A-Za-z0-9_-]{1,120})?$/.test(ruta)) {
+        limitar(req, 'cliente', 120);
+        const partes = ruta.split('/');
+        const token = partes[2];
+        const obraPedida = partes[3] ? decodificar(partes[3]) : '';
+        const enlace = await almacen.getEnlacePorHash(hash(token));
+        if (!enlace || enlace.revocado || new Date(enlace.expiraEn) <= new Date()) {
+          return responder(res, 410, paginaEnlaceVencido());
+        }
+        const guardado = await almacen.getEstado(enlace.usuarioId);
+        const estado = guardado && guardado.estado ? guardado.estado : {};
+        const obras = (Array.isArray(estado.obras) ? estado.obras : [])
+          .filter((o) => o && !o.archivada);
+        almacen.tocarEnlace(enlace.id).catch(() => {});
+        const esTodas = enlace.obraId === 'todas' || enlace.obraId === 'auto';
+        if (esTodas && !obraPedida) {
+          return responder(res, 200, paginaClienteTodas(obras, enlace.expiraEn, token),
+            { 'X-Robots-Tag': 'noindex, nofollow' });
+        }
+        const obraIdBuscada = esTodas ? obraPedida : String(enlace.obraId);
+        if (!esTodas && obraPedida && obraPedida !== String(enlace.obraId)) {
+          return responder(res, 410, paginaEnlaceVencido());
+        }
+        const obra = obras.find((o) => String(o.id) === obraIdBuscada);
+        if (!obra) return responder(res, 410, paginaEnlaceVencido());
+        return responder(res, 200, paginaCliente(obra, estado.entradas, enlace.expiraEn,
+          esTodas ? '/cliente/' + token : ''),
+          { 'X-Robots-Tag': 'noindex, nofollow' });
+      }
       if (ruta === '/api/estado' && req.method === 'GET') {
         const usuario = await usuarioPublico(req);
         const acceso = resumenAcceso(await accesoCliente(almacen, usuario, true));
@@ -3025,6 +3485,7 @@ function crearServidor(opciones) {
       }
 
       if (ruta === '/api/admin/login' && req.method === 'POST') return await iniciarSesionAdmin(req, res);
+      if (ruta === '/api/admin/login-oauth' && req.method === 'POST') return await iniciarSesionAdminOauth(req, res);
       if (ruta === '/api/admin/recuperar' && req.method === 'POST') return await recuperarSesionAdmin(req, res);
       if ((ruta === '/api/admin/logout' || ruta === '/api/admin/cerrar-sesion') && req.method === 'POST') {
         return await cerrarSesionAdmin(req, res);
