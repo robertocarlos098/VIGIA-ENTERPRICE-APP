@@ -487,7 +487,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '3.1.5.7.0e';
+var VERSION_ADMIN = '3.1.5.7.0g';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],cobro:null};
 var vista = 'dashboard';
@@ -510,6 +510,7 @@ try{
 }catch(e){}
 
 var ICONOS = {
+ clima:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18a4.5 4.5 0 1 1 .6-8.96A5.5 5.5 0 0 1 18.3 11 3.8 3.8 0 0 1 17.5 18z"/></svg>',
  dashboard:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>',
  proyectos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
  bitacora:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',
@@ -525,7 +526,7 @@ var ICONOS = {
 var MENU = [
  ['dashboard','Dashboard'],['proyectos','Proyectos'],['bitacora','Bitácora'],
  ['inventario','Inventario'],['equipos','Equipos'],['personal','Personal'],
- ['reportes','Reportes'],['anuncios','Anuncios'],['cobros','Cobros y auditorías'],['configuracion','Ajustes']
+ ['reportes','Reportes'],['anuncios','Anuncios'],['cobros','Cobros y auditorías'],['clima','Clima'],['configuracion','Ajustes']
 ];
 
 var ICONO={
@@ -1210,7 +1211,7 @@ function pintarMenu(){
 function pintar(){
  pintarMenu();pintarNotificaciones();pintarMenuUsuario();
  var v={dashboard:vDashboard,proyectos:vProyectos,bitacora:vBitacora,inventario:vInventario,
-        equipos:vEquipos,personal:vPersonal,reportes:vReportes,anuncios:vAnuncios,cobros:vCobrosAuditorias,configuracion:vConfiguracion}[vista];
+        equipos:vEquipos,personal:vPersonal,reportes:vReportes,anuncios:vAnuncios,cobros:vCobrosAuditorias,clima:vClimaAdmin,configuracion:vConfiguracion}[vista];
  document.getElementById('contenido').innerHTML=v();
  enlazar();
  traducirAdmin(document.getElementById('panel'));
@@ -1233,6 +1234,88 @@ function actividadReciente(){
   detalle:c.value.name||c.value.email,fecha:c.updated_at})});
  return items.sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''))}).slice(0,5);
 }
+
+/* Clima en el admin: SOLO CONSULTA. Lee el clima de la obra elegida y
+   no crea obras, no ejecuta pedidos y no altera ningun dato. */
+function coordsProyectoAdmin(p){
+  var v=(p&&p.value)||{};
+  var lat=Number(v.lat), lng=Number(v.lng);
+  if(isFinite(lat)&&isFinite(lng)&&(lat||lng)) return {lat:lat,lng:lng};
+  var c=String(v.coords||'').split(',').map(Number);
+  if(c.length>=2&&isFinite(c[0])&&isFinite(c[1])) return {lat:c[0],lng:c[1]};
+  return null;
+}
+function vClimaAdmin(){
+  var conCoords=(datos.proyectos||[]).filter(function(p){return coordsProyectoAdmin(p)});
+  var opciones=conCoords.map(function(p){
+    var c=coordsProyectoAdmin(p);
+    return '<option value="'+c.lat+','+c.lng+'">'+esc(p.value.name||'Obra')+'</option>';
+  }).join('');
+  setTimeout(enlazarClimaAdmin,0);
+  return encabezado('Clima','Consulta del clima por obra. Solo lectura: no crea obras, no ejecuta pedidos y no altera nada.')+
+  '<div class="caja" style="max-width:760px"><h3><span class="rojo"></span> Clima de la obra</h3>'+
+  (conCoords.length?
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">'+
+    '<select id="clima-admin-obra" aria-label="Obra" style="flex:1;min-width:200px">'+opciones+'</select>'+
+    '<button type="button" class="btn" id="clima-admin-actualizar">Actualizar clima</button></div>'+
+    '<div id="clima-admin-vista"><p style="color:#64748b;font-size:13px">Cargando clima…</p></div>'
+  :'<p style="color:#64748b;font-size:13px">Todavía no hay obras con coordenadas GPS para consultar el clima.</p>')+
+  '</div>';
+}
+function enlazarClimaAdmin(){
+  var sel=document.getElementById('clima-admin-obra');
+  var btn=document.getElementById('clima-admin-actualizar');
+  if(!sel) return;
+  function cargar(){
+    var vistaClima=document.getElementById('clima-admin-vista');
+    if(!vistaClima) return;
+    var partes=String(sel.value||'').split(',').map(Number);
+    if(partes.length<2||!isFinite(partes[0])||!isFinite(partes[1])) return;
+    vistaClima.innerHTML='<p style="color:#64748b;font-size:13px">Cargando clima…</p>';
+    var url='https://api.open-meteo.com/v1/forecast?latitude='+partes[0]+'&longitude='+partes[1]+
+      '&timezone=auto&forecast_days=5'+
+      '&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m'+
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max';
+    fetch(url).then(function(r){ if(!r.ok) throw new Error('clima'); return r.json(); })
+    .then(function(d){
+      var c=d.current||{}, dia=d.daily||{};
+      var condiciones={0:'Despejado',1:'Mayormente despejado',2:'Parcialmente nublado',3:'Nublado',45:'Niebla',48:'Niebla',51:'Llovizna ligera',53:'Llovizna',55:'Llovizna densa',61:'Lluvia ligera',63:'Lluvia',65:'Lluvia fuerte',80:'Chubascos',81:'Chubascos',82:'Chubascos fuertes',95:'Tormenta',96:'Tormenta',99:'Tormenta'};
+      function metrica(etiqueta,valor){
+        return '<div style="background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:9px;min-width:0">'+
+          '<span style="display:block;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#64748b">'+etiqueta+'</span>'+
+          '<b style="display:block;font-size:16px;margin-top:2px">'+valor+'</b></div>';
+      }
+      var dias='';
+      (dia.time||[]).forEach(function(f,i){
+        dias+='<div style="border:1px solid #eef2f7;background:#f8fafc;border-radius:10px;padding:8px;text-align:center;min-width:96px">'+
+          '<span style="display:block;font-size:11px;font-weight:800;color:#475569;text-transform:capitalize">'+
+          esc(new Date(f+'T12:00:00').toLocaleDateString('es-DO',{weekday:'short',day:'2-digit'}))+'</span>'+
+          '<b style="display:block;font-size:13px;margin-top:3px">'+Math.round(dia.temperature_2m_max[i])+'° / '+Math.round(dia.temperature_2m_min[i])+'°</b>'+
+          '<small style="display:block;font-size:11px;color:#64748b;margin-top:2px">'+esc(condiciones[dia.weather_code[i]]||'Clima')+
+          (dia.precipitation_probability_max&&dia.precipitation_probability_max[i]!=null?' · Lluvia '+dia.precipitation_probability_max[i]+'%':'')+'</small></div>';
+      });
+      vistaClima.innerHTML=
+        '<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">'+
+        '<span style="font-size:38px;font-weight:900;line-height:1">'+Math.round(c.temperature_2m)+'°C</span>'+
+        '<span style="font-size:15px;font-weight:800">'+esc(condiciones[c.weather_code]||'Clima')+'</span>'+
+        '<span style="font-size:12.5px;color:#64748b">Sensación '+Math.round(c.apparent_temperature)+'°C</span></div>'+
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px">'+
+        metrica('Humedad',Math.round(c.relative_humidity_2m)+'%')+
+        metrica('Lluvia ahora',(c.precipitation||0)+' mm')+
+        metrica('Viento',Math.round(c.wind_speed_10m)+' km/h')+
+        metrica('Ráfagas',Math.round(c.wind_gusts_10m)+' km/h')+'</div>'+
+        (dias?'<p style="font-size:11px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;color:#64748b;margin:14px 0 8px">Pronóstico de 5 días</p>'+
+        '<div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:2px">'+dias+'</div>':'')+
+        '<p style="font-size:11px;color:#94a3b8;margin-top:10px">Solo consulta. Desde el admin no se crean obras ni se altera ningún dato.</p>';
+    }).catch(function(){
+      vistaClima.innerHTML='<p style="color:#b91c1c;font-size:13px">No se pudo cargar el clima. Revisa la conexión.</p>';
+    });
+  }
+  sel.onchange=cargar;
+  if(btn) btn.onclick=cargar;
+  cargar();
+}
+
 function vDashboard(){
  var activos=proyectosEnRangoAdmin().filter(function(p){return p.value.published!==false}).length;
  var inventario=docsDe(['Almacén','Herramienta']).length;

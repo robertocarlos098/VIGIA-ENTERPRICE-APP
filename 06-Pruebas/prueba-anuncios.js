@@ -1,5 +1,5 @@
 'use strict';
-/* Anuncios solo del admin, version 3.1.5.7.0e y aviso de actualizacion.
+/* Anuncios solo del admin, version 3.1.5.7.0g y aviso de actualizacion.
    La publica solo recibe el anuncio activo; no tiene menu de anuncios. */
 const http = require('http');
 const fs = require('fs');
@@ -40,8 +40,8 @@ async function main() {
   const sw = fs.readFileSync(
     path.join(raiz, '02-Frontend', '03-Compartido', 'service-worker.js'), 'utf8');
 
-  assert.ok(publica.includes("var VERSION_APP='3.1.5.7.0e';"), 'version publica 3.1.5.7.0e');
-  assert.ok(privada.includes("var VERSION_ADMIN = '3.1.5.7.0e';"), 'version admin 3.1.5.7.0e');
+  assert.ok(publica.includes("var VERSION_APP='3.1.5.7.0g';"), 'version publica 3.1.5.7.0g');
+  assert.ok(privada.includes("var VERSION_ADMIN = '3.1.5.7.0g';"), 'version admin 3.1.5.7.0g');
   assert.ok(publica.includes('/api/version?actual='), 'publica revisa version en Render');
   assert.ok(privada.includes('/api/version?actual='), 'admin revisa version en Render');
   assert.ok(publica.includes("5*60*1000"), 'publica revisa actualizaciones con la app abierta');
@@ -49,7 +49,7 @@ async function main() {
   assert.ok(privada.includes("['anuncios','Anuncios']"), 'menu Anuncios solo en admin');
   assert.ok(!publica.includes("['anuncios','Anuncios']"), 'publica sin menu Anuncios');
   assert.ok(publica.includes('id="vigia-anuncio"'), 'publica muestra el anuncio');
-  assert.ok(sw.includes("vigia-red-primero-3.1.5.7.0e-v42"), 'cache nueva de la version 3.1.5.7.0e');
+  assert.ok(sw.includes("vigia-red-primero-3.1.5.7.0g-v44"), 'cache nueva de la version 3.1.5.7.0g');
   assert.ok(sw.includes('SKIP_WAITING'), 'service worker aplica la actualizacion');
   assert.ok(publica.includes('pf-actualizar-ahora'), 'boton Actualizar dentro de Informacion del software');
   assert.ok(publica.includes('vigia-actualizacion-disponible'), 'actualizacion avisa a la campana');
@@ -64,6 +64,17 @@ async function main() {
   assert.ok(servidorJs.includes('ENABLE ROW LEVEL SECURITY'), 'politicas de base de datos');
   assert.ok(servidorJs.includes('registrarSeguridad'), 'registro de seguridad');
   assert.ok(servidorJs.includes("rol: 'administrador'"), 'rol en la sesion admin');
+  assert.ok(publica.includes("textContent='Menú obra'"), 'arriba dice Menu obra');
+  assert.ok(!publica.includes('Sesión de obra - '), 'sin nombre de obra arriba');
+  assert.ok(!publica.includes("btnEnlace.textContent='Enlace cliente'"), 'sin Enlace cliente duplicado en la sesion');
+  assert.ok(publica.includes('vigia-link-cliente'), 'el enlace del cliente sigue en Ajustes');
+  assert.ok(publica.includes('m-informe-diario') && publica.includes('max-width:560px'), 'informe diario en ventana pequena');
+  assert.ok(publica.includes('Qué se actualizó'), 'el aviso dice que se actualizo');
+  assert.ok(servidorJs.includes('novedadesAppServida'), 'el servidor entrega las novedades');
+  assert.ok(publica.includes('width:min(880px,100%)'), 'clima mas pequeno');
+  assert.ok(!publica.includes('.vi-panel{width:min(1040px'), 'clima ya no abarca tanto');
+  assert.ok(privada.includes("['clima','Clima']"), 'clima en el menu del admin');
+  assert.ok(privada.includes('vClimaAdmin') && privada.includes('Solo lectura'), 'clima admin solo consulta');
   assert.ok(publica.includes('#vigia-campana{width:58px;min-width:58px;height:58px'), 'campana redonda a la altura de Ajustes');
   assert.ok(publica.includes('.head .marca img{width:88px;height:88px'), 'logo grande solo a la izquierda');
   assert.ok(publica.includes('#vigia-notificaciones{position:fixed;z-index:1300;top:138px;right:14px'), 'panel de notificaciones a la derecha');
@@ -105,8 +116,8 @@ async function main() {
   try {
     let r = await pedir(puerto, 'GET', '/api/version');
     assert.strictEqual(r.status, 200);
-    assert.strictEqual(r.json.version, '3.1.5.7.0e');
-    assert.strictEqual(r.json.backend, '3.1.5.7.0e');
+    assert.strictEqual(r.json.version, '3.1.5.7.0g');
+    assert.strictEqual(r.json.backend, '3.1.5.7.0g');
     assert.ok(String(r.headers['cache-control']).includes('no-store'));
 
     r = await pedir(puerto, 'GET', '/api/anuncios');

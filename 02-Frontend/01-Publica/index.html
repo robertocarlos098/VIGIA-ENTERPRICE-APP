@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<!-- VIGIA 3.1.5.7.0e publica: tres candados de datos (descargar antes de subir, reduccion confirmada, historial restaurable) sin quitar funciones -->
+<!-- VIGIA 3.1.5.7.0g publica: tres candados de datos (descargar antes de subir, reduccion confirmada, historial restaurable) sin quitar funciones -->
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>VIGIA - Obras y Bitácora</title>
-<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0e">
-<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0e">
+<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0g">
+<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0g">
 <meta name="theme-color" content="#b91c1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -721,7 +721,7 @@ body.alto-contraste.fondo-ejecutivo{background:#ffffff;color:#000000}
 /* VIGIA INTELLIGENCE: clima atmosferico y analisis operativo dentro del GPS. */
 .vi{margin-top:14px;border-top:1px solid #e5e7eb;padding-top:14px}
 .vi-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px}
-.vi-head h3{font-size:17px;font-weight:900;letter-spacing:.04em;color:#b91c1c}
+.vi-head h3{font-size:16px;font-weight:900;letter-spacing:.04em;color:#b91c1c}
 .vi-head p{font-size:13px;color:#4b5563;margin-top:2px}
 .vi-acciones{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .vi-estado{font-size:11px;font-weight:800;border-radius:999px;padding:5px 10px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
@@ -729,22 +729,22 @@ body.alto-contraste.fondo-ejecutivo{background:#ffffff;color:#000000}
 .vi-estado.guardado{background:#fffbeb;color:#b45309;border-color:#fde68a}
 .vi-objetivo{font-size:12.5px;color:#374151;background:#f8fafc;border:1px solid #e5e7eb;border-radius:10px;padding:9px 11px;margin-bottom:12px}
 .vi-objetivo b{color:#111827}
-.vi-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.85fr);gap:12px;align-items:start}
-.vi-caja{border:1px solid #e5e7eb;border-radius:12px;background:#fff;padding:12px;min-width:0}
+.vi-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(270px,.85fr);gap:10px;align-items:start}
+.vi-caja{border:1px solid #e5e7eb;border-radius:12px;background:#fff;padding:11px;min-width:0}
 .vi-caja h4{font-size:13px;font-weight:900;letter-spacing:.03em;margin-bottom:10px;color:#111827}
 .vi-ahora{display:flex;align-items:center;gap:14px;padding:4px 2px 12px;border-bottom:1px solid #f1f5f9}
-.vi-icono-grande{width:58px;height:58px;color:#d97706;flex-shrink:0}
-.vi-temp{font-size:42px;line-height:1;font-weight:900;color:#111827}
+.vi-icono-grande{width:48px;height:48px;color:#d97706;flex-shrink:0}
+.vi-temp{font-size:36px;line-height:1;font-weight:900;color:#111827}
 .vi-condicion{font-size:15px;font-weight:800;color:#111827}
 .vi-detalle{font-size:12.5px;color:#64748b;margin-top:3px}
-.vi-metricas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
-.vi-metrica{background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:9px;min-width:0}
+.vi-metricas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
+.vi-metrica{background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:8px;min-width:0}
 .vi-metrica span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vi-metrica b{display:block;font-size:16px;color:#111827;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vi-metrica b{display:block;font-size:15px;color:#111827;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vi-metrica small{display:block;font-size:11px;color:#64748b;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vi-subtitulo{font-size:11px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;color:#64748b;margin:14px 0 8px}
-.vi-horas{display:grid;grid-template-columns:repeat(8,minmax(74px,1fr));gap:8px;overflow-x:auto;padding-bottom:2px}
-.vi-hora{border:1px solid #eef2f7;background:#fbfdff;border-radius:10px;padding:8px;text-align:center;min-width:74px}
+.vi-horas{display:grid;grid-template-columns:repeat(8,minmax(66px,1fr));gap:7px;scrollbar-width:thin;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}overflow-x:auto;padding-bottom:2px}
+.vi-hora{border:1px solid #eef2f7;background:#fbfdff;border-radius:10px;padding:7px;text-align:center;min-width:66px}
 .vi-hora span{display:block;font-size:11px;font-weight:800;color:#64748b}
 .vi-hora svg{width:24px;height:24px;color:#d97706;margin:5px auto 2px;display:block}
 .vi-hora b{display:block;font-size:14px;color:#111827}
@@ -756,7 +756,7 @@ body.alto-contraste.fondo-ejecutivo{background:#ffffff;color:#000000}
 .vi-dia b{display:block;font-size:13px;color:#111827;white-space:nowrap}
 .vi-dia small{display:block;font-size:11px;color:#64748b;margin-top:2px;line-height:1.35}
 .vi-riesgo{display:flex;align-items:center;gap:12px;background:#f8fafc;border:1px solid #eef2f7;border-radius:12px;padding:11px;margin-bottom:12px}
-.vi-riesgo-num{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:#fff;border:3px solid #16a34a;font-size:22px;font-weight:900;color:#111827;flex-shrink:0}
+.vi-riesgo-num{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:#fff;border:3px solid #16a34a;font-size:20px;font-weight:900;color:#111827;flex-shrink:0}
 .vi-riesgo-num.moderado{border-color:#d97706}.vi-riesgo-num.alto{border-color:#ea580c}.vi-riesgo-num.critico{border-color:#dc2626}
 .vi-riesgo b{display:block;font-size:14px;color:#111827}
 .vi-riesgo small{display:block;font-size:12px;color:#64748b;margin-top:2px;line-height:1.4}
@@ -779,7 +779,7 @@ body.dark .vi-objetivo b,body.dark .vi-caja h4,body.dark .vi-temp,body.dark .vi-
 body.dark .vi-ahora{border-bottom-color:#334155}
 body.dark .vi-riesgo-num{background:#1e293b;color:#f1f5f9}
 body.dark .vi-recs{color:#cbd5e1}
-@media(max-width:980px){.vi-grid{grid-template-columns:1fr}.vi-metricas{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.vi-grid{grid-template-columns:1fr}.vi-metricas{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:620px){
   .vi-head h3{font-size:15px}.vi-temp{font-size:34px}.vi-icono-grande{width:46px;height:46px}
   .vi-metricas{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -825,10 +825,15 @@ body.dark .vi-recs{color:#cbd5e1}
 body.dark .vi-mini{background:#0f172a;border-color:#334155;color:#93c5fd}
 body.dark .vi-mini:hover{background:#172554;border-color:#2563eb}
 .vi{position:fixed;inset:0;z-index:1400;display:none;align-items:center;justify-content:center;
-  padding:14px;margin:0;border:0;background:rgba(15,23,42,.56)}
+  padding:12px;margin:0;border:0;background:rgba(15,23,42,.56)}
 .vi.abierto{display:flex}
-.vi-panel{width:min(1040px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:16px;
-  padding:14px;box-shadow:0 24px 70px rgba(0,0,0,.32)}
+.vi-panel{width:min(880px,100%);max-height:88dvh;overflow:auto;background:#fff;border-radius:16px;
+  padding:13px;box-shadow:0 24px 70px rgba(0,0,0,.32);overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.vi.abierto .vi-panel{animation:vi-entrar .18s ease-out}
+@keyframes vi-entrar{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+@media(max-width:620px){.vi{padding:8px}.vi-panel{max-height:90dvh;border-radius:14px;padding:11px}}
+@media(prefers-reduced-motion:reduce){.vi.abierto .vi-panel{animation:none}}
 body.dark .vi-panel{background:#111827}
 @media(max-width:420px){.vi-mini{padding-right:5px}.vi-mini-temp{display:none}}
 #vigia-login input:not([type=checkbox]):not([type=radio]){background:transparent!important;color:#111827!important}
@@ -3644,8 +3649,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   /* ---------- sesion de obra ---------- */
   function renderSesion(){
     var o=obraById(fotosObra); if(!o) return;
-    document.getElementById('mf-title').textContent='Sesión de obra - '+o.name;
-    document.getElementById('mf-sub').textContent=[o.zone, o.coords, o.estado, 'avance '+o.avance+'%'].filter(Boolean).join(', ');
+    document.getElementById('mf-title').textContent='Menú obra';
+    document.getElementById('mf-sub').textContent='';
 
     var items=[];
     (o.evidencias||[]).forEach(function(x){ items.push({f:x.fecha,t:'Evidencia',d:x.estado+': '+x.texto}); });
@@ -4799,6 +4804,36 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       resumen+bloques;
   }
 
+  /* Informe diario en ventana pequena emergente: no cubre toda la
+     pantalla. Desde ahi se imprime o se cierra. */
+  function abrirInformeDiario(){
+    var modal=document.getElementById('m-informe-diario');
+    if(!modal){
+      modal=document.createElement('div');
+      modal.className='modal';
+      modal.id='m-informe-diario';
+      modal.setAttribute('role','dialog');
+      modal.setAttribute('aria-modal','true');
+      modal.innerHTML='<div class="mbox" style="max-width:560px;width:calc(100vw - 32px);max-height:82dvh;overflow:auto;padding:16px">'+
+        '<div class="mhead"><div><h3>Informe diario</h3></div>'+
+        '<button type="button" class="close" data-informe-diario="cerrar">Cerrar</button></div>'+
+        '<div id="informe-diario-vista" style="font-size:12.5px;line-height:1.45"></div>'+
+        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">'+
+        '<button type="button" class="btn" data-informe-diario="cerrar">Cerrar</button>'+
+        '<button type="button" class="btn blue" data-informe-diario="imprimir">Imprimir / PDF</button></div></div>';
+      document.body.appendChild(modal);
+      modal.addEventListener('click',function(e){
+        if(e.target===modal){ modal.classList.remove('open'); return; }
+        var b=e.target.closest('[data-informe-diario]');
+        if(!b) return;
+        if(b.dataset.informeDiario==='cerrar') modal.classList.remove('open');
+        if(b.dataset.informeDiario==='imprimir') imprimirInforme();
+      });
+    }
+    document.getElementById('informe-diario-vista').innerHTML=construirInforme();
+    modal.classList.add('open');
+  }
+
   function imprimirInforme(){
     var cont=document.getElementById('informe-impresion');
     if(!cont) return;
@@ -4862,7 +4897,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       pintarAvisos();
       return;
     }
-    if(e.target.closest('[data-inf="abrir"]')) imprimirInforme();
+    if(e.target.closest('[data-inf="abrir"]')) abrirInformeDiario();
   });
 
   /* ---------- botón del informe ---------- */
@@ -7601,8 +7636,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return usuarioPrefs ? CLAVE_AJUSTES+':'+encodeURIComponent(usuarioPrefs) : null;
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
-  var VERSION_APP='3.1.5.7.0e';
-  var NOTA_VERSION='GPS sin mancha negra en tema claro: coordenadas claras de dia y oscuras solo en tema oscuro. Seguridad en tres capas: autenticacion y sesiones, roles admin y usuario separados, validacion de API, politicas de base de datos y registro de seguridad. Interfaz suave en computadora, tableta y telefono, con latido para que la app no se duerma abierta.';
+  var VERSION_APP='3.1.5.7.0g';
+  var NOTA_VERSION='Menu de clima mas pequeno y adaptable en telefono, laptop y PC, suave al abrir y al desplazar, sin quitar ningun dato. El clima tambien esta en el admin, solo para consultar: ahi no se crean obras, no se ejecutan pedidos y no se altera nada.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
     idioma:'es', hora:'24', letra:'sora', tamano:'normal', altoContraste:false, brillo:100, mantenerPantalla:false,
@@ -7885,12 +7920,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }
     return false;
   }
-  function mostrarActualizacion(nueva){
+  function mostrarActualizacion(nueva, novedades){
     if(actualizacionNueva===nueva && document.getElementById('vigia-actualizacion')) return;
     actualizacionNueva=nueva;
     var estado=document.getElementById('pf-actualizacion-estado');
-    if(estado) estado.textContent='Actualización disponible: '+nueva;
-    try{ document.dispatchEvent(new CustomEvent('vigia-actualizacion-disponible',{detail:{version:nueva}})); }catch(e){}
+    if(estado) estado.textContent='Actualización disponible: '+nueva+(novedades?'. Qué se actualizó: '+novedades:'');
+    try{ document.dispatchEvent(new CustomEvent('vigia-actualizacion-disponible',{detail:{version:nueva, novedades:novedades||''}})); }catch(e){}
     var btnInfo=document.getElementById('pf-buscar-actualizacion');
     if(btnInfo && !document.getElementById('pf-actualizar-ahora')){
       var btnAhora=document.createElement('button');
@@ -7941,7 +7976,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         }else recargar();
       });
     }
-    caja.querySelector('span').textContent='Hay una actualización de VIGIA: '+nueva;
+    caja.querySelector('span').textContent='Hay una actualización de VIGIA: '+nueva+(novedades?'. Qué se actualizó: '+novedades:'');
   }
   function revisarActualizacion(manual){
     var estado=document.getElementById('pf-actualizacion-estado');
@@ -7963,7 +7998,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       .then(function(j){
         revisandoActualizacion=false;
         var nueva=j && String(j.version||'');
-        if(nueva && esMayor(nueva)) mostrarActualizacion(nueva);
+        if(nueva && esMayor(nueva)) mostrarActualizacion(nueva, j && String(j.novedades||''));
         else if(manual && estado) estado.textContent='Ya tienes la versión más reciente. Tu app: '+VERSION_APP+' · Servidor: '+(nueva||VERSION_APP)+'.';
       })
       .catch(function(){
@@ -8584,7 +8619,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function cabecerasEstado(version){
     var h={'X-Vigia-Version':String(version),
-      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.7.0e')};
+      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.7.0g')};
     try{
       var base=(sessionStorage.getItem('vigia-base-usuario')===usuarioActivo())
         ? sessionStorage.getItem('vigia-base-version') : null;
@@ -12578,26 +12613,6 @@ body.dark .btn-texto:hover{background:#172554}
   document.addEventListener('vigia-sincronizar-estado',function(){ asegurarLinkAuto(false); });
   setTimeout(function(){ asegurarLinkAuto(false); },2500);
   setInterval(function(){ asegurarLinkAuto(false); },15000);
-  var sesionHead=document.querySelector('#m-fotos .mhead');
-  if(sesionHead){
-    var btnEnlace=document.createElement('button');
-    btnEnlace.type='button';
-    btnEnlace.className='btn-texto';
-    btnEnlace.textContent='Enlace cliente';
-    btnEnlace.addEventListener('click',function(){
-      var obra=obraSesionActual();
-      if(!obra) return;
-      document.getElementById('enlace-sub').textContent=
-        obra.name+' · solo lectura: avance, fotos, bitácora y ensayos. Sin montos.';
-      document.getElementById('enlace-error').textContent='';
-      document.getElementById('enlace-nuevo').hidden=true;
-      abrirModal('m-enlace');
-      asegurarLinkAuto(false);
-      pintarEnlaces(obra.id);
-    });
-    var cerrarSesion=sesionHead.querySelector('.close');
-    sesionHead.insertBefore(btnEnlace,cerrarSesion);
-  }
   function obraSesionActual(){
     var id=V.obraSesion();
     return id?(V.estado().obras||[]).find(function(o){ return o.id===id; }):null;
