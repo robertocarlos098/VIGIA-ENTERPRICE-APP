@@ -43,7 +43,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '3.1.5.8.0C';
+const VERSION = '3.1.5.8.0D';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -52,6 +52,23 @@ function idCorto(prefijo, semilla) { return prefijo + '-' + hash(semilla).slice(
 function esObjeto(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
 function texto(v, max) { return String(v == null ? '' : v).slice(0, max || 500); }
 function numero(v, defecto) { const n = Number(v); return Number.isFinite(n) ? n : (defecto || 0); }
+function origenPublico(req, env) {
+  const base = String((env && (env.PUBLIC_BASE_URL || env.APP_BASE_URL)) || '').trim();
+  if (base) {
+    try {
+      const u = new URL(base);
+      const esLocal = ['localhost', '127.0.0.1'].includes(u.hostname);
+      if (u.protocol === 'https:' || (esLocal && u.protocol === 'http:')) return u.origin;
+    } catch (e) { /* base no valida: se usa el host de la peticion */ }
+  }
+  const protoCrudo = String(req.headers['x-forwarded-proto'] || '')
+    .split(',')[0].trim().toLowerCase();
+  const protocolo = (protoCrudo === 'https' || protoCrudo === 'http')
+    ? protoCrudo
+    : (req.socket && req.socket.encrypted ? 'https' : 'http');
+  const host = String(req.headers.host || '').trim();
+  return host ? protocolo + '://' + host : '';
+}
 
 /* Ejecuta tareas con un limite de concurrencia: sincronizar una obra con
    muchos documentos no debe ser una fila india de consultas, pero tampoco
@@ -2911,7 +2928,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow">' +
-    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.1.5.8.0C">' +
+    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.1.5.8.0D">' +
     '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
     '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
     'background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#111827;line-height:1.5}' +
@@ -2938,7 +2955,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
     '.mov{display:grid;grid-template-columns:118px 1fr;gap:10px}.mov time{color:#64748b;font-size:12px;font-weight:700}' +
     '@media(max-width:560px){.caja{padding:18px 12px 42px}h1{font-size:25px}.fotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mov{grid-template-columns:1fr;gap:2px}.adj img{max-width:180px;max-height:140px}}' +
     'footer{color:#94a3b8;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.8.0C" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.8.0D" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
     '<span class="solo">SOLO LECTURA PARA EL CLIENTE</span>' +
     (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
     '<h1>' + escaparHtml(obra.name) + '</h1>' +
@@ -3046,7 +3063,7 @@ function paginaClienteTodas(obras, expiraEn, token) {
     '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
     '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
     'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.8.0C" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.8.0D" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
     '<h1>Sus obras</h1>' +
     '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
     (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
@@ -3972,8 +3989,18 @@ function crearServidor(opciones) {
           : ([7, 30, 90].includes(Number(cuerpo.dias)) ? Number(cuerpo.dias) : 30);
         if (automatico) {
           const previos = await almacen.listEnlaces(usuario.id, 'auto');
-          for (const previo of previos) {
-            if (!previo.revocado) await almacen.revocarEnlace(usuario.id, previo.id);
+          const vigente = previos.find((previo) => !previo.revocado &&
+            new Date(previo.expiraEn) > new Date());
+          const renovar = !!(cuerpo && cuerpo.renovar);
+          if (vigente && !renovar) {
+            return responder(res, 200, {
+              ok: true, existente: true, url: '', expiraEn: vigente.expiraEn
+            });
+          }
+          if (renovar) {
+            for (const previo of previos) {
+              if (!previo.revocado) await almacen.revocarEnlace(usuario.id, previo.id);
+            }
           }
         }
         const token = crypto.randomBytes(32).toString('base64')
@@ -3986,13 +4013,7 @@ function crearServidor(opciones) {
           revocado: false, ultimoUso: null
         };
         await almacen.putEnlace(enlace);
-        const protoCrudo = String(req.headers['x-forwarded-proto'] || '')
-          .split(',')[0].trim().toLowerCase();
-        const protocolo = (protoCrudo === 'https' || protoCrudo === 'http')
-          ? protoCrudo
-          : (req.socket && req.socket.encrypted ? 'https' : 'http');
-        const host = String(req.headers.host || '').trim();
-        const origen = host ? protocolo + '://' + host : '';
+        const origen = origenPublico(req, env);
         return responder(res, 201, {
           ok: true, id: enlace.id, expiraEn: enlace.expiraEn,
           url: origen + '/cliente/' + token
@@ -4081,7 +4102,7 @@ function crearServidor(opciones) {
           }
         }
         const guardadoPrevio = await almacen.getEstado(usuario.id).catch(() => null);
-        /* Candado 1 (descargar antes de subir): la app 3.1.5.8.0C declara la
+        /* Candado 1 (descargar antes de subir): la app 3.1.5.8.0D declara la
            version base que descargo del servidor en esta sesion. Si no
            coincide con la guardada, no sube nada hasta descargar. */
         if (req.headers['x-vigia-app'] !== undefined) {

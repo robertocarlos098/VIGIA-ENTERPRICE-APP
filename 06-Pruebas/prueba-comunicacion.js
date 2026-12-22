@@ -320,6 +320,23 @@ async function main() {
       Object.assign({ 'X-Vigia-Version': String(r.json.version) }, sesion));
     assert.strictEqual(r.status, 200, JSON.stringify(r.json));
     assert.strictEqual((await listar('nexgile_documents')).length, 9, 'sin documentos duplicados');
+
+    // Cierre de calle creado desde la privada llega a Seguridad en la publica.
+    r = await pedir(puerto, 'POST', '/api/admin/acciones', {
+      action: 'records.create', collection: 'nexgile_documents',
+      value: { id: 'D-ADM-SEG', name: 'Cierre frente a la obra', project: proyecto.id,
+        type: 'Seguridad', status: 'Activo', date: '2026-12-22',
+        tipoSeguridad: 'Cierre de calle', calle: 'Calle Duarte',
+        descripcionSeguridad: 'Cierre frente a la obra', notes: 'Cierre frente a la obra' }
+    }, admin);
+    assert.strictEqual(r.status, 201, JSON.stringify(r.json));
+    r = await pedir(puerto, 'GET', '/api/estado', null, sesion);
+    const cierreAdmin = r.json.estado.obras[0].seguridad
+      .find((x) => x.id === 'adm-D-ADM-SEG');
+    assert.ok(cierreAdmin, 'el cierre admin llega a la publica');
+    assert.strictEqual(cierreAdmin.tipo, 'Cierre de calle');
+    assert.strictEqual(cierreAdmin.calle, 'Calle Duarte');
+    assert.strictEqual(cierreAdmin.descripcion, 'Cierre frente a la obra');
     assert.strictEqual((await listar('nexgile_tasks')).length, 2, 'sin tareas duplicadas');
     const proyectoTrasEdicion = (await listar('nexgile_projects')).find((x) => x.id === proyecto.id);
     assert.strictEqual(proyectoTrasEdicion.origen, 'publica', 'editar en la privada no borra el origen');
@@ -410,6 +427,12 @@ async function main() {
     r = await pedir(puerto, 'GET', '/');
     assert.ok(r.texto.includes('Fondo ejecutivo'), 'la publica conserva los wallpapers');
     assert.ok(r.texto.toLowerCase().includes('clima'), 'la publica conserva el clima');
+    assert.ok(r.texto.includes('oscuro neutro: negro y gris'),
+      'tema oscuro publico neutro, sin azul oscuro');
+    assert.ok(r.texto.includes('#m-fotos .sec > .sh:hover'),
+      'sin raya al tocar el menu de la obra');
+    assert.ok(r.texto.includes('renovar:!!forzar'),
+      'el link automatico solo se revoca al renovar');
     r = await pedir(puerto, 'GET', '/instalar');
     assert.strictEqual(r.status, 200, 'el link de instalacion abre la publica');
     assert.ok(r.texto.includes('Instalar VIGIA'), 'la opcion de instalar esta presente');
@@ -440,6 +463,12 @@ async function main() {
     assert.ok(privadaHtml.includes('id="volver-inicio"'), 'volver al inicio identificado');
     assert.ok(privadaHtml.includes("../01-Publica/index.html"),
       'en archivo local volver no sale a la raiz del equipo');
+    assert.ok(privadaHtml.includes('id="subir-seguridad-tipo"'),
+      'la privada puede crear cierre de calle');
+    assert.ok(privadaHtml.includes('--superficie:#171717'),
+      'tema oscuro privado neutro');
+    assert.ok(privadaHtml.includes('.notificacion,.usuario,.campana'),
+      'notificaciones y usuario sin seleccion azul');
     for (const rutaInterna of ['/01-Backend/server.js', '/02-Frontend/',
       '/02-Frontend/02-Privada/index.html', '/.env',
       '/%2e%2e/01-Backend/server.js']) {

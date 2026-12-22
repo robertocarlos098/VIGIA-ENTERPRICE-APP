@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<!-- VIGIA 3.1.5.8.0C publica: misma app, sin funciones duplicadas; tocar no marca azul y claro queda claro -->
+<!-- VIGIA 3.1.5.8.0D publica: misma app, sin funciones duplicadas; tocar no marca azul y claro queda claro -->
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>VIGIA - Obras y Bitácora</title>
-<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.8.0C">
-<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.8.0C">
+<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.8.0D">
+<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.8.0D">
 <meta name="theme-color" content="#b91c1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -7637,8 +7637,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return usuarioPrefs ? CLAVE_AJUSTES+':'+encodeURIComponent(usuarioPrefs) : null;
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
-  var VERSION_APP='3.1.5.8.0C';
-  var NOTA_VERSION='Version 3.1.5.8.0C: misma app sin funciones duplicadas; tocar menus o acciones no marca azul, claro queda claro en movil y PC y la cache se renueva. Sin quitar ninguna funcion.';
+  var VERSION_APP='3.1.5.8.0D';
+  var NOTA_VERSION='Version 3.1.5.8.0D: misma app sin funciones duplicadas; tocar menus o acciones no marca azul, claro queda claro en movil y PC y la cache se renueva. Sin quitar ninguna funcion.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
     idioma:'es', hora:'24', letra:'sora', tamano:'normal', altoContraste:false, brillo:100, mantenerPantalla:false,
@@ -8630,7 +8630,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function cabecerasEstado(version){
     var h={'X-Vigia-Version':String(version),
-      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.8.0C')};
+      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.8.0D')};
     try{
       var base=(sessionStorage.getItem('vigia-base-usuario')===usuarioActivo())
         ? sessionStorage.getItem('vigia-base-version') : null;
@@ -12567,7 +12567,7 @@ body.dark .btn-texto:hover{background:#172554}
       '<button type="button" class="btn sm" data-auto="nuevo">Generar uno nuevo</button></div>'+
       '<p class="muted link-auto-estado" style="margin:6px 0 0"></p></section>');
   }
-  var linkAutoEnCurso=false, linkAutoOtro=false;
+  var linkAutoEnCurso=false, linkAutoOtro=false, linkAutoValidadoEn=0;
   function pintarLinkAuto(url, estado){
     document.querySelectorAll('.link-auto-url').forEach(function(i){ i.value=url||''; });
     document.querySelectorAll('.link-auto-estado').forEach(function(e){ e.textContent=estado||''; });
@@ -12577,26 +12577,64 @@ body.dark .btn-texto:hover{background:#172554}
     if(!usuario || linkAutoEnCurso) return;
     if(linkAutoOtro && !forzar) return;
     var clave='vigia-link-cliente:'+encodeURIComponent(usuario);
-    var guardado='';
-    try{ guardado=localStorage.getItem(clave)||''; }catch(e){ guardado=''; }
-    if(guardado && !forzar){ pintarLinkAuto(guardado,'Este es tu link. Compártelo con tu cliente.'); return; }
+    var claveId=clave+':id';
+    var guardado='', idGuardado='';
+    try{
+      guardado=localStorage.getItem(clave)||'';
+      idGuardado=localStorage.getItem(claveId)||'';
+    }catch(e){ guardado=''; idGuardado=''; }
+    if(guardado && !forzar){
+      pintarLinkAuto(guardado,'Este es tu link. Compártelo con tu cliente.');
+      if(Date.now()-linkAutoValidadoEn<60000) return;
+    }
     if(!guardado && !forzar) pintarLinkAuto('','Generando tu link automático...');
     linkAutoEnCurso=true;
     pedirApi('/api/enlaces?obraId=auto','GET').then(function(d){
-      var vigente=(d.enlaces||[]).some(function(e){ return e.vigente; });
-      if(vigente && !forzar){
+      linkAutoValidadoEn=Date.now();
+      var vigentes=(d.enlaces||[]).filter(function(e){ return e.vigente; });
+      if(!forzar && guardado){
+        if(vigentes.length && (!idGuardado || vigentes.some(function(e){
+          return e.id===idGuardado;
+        }))) return null;
+        try{
+          localStorage.removeItem(clave);
+          localStorage.removeItem(claveId);
+        }catch(e){ /* sin almacenamiento */ }
+        guardado=''; idGuardado='';
+        if(vigentes.length){
+          linkAutoOtro=true;
+          pintarLinkAuto('','Ya tienes un link activo creado en otro aparato. Si generas uno nuevo, el anterior dejará de funcionar.');
+          return null;
+        }
+      }
+      if(vigentes.length && !forzar){
         linkAutoOtro=true;
         pintarLinkAuto('','Ya tienes un link activo creado en otro aparato. Si generas uno nuevo, el anterior dejará de funcionar.');
         return null;
       }
-      return pedirApi('/api/enlaces','POST',{obraId:'auto',automatico:true});
+      return pedirApi('/api/enlaces','POST',
+        {obraId:'auto',automatico:true,renovar:!!forzar});
     }).then(function(d){
       if(!d) return;
+      if(d.existente){
+        linkAutoOtro=true;
+        try{
+          localStorage.removeItem(clave);
+          localStorage.removeItem(claveId);
+        }catch(e){ /* sin almacenamiento */ }
+        pintarLinkAuto('','Ya tienes un link activo creado en otro aparato. Si generas uno nuevo, el anterior dejará de funcionar.');
+        return;
+      }
       var url=(d.url && d.url.charAt(0)==='/' ? (baseApi()||location.origin)+d.url : d.url);
-      try{ localStorage.setItem(clave,url); }catch(e){ /* sin almacenamiento */ }
+      try{
+        localStorage.setItem(clave,url);
+        if(d.id) localStorage.setItem(claveId,d.id);
+      }catch(e){ /* sin almacenamiento */ }
       linkAutoOtro=false;
+      linkAutoValidadoEn=Date.now();
       pintarLinkAuto(url,'Este es tu link. Compártelo con tu cliente.');
     }).catch(function(){
+      linkAutoValidadoEn=0;
       pintarLinkAuto(guardado,'No se pudo generar ahora. Se reintenta solo al entrar.');
     }).then(function(){ linkAutoEnCurso=false; });
   }
@@ -14320,7 +14358,7 @@ textarea:focus,textarea:focus-visible,button:focus-visible,a:focus-visible{
   outline:none!important;box-shadow:none!important}
 #vigia-login .vl-campo:focus-within{border-color:#94a3b8;
   box-shadow:0 0 0 3px rgba(100,116,139,.16)}
-/* 3.1.5.8.0C: tocar no marca azul y claro queda claro.
+/* 3.1.5.8.0D: tocar no marca azul y claro queda claro.
    Solo estados visuales; ninguna funcion cambia. */
 html{-webkit-tap-highlight-color:transparent}
 button,button *,[data-act],[data-act] *,summary,summary *,.sh,.sh *,
@@ -14420,6 +14458,163 @@ body:not(.alto-contraste) .card .fotos:focus-visible,body:not(.alto-contraste) .
 .card .fotos-conteo{white-space:nowrap}
 .card .fotos-abrir{white-space:nowrap;color:var(--vigia-rojo);font-weight:900}
 @media(max-width:620px){body:not(.alto-contraste) .card .fotos{min-height:44px;font-size:13.5px;padding:0 13px}}
+
+/* 3.1.5.8.0D: oscuro neutro: negro y gris, sin azul oscuro.
+   Solo tema y estados al tocar; estructura y funciones intactas. */
+body.dark:not(.alto-contraste){--vigia-texto:#f5f5f5;--vigia-suave:#c9c9c9;
+  --vigia-numero:#ffffff;--vigia-enlace:#e5e5e5;--vigia-superficie:#171717;
+  --vigia-superficie2:#202020;--vigia-borde:#333333;color-scheme:dark}
+body.dark:not(.alto-contraste):not(.fondo-ejecutivo){
+  background-color:#0a0a0a!important;background-image:none!important;
+  color:var(--vigia-texto)!important}
+body.dark.fondo-ejecutivo[data-fondo="grafito"]{background-color:#0a0a0a;
+  background-image:radial-gradient(circle at 90% -10%,rgba(255,255,255,.10),transparent 42%),
+  radial-gradient(circle at -10% 105%,rgba(255,255,255,.06),transparent 46%),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 1px,transparent 1px 22px),
+  linear-gradient(135deg,#050505,#1c1c1c 58%,#0a0a0a)}
+body.dark:not(.alto-contraste) .card,body.dark:not(.alto-contraste) .panel,
+body.dark:not(.alto-contraste) .mbox,body.dark:not(.alto-contraste) .menu-lista,
+body.dark:not(.alto-contraste) .busq-resultados,body.dark:not(.alto-contraste) .resumen-card,
+body.dark:not(.alto-contraste) .gps-ia,body.dark:not(.alto-contraste) .gps-sugerencias,
+body.dark:not(.alto-contraste) .pp-plan,body.dark:not(.alto-contraste) .pp-metodo,
+body.dark:not(.alto-contraste) #vigia-alquiler-paypal,
+body.dark:not(.alto-contraste) #vigia-usuario-ajustes,
+body.dark:not(.alto-contraste) .usuario-panel,
+body.dark:not(.alto-contraste) #m-ajustes .set-sec.modulo-premium,
+body.dark:not(.alto-contraste) .modulo-panel,
+body.dark:not(.alto-contraste) .bitacora-ajustes-discretos .set-sec.modulo-premium,
+body.dark:not(.alto-contraste) .mo-btn,body.dark:not(.alto-contraste) #vigia-instalar-guia,
+body.dark:not(.alto-contraste) .acc,body.dark:not(.alto-contraste) .areabar,
+body.dark:not(.alto-contraste) .glist button,body.dark:not(.alto-contraste) .gps-flotante,
+body.dark:not(.alto-contraste) .gps-herramientas button,
+body.dark:not(.alto-contraste) .leaflet-bar a,body.dark:not(.alto-contraste) .gps-coords{
+  background:var(--vigia-superficie)!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important}
+body.dark:not(.alto-contraste) .sel,body.dark:not(.alto-contraste) .inp,
+body.dark:not(.alto-contraste) input:not([type=checkbox]):not([type=radio]):not([type=file]),
+body.dark:not(.alto-contraste) select,body.dark:not(.alto-contraste) textarea,
+body.dark:not(.alto-contraste) .gps .glist,body.dark:not(.alto-contraste) .vi-objetivo,
+body.dark:not(.alto-contraste) .vi-caja,body.dark:not(.alto-contraste) .vi-metrica,
+body.dark:not(.alto-contraste) .vi-hora,body.dark:not(.alto-contraste) .vi-dia,
+body.dark:not(.alto-contraste) .vi-riesgo,body.dark:not(.alto-contraste) .vi-lista li,
+body.dark:not(.alto-contraste) .bit-chip,body.dark:not(.alto-contraste) .plantillas button,
+body.dark:not(.alto-contraste) .cap,body.dark:not(.alto-contraste) .bit-clase{
+  background:var(--vigia-superficie2)!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important}
+body.dark:not(.alto-contraste) option{background:#171717!important;color:#f5f5f5!important}
+body.dark:not(.alto-contraste) .noimg,body.dark:not(.alto-contraste) .ph1,
+body.dark:not(.alto-contraste) .tipo,body.dark:not(.alto-contraste) .tg,
+body.dark:not(.alto-contraste) .bar,body.dark:not(.alto-contraste) .ax-barra,
+body.dark:not(.alto-contraste) .resumen-barra,body.dark:not(.alto-contraste) .cr-sin,
+body.dark:not(.alto-contraste) .ens-rot,body.dark:not(.alto-contraste) .resumen-icono{
+  background:#2a2a2a!important;color:var(--vigia-texto)!important;border-color:#3a3a3a!important}
+body.dark:not(.alto-contraste) .set-sec,body.dark:not(.alto-contraste) .sec,
+body.dark:not(.alto-contraste) .srow,body.dark:not(.alto-contraste) .act-row,
+body.dark:not(.alto-contraste) td,body.dark:not(.alto-contraste) .lug-row,
+body.dark:not(.alto-contraste) .hist-fila,body.dark:not(.alto-contraste) .pf-fila,
+body.dark:not(.alto-contraste) .ax-fila,body.dark:not(.alto-contraste) .ax-tabla th,
+body.dark:not(.alto-contraste) .ax-tabla td,body.dark:not(.alto-contraste) .ajustes-pie,
+body.dark:not(.alto-contraste) .gmap,body.dark:not(.alto-contraste) .vi,
+body.dark:not(.alto-contraste) .vi-ahora,body.dark:not(.alto-contraste) .enlace-item{
+  border-color:var(--vigia-borde)!important}
+body.dark:not(.alto-contraste) .muted,body.dark:not(.alto-contraste) .sub,
+body.dark:not(.alto-contraste) .row,body.dark:not(.alto-contraste) .cr-muted,
+body.dark:not(.alto-contraste) .set-note,body.dark:not(.alto-contraste) .hist-fila,
+body.dark:not(.alto-contraste) .enlace-item,body.dark:not(.alto-contraste) .bit-chip,
+body.dark:not(.alto-contraste) .plantillas button{color:var(--vigia-suave)!important}
+body.dark:not(.alto-contraste) .link,body.dark:not(.alto-contraste) .bit-estado,
+body.dark:not(.alto-contraste) .cr-msg,body.dark:not(.alto-contraste) .areabar span,
+body.dark:not(.alto-contraste) .vi-mini{color:var(--vigia-enlace)!important}
+body.dark:not(.alto-contraste) #vigia-splash{background:#0a0a0a!important}
+body.dark:not(.alto-contraste) .bit-scroll thead th{background:#171717!important;
+  box-shadow:0 1px 0 #333333!important}
+body.dark:not(.alto-contraste) .cron-gantt{--g-arrow-color:#d4d4d4;--g-bar-color:#333333;
+  --g-bar-border:#525252;--g-tick-color-thick:#333333;--g-tick-color:#262626;
+  --g-actions-background:#333333;--g-border-color:#333333;--g-text-muted:#c9c9c9;
+  --g-text-light:#ffffff;--g-text-dark:#f5f5f5;--g-progress-color:#a3a3a3;
+  --g-handle-color:#f5f5f5;--g-weekend-label-color:#525252;--g-expected-progress:#737373;
+  --g-header-background:#202020;--g-row-color:#171717;--g-row-border-color:#333333;
+  --g-popup-actions:#333333;--g-weekend-highlight-color:#111111}
+body.dark:not(.alto-contraste) .cron-gantt .gantt-container{background:#171717!important}
+/* Al tocar el menu de la obra no se pinta ninguna raya ni bloque. */
+body:not(.alto-contraste) #m-fotos .sec > .sh:hover,
+body:not(.alto-contraste) #m-fotos .sec > .sh:focus,
+body:not(.alto-contraste) #m-fotos .sec > .sh:active,
+body:not(.alto-contraste) .menu-lista button:hover,
+body:not(.alto-contraste) .menu-lista button:focus,
+body:not(.alto-contraste) .menu-lista button:active,
+body:not(.alto-contraste) .ajustes-nav-btn:hover,
+body:not(.alto-contraste) .ajustes-nav-btn:focus,
+body:not(.alto-contraste) .ajustes-nav-btn:active,
+body:not(.alto-contraste) .acc:hover,body:not(.alto-contraste) .acc:focus,
+body:not(.alto-contraste) .acc:active{
+  background:transparent!important;box-shadow:none!important}
+body:not(.alto-contraste) #m-fotos .sec > .sh:focus-visible,
+body:not(.alto-contraste) .menu-lista button:focus-visible,
+body:not(.alto-contraste) .ajustes-nav-btn:focus-visible,
+body:not(.alto-contraste) .acc:focus-visible{
+  background:transparent!important;box-shadow:none!important;
+  outline:2px solid #737373!important;outline-offset:-2px}
+body:not(.alto-contraste) .menu-btn:hover,body:not(.alto-contraste) .menu-btn:focus,
+body:not(.alto-contraste) .menu-btn:active,body:not(.alto-contraste) .icon:hover,
+body:not(.alto-contraste) .icon:focus,body:not(.alto-contraste) .icon:active{
+  background:var(--vigia-superficie)!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important;box-shadow:none!important}
+body.dark:not(.alto-contraste) .card .fotos:hover,
+body.dark:not(.alto-contraste) .card .fotos:focus,
+body.dark:not(.alto-contraste) .card .fotos:active{
+  outline-color:#737373!important}
+/* Tarjetas internas de menus: tambien negro/gris, nunca azul oscuro. */
+body.dark:not(.alto-contraste) #m-fotos .sec,
+body.dark:not(.alto-contraste) #m-obra .sec,
+body.dark:not(.alto-contraste) #m-entrada .sec,
+body.dark:not(.alto-contraste) .ajustes-perfil,
+body.dark:not(.alto-contraste) .ajustes-grupo-card,
+body.dark:not(.alto-contraste) .ajustes-perfil-item,
+body.dark:not(.alto-contraste) .vencimientos-bitacora{
+  background:#202020!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important;box-shadow:none!important}
+body.dark:not(.alto-contraste) .usuario-sub-btn,
+body.dark:not(.alto-contraste) .ajustes-nav-btn:active,
+body.dark:not(.alto-contraste) .ajustes-item.abierto>.ajustes-nav-btn{
+  background:transparent!important;color:var(--vigia-texto)!important;box-shadow:none!important}
+body.dark:not(.alto-contraste) .usuario-sub,
+body.dark:not(.alto-contraste) .ajustes-item{border-color:var(--vigia-borde)!important}
+body.dark:not(.alto-contraste) .ajustes-nav-ico{
+  background:#2a2a2a!important;color:var(--vigia-texto)!important}
+body.dark:not(.alto-contraste) .ajustes-grupo-tit,
+body.dark:not(.alto-contraste) #m-fotos .sec .sh h4,
+body.dark:not(.alto-contraste) #m-obra .sec h4,
+body.dark:not(.alto-contraste) #m-entrada .sec h4,
+body.dark:not(.alto-contraste) .ajustes-nav-valor,
+body.dark:not(.alto-contraste) #m-fotos .mhead p,
+body.dark:not(.alto-contraste) #m-ajustes .mhead p{
+  color:var(--vigia-suave)!important}
+body.dark:not(.alto-contraste) .modal{background:rgba(0,0,0,.72)!important}
+body.dark:not(.alto-contraste) .btn:not(.blue):not(.red):not(.green),
+body.dark:not(.alto-contraste) .fotos,body.dark:not(.alto-contraste) .close,
+body.dark:not(.alto-contraste) .vi-panel,body.dark:not(.alto-contraste) .guia-ia-card{
+  background:var(--vigia-superficie)!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important}
+body.dark:not(.alto-contraste) .vi-riesgo-num,
+body.dark:not(.alto-contraste) #vigia-instalar-cerrar,
+body.dark:not(.alto-contraste) .guia-ia-barra{
+  background:#2a2a2a!important;color:var(--vigia-texto)!important;border-color:#3a3a3a!important}
+body.dark:not(.alto-contraste) .set-row{color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important}
+body.dark:not(.alto-contraste) .sync-pill:hover{
+  background:transparent!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important;box-shadow:none!important}
+
+body.dark:not(.alto-contraste) .ico-funcion{color:#c9c9c9!important}
+body.dark:not(.alto-contraste) #m-fotos .sec .sh::after,
+body.dark:not(.alto-contraste) .ajustes-nav-flecha{color:#a3a3a3!important}
+body:not(.alto-contraste) #m-fotos .sec > .sh:active,
+body:not(.alto-contraste) .menu-lista button:active,
+body:not(.alto-contraste) .ajustes-nav-btn:active,
+body:not(.alto-contraste) .acc:active{opacity:1!important}
+body.dark:not(.alto-contraste) ::selection{background:rgba(163,163,163,.35)}
+body.dark:not(.alto-contraste) .mbox{scrollbar-color:rgba(163,163,163,.45) transparent}
 </style>
 </body>
 </html>

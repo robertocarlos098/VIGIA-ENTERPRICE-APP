@@ -40,7 +40,7 @@ async function main() {
       ADMIN_USER: 'admin', ADMIN_PASSWORD: 'clave-admin-prueba',
       ADMIN_SESSION_SECRET: 'secreto-sesion-prueba', ADMIN_API_KEY: 'clave-prueba',
       SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon',
-      RESPALDO_AUTOMATICO: 'false'
+      RESPALDO_AUTOMATICO: 'false', PUBLIC_BASE_URL: 'https://vigia.example.com'
     },
     almacen,
     validarToken: async (token) => {
@@ -100,6 +100,25 @@ async function main() {
     assert.strictEqual(r.json.enlaces.length, 1);
     assert.strictEqual(r.json.enlaces[0].vigente, true);
     assert.ok(!JSON.stringify(r.json).includes('token'), 'la lista no expone el token');
+
+    r = await pedir(puerto, 'POST', '/api/enlaces',
+      { obraId: 'auto', automatico: true }, sesion);
+    assert.strictEqual(r.status, 201, JSON.stringify(r.json));
+    assert.ok(r.json.url.startsWith('https://vigia.example.com/cliente/'),
+      'el link usa PUBLIC_BASE_URL');
+    const rutaAuto = new URL(r.json.url).pathname;
+    r = await pedir(puerto, 'POST', '/api/enlaces',
+      { obraId: 'auto', automatico: true }, sesion);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    assert.strictEqual(r.json.existente, true, 'otro aparato no revoca el link');
+    r = await pedir(puerto, 'GET', rutaAuto);
+    assert.strictEqual(r.status, 200, 'el link automatico sigue vigente');
+    r = await pedir(puerto, 'POST', '/api/enlaces',
+      { obraId: 'auto', automatico: true, renovar: true }, sesion);
+    assert.strictEqual(r.status, 201, JSON.stringify(r.json));
+    assert.notStrictEqual(new URL(r.json.url).pathname, rutaAuto);
+    r = await pedir(puerto, 'GET', rutaAuto);
+    assert.strictEqual(r.status, 410, 'solo renovar expresamente revoca el anterior');
 
     r = await pedir(puerto, 'DELETE', '/api/enlaces', { id: enlaceId }, sesion);
     assert.strictEqual(r.status, 200);

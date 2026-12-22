@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VIGIA · Área Administrativa</title>
-<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=3.1.5.8.0C">
-<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=3.1.5.8.0C">
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=3.1.5.8.0D">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=3.1.5.8.0D">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -394,7 +394,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <section id="login">
   <form class="login-caja" id="form-login">
     <div class="login-top">
-      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=3.1.5.8.0C" alt="VIGIA · Control Legal de Obra">
+      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=3.1.5.8.0D" alt="VIGIA · Control Legal de Obra">
       <h1>ADMINISTRACIÓN <span>DE VIGIA</span></h1>
       <p>Panel de Administración</p>
     </div>
@@ -487,7 +487,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '3.1.5.8.0C';
+var VERSION_ADMIN = '3.1.5.8.0D';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],cobro:null};
 var vista = 'dashboard';
@@ -1452,6 +1452,9 @@ function detalleProyecto(r){
  '<div class="formulario" style="border-top:1px solid var(--borde);padding-top:14px">'+
  '<label>Subir documento PDF<input type="file" id="subir-archivo" accept=".pdf,application/pdf"></label>'+
  '<label>Tipo<select id="subir-tipo"><option>Documento</option><option>Evidencia</option><option>Seguridad</option><option>Informe</option><option>Nota</option><option>Incidencia</option></select></label>'+
+ '<label id="subir-seguridad-tipo-wrap" hidden>Tipo de seguridad<select id="subir-seguridad-tipo"><option>Cierre de calle</option><option>Área segura</option><option>Desvío</option><option>Señalización</option><option>Paso peatonal</option></select></label>'+
+ '<label id="subir-calle-wrap" hidden>Calle o tramo<input id="subir-calle" placeholder="Calle o tramo"></label>'+
+ '<label id="subir-descripcion-wrap" hidden>Descripción<input id="subir-descripcion-seguridad" placeholder="Descripción del cierre o área segura"></label>'+
  '<label>Estado<select id="subir-estado"><option>Pendiente</option><option>En Revisión</option><option>Aprobado</option><option>Recibida</option><option>Activo</option><option>Programado</option><option>Retirado</option></select></label>'+
  '<label>Nota<input id="subir-nota" placeholder="Descripción breve"></label>'+
  '<button class="btn primario" id="subir-documento">Subir a la obra</button></div>'+
@@ -2028,27 +2031,53 @@ function enlazar(){
     activacionManual:document.querySelector('[data-cliente-plan="'+c.id+'"]').value!=='Prueba gratuita'});
    ejecutar(b,'Guardando…',function(){return guardar('nexgile_clients',c.id,valor)},'Cliente actualizado.');
   }});
+ var tipoSubida=document.getElementById('subir-tipo');
+ function actualizarCamposSeguridadAdmin(){
+  var esSeguridad=!!tipoSubida&&tipoSubida.value==='Seguridad';
+  ['subir-seguridad-tipo-wrap','subir-calle-wrap','subir-descripcion-wrap'].forEach(function(id){
+   var campo=document.getElementById(id);
+   if(campo)campo.hidden=!esSeguridad;
+  });
+ }
+ if(tipoSubida){tipoSubida.onchange=actualizarCamposSeguridadAdmin;actualizarCamposSeguridadAdmin();}
  var sd=document.getElementById('subir-documento');
  if(sd)sd.onclick=function(){
   var input=document.getElementById('subir-archivo');
   var nota=document.getElementById('subir-nota').value.trim();
-  if(!input.files||!input.files[0]){aviso('Elige un PDF primero.');return}
-   if(!/\.pdf$/i.test(input.files[0].name)&&input.files[0].type!=='application/pdf'){aviso('En el admin no se suben fotos. Solo se cuenta la cantidad que sube el cliente.');return}
+  var tipo=tipoSubida?tipoSubida.value:'Documento';
+  var esSeguridad=tipo==='Seguridad';
+  var tipoSeguridad=esSeguridad?document.getElementById('subir-seguridad-tipo').value:'';
+  var calle=esSeguridad?document.getElementById('subir-calle').value.trim():'';
+  var descripcionSeguridad=esSeguridad?
+   document.getElementById('subir-descripcion-seguridad').value.trim():'';
+  if(esSeguridad&&!descripcionSeguridad&&!nota){
+   aviso('Escribe la descripción del cierre o área segura.');return}
+  if(!input.files||!input.files[0]){
+   if(!esSeguridad){aviso('Elige un PDF primero.');return}
+  }else if(!/\.pdf$/i.test(input.files[0].name)&&input.files[0].type!=='application/pdf'){
+   aviso('En el admin no se suben fotos. Solo se cuenta la cantidad que sube el cliente.');return}
   var proyectoId=proyectoAbierto;
-  ejecutar(sd,'Subiendo…',async function(){
-   var archivo=await leerArchivo(input.files[0]);
-   var tipo=document.getElementById('subir-tipo').value;
-   if((/^image\//.test(input.files[0].type)||/\.(heic|heif)$/i.test(input.files[0].name))&&tipo==='Documento')tipo='Foto';
-   if(archivo.formato==='PDF'&&tipo==='Foto')tipo='Documento';
-   return crearDocumento('D',proyectoId,nota||archivo.nombre,tipo,
-    document.getElementById('subir-estado').value,
-    {src:archivo.src,formato:archivo.formato,mime:archivo.mime||'',bytes:archivo.bytes||0,archivoNombre:archivo.nombre,size:archivo.size,notes:nota});
-  },'Archivo subido a la obra.');
+  ejecutar(sd,esSeguridad?'Guardando…':'Subiendo…',async function(){
+   var extra={notes:descripcionSeguridad||nota};
+   var nombre=nota||descripcionSeguridad||tipoSeguridad;
+   if(input.files&&input.files[0]){
+    var archivo=await leerArchivo(input.files[0]);
+    if((/^image\//.test(input.files[0].type)||/\.(heic|heif)$/i.test(input.files[0].name))&&tipo==='Documento')tipo='Foto';
+    if(archivo.formato==='PDF'&&tipo==='Foto')tipo='Documento';
+    nombre=nombre||archivo.nombre;
+    Object.assign(extra,{src:archivo.src,formato:archivo.formato,mime:archivo.mime||'',
+     bytes:archivo.bytes||0,archivoNombre:archivo.nombre,size:archivo.size});
+   }
+   if(esSeguridad)Object.assign(extra,{tipoSeguridad:tipoSeguridad,calle:calle,
+    descripcionSeguridad:descripcionSeguridad||nota});
+   return crearDocumento('D',proyectoId,nombre,tipo,
+    document.getElementById('subir-estado').value,extra);
+  },esSeguridad?'Seguridad guardada en la obra.':'Archivo subido a la obra.');
  };
  document.querySelectorAll('[data-ir]').forEach(function(b){
   b.onclick=function(){vista=b.dataset.ir;pintar()}});
  document.querySelectorAll('[data-proyecto]').forEach(function(tr){
-  tr.onclick=function(){proyectoAbierto=tr.dataset.proyecto;pintar();
+  tr.onclick=function(){if(window.getSelection&&String(window.getSelection()).trim())return;proyectoAbierto=tr.dataset.proyecto;pintar();
    var d=document.getElementById('cerrar-detalle');if(d)d.scrollIntoView({behavior:'smooth'})}});
  var cerrar=document.getElementById('cerrar-detalle');
  if(cerrar)cerrar.onclick=function(){proyectoAbierto=null;pintar()};
@@ -2348,7 +2377,7 @@ textarea:focus,textarea:focus-visible,button:focus-visible,a:focus-visible{
   outline:2px solid rgba(100,116,139,.45)!important;outline-offset:1px}
 #login .login-cuerpo input:focus,#login .login-cuerpo input:focus-visible{
   outline:none!important;box-shadow:0 0 0 3px rgba(100,116,139,.18)!important}
-/* 3.1.5.8.0C: claro todo claro, oscuro todo oscuro, sin marca azul. */
+/* 3.1.5.8.0D: claro todo claro, oscuro todo oscuro, sin marca azul. */
 html{-webkit-tap-highlight-color:transparent}
 button,button *,[data-act],[data-act] *,summary,summary *{
   -webkit-tap-highlight-color:transparent;touch-action:manipulation;
@@ -2382,6 +2411,56 @@ body.tema-oscuro .menu-flotante button:hover,body.tema-oscuro .menu-flotante but
 body.tema-oscuro .menu-flotante button:active,body.tema-oscuro .notificacion:hover,
 body.tema-oscuro .notificacion:focus,body.tema-oscuro .notificacion:active{
   background:#1c2230!important;color:var(--texto)!important}
+
+/* 3.1.5.8.0D: oscuro neutro: negro y gris, sin azul oscuro. */
+body.tema-oscuro{--fondo:#0a0a0a;--borde:#333333;--texto:#f5f5f5;--gris:#c9c9c9;
+  --superficie:#171717;--superficie2:#202020;--oscuro:#0f0f0f;--oscuro2:#171717;
+  color-scheme:dark}
+body.tema-oscuro aside{background:linear-gradient(180deg,#171717,#0f0f0f)!important;
+  color:#ffffff!important;border-right:1px solid #333333}
+body.tema-oscuro .barra,body.tema-oscuro .caja,body.tema-oscuro .tarjeta,
+body.tema-oscuro .accion,body.tema-oscuro .sistema,body.tema-oscuro .menu-flotante,
+body.tema-oscuro .cobro-card,body.tema-oscuro .modal .caja,body.tema-oscuro .modal-caja,
+body.tema-oscuro .drawer,body.tema-oscuro .adm-perfil-caja{
+  background:var(--superficie)!important;color:var(--texto)!important;
+  border-color:var(--borde)!important}
+body.tema-oscuro .btn:not(.primario):not(.peligro):not(.btn-rojo),
+body.tema-oscuro .herr-btn,body.tema-oscuro .dato,
+body.tema-oscuro .medicion .dato,body.tema-oscuro .resumen-fotos .dato{
+  background:var(--superficie2)!important;color:var(--texto)!important;
+  border-color:var(--borde)!important}
+body.tema-oscuro input:not([type=checkbox]):not([type=radio]):not([type=file]),
+body.tema-oscuro select,body.tema-oscuro textarea{
+  background:var(--superficie2)!important;color:var(--texto)!important;
+  border-color:var(--borde)!important}
+body.tema-oscuro table th,body.tema-oscuro table td{
+  background:var(--superficie)!important;color:var(--texto)!important;
+  border-color:var(--borde)!important}
+body.tema-oscuro .encabezado p,body.tema-oscuro .fecha,body.tema-oscuro .actividad span,
+body.tema-oscuro .mini,body.tema-oscuro .sistema .ultima,body.tema-oscuro .tarjeta .eti,
+body.tema-oscuro .formulario label,body.tema-oscuro .dato span{color:var(--gris)!important}
+body.tema-oscuro .actividad,body.tema-oscuro td,body.tema-oscuro .llaves,
+body.tema-oscuro #menu-usuario .cab,body.tema-oscuro #panel-notificaciones .cab,
+body.tema-oscuro .notificacion,body.tema-oscuro #resultados-busqueda button{
+  border-color:var(--borde)!important}
+body.tema-oscuro .progreso{background:#333333!important}
+body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{
+  color:#a3a3a3!important;opacity:1}
+/* Al tocar menus, notificaciones o filas no se pinta raya ni seleccion azul. */
+body .menu-flotante button:hover,body .menu-flotante button:focus,
+body .menu-flotante button:active,body .notificacion:hover,body .notificacion:focus,
+body .notificacion:active,body.tema-oscuro nav button:hover,
+body.tema-oscuro nav button:focus,body.tema-oscuro nav button:active,
+body.tema-oscuro tr.clic:hover td,body.tema-oscuro .accion:hover,
+body.tema-oscuro .accion:focus,body.tema-oscuro .accion:active{
+  background:transparent!important;box-shadow:none!important}
+body.tema-oscuro tr.clic:hover td{background:var(--superficie)!important}
+.notificacion,.usuario,.campana,tr.clic,.actividad,nav button,.menu-flotante button{
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none}
+.formulario label[hidden]{display:none!important}
+
+body.tema-oscuro ::selection{background:rgba(163,163,163,.35)}
 </style>
 </body>
 </html>
