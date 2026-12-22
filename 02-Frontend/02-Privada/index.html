@@ -487,7 +487,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '3.1.5.7.0i';
+var VERSION_ADMIN = '3.1.5.7.0j';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],cobro:null};
 var vista = 'dashboard';
@@ -812,11 +812,11 @@ function mostrarActualizacionAdmin(nueva){
  var caja=document.getElementById('vigia-actualizacion-admin');
  if(!caja){
   caja=document.createElement('div');caja.id='vigia-actualizacion-admin';caja.setAttribute('role','alert');
-  caja.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:3000;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:10px 12px;border-radius:16px;background:#111827;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:12.5px;font-weight:700';
+  caja.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:3000;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:10px 12px;border-radius:16px;background:var(--superficie,#fff);color:var(--texto,#111827);border:1px solid var(--borde,#e5e7eb);box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:12.5px;font-weight:700';
   caja.innerHTML='<span></span><button type="button" class="btn primario" id="vigia-actualizar-admin"></button>';
   document.body.appendChild(caja);
   var boton=document.getElementById('vigia-actualizar-admin');
-  boton.textContent=textoAdmin('Actualizar la app');
+  boton.textContent=textoAdmin('Actualizar ahora');
   boton.onclick=function(){
    boton.disabled=true;boton.textContent=textoAdmin('Actualizando...');
    var recargada=false,recargar=function(){if(!recargada){recargada=true;location.reload()}};
@@ -2321,5 +2321,32 @@ img,video{max-width:100%}
   window.addEventListener('online',latir);
 })();
 </script>
+
+<style id="vigia-admin-temas-css">
+/* Temas coherentes: claro todo claro, oscuro todo oscuro.
+   Solo superficies y texto; estructura y funciones intactas. */
+body:not(.tema-oscuro){--superficie:#ffffff;--superficie2:#f8fafc;--borde:#e5e7eb}
+body.tema-oscuro{--superficie:#151a24;--superficie2:#0f141d;--borde:#2a3040}
+body{background:var(--fondo)!important;color:var(--texto)!important}
+.barra,.tarjeta,.caja,.accion,.sistema,.menu-flotante,.modal .caja,
+.modal-caja,.drawer,.adm-perfil-caja,.herr-btn{
+  background:var(--superficie)!important;color:var(--texto)!important;border-color:var(--borde)}
+.btn:not(.primario):not(.peligro):not(.btn-rojo){
+  background:var(--superficie)!important;color:var(--texto)!important;border-color:var(--borde)}
+.btn.peligro,#btn-salir,#mu-salir{color:#dc2626!important}
+body.tema-oscuro .btn.peligro,body.tema-oscuro #btn-salir,
+body.tema-oscuro #mu-salir{color:#fca5a5!important}
+input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{
+  background:var(--superficie2)!important;color:var(--texto)!important;border-color:var(--borde)}
+table th,table td{background:var(--superficie)!important;color:var(--texto)!important;border-color:var(--borde)!important}
+.encabezado p,.fecha,.formulario label{color:var(--gris)!important}
+#btn-salir{display:flex!important;align-items:center;gap:12px;width:calc(100% - 12px);
+  min-height:42px;opacity:1!important;visibility:visible!important;font-weight:700}
+input:focus,input:focus-visible,select:focus,select:focus-visible,
+textarea:focus,textarea:focus-visible,button:focus-visible,a:focus-visible{
+  outline:2px solid rgba(100,116,139,.45)!important;outline-offset:1px}
+#login .login-cuerpo input:focus,#login .login-cuerpo input:focus-visible{
+  outline:none!important;box-shadow:0 0 0 3px rgba(100,116,139,.18)!important}
+</style>
 </body>
 </html>

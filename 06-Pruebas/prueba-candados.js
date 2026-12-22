@@ -1,5 +1,5 @@
 'use strict';
-/* Tres candados de datos 3.1.5.7.0i:
+/* Tres candados de datos 3.1.5.7.0j:
    1) descargar antes de subir (base declarada),
    2) reduccion solo confirmada cuando el usuario borro,
    3) historial restaurable por cliente en el admin.
@@ -63,7 +63,7 @@ async function main() {
   const puerto = servidor.address().port;
   const sesion = { Authorization: 'Bearer token-cliente' };
   const admin = { 'X-Admin-Key': 'clave-admin-prueba' };
-  const app = { 'X-Vigia-App': '3.1.5.7.0i' };
+  const app = { 'X-Vigia-App': '3.1.5.7.0j' };
   const completo = {
     esquema: 2,
     obras: [

@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<!-- VIGIA 3.1.5.7.0i publica: tres candados de datos (descargar antes de subir, reduccion confirmada, historial restaurable) sin quitar funciones -->
+<!-- VIGIA 3.1.5.7.0j publica: tres candados de datos (descargar antes de subir, reduccion confirmada, historial restaurable) sin quitar funciones -->
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>VIGIA - Obras y Bitácora</title>
-<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0i">
-<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0i">
+<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0j">
+<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0j">
 <meta name="theme-color" content="#b91c1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -7637,7 +7637,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return usuarioPrefs ? CLAVE_AJUSTES+':'+encodeURIComponent(usuarioPrefs) : null;
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
-  var VERSION_APP='3.1.5.7.0i';
+  var VERSION_APP='3.1.5.7.0j';
   var NOTA_VERSION='Notificaciones pequenas y dentro de la pantalla en el movil, sin marca azul al tocar obra o ajustes, y respuesta mas fluida sin congelarse. Sin quitar ninguna funcion.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
@@ -7943,8 +7943,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       caja=document.createElement('div');
       caja.id='vigia-actualizacion';
       caja.setAttribute('role','alert');
-      caja.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:3000;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:10px 12px;border-radius:16px;background:#111827;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:12.5px;font-weight:700';
-      caja.innerHTML='<span></span><button type="button" class="btn sm blue" id="vigia-actualizar-app">Actualizar la app</button>';
+      caja.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:3000;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:10px 12px;border-radius:16px;background:var(--vigia-superficie,#fff);color:var(--vigia-texto,#111827);border:1px solid rgba(100,116,139,.35);box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:12.5px;font-weight:700';
+      caja.innerHTML='<span></span><button type="button" class="btn sm blue" id="vigia-actualizar-app">Actualizar ahora</button>';
       document.body.appendChild(caja);
       document.getElementById('vigia-actualizar-app').addEventListener('click', function(){
         this.disabled=true; this.textContent='Actualizando...';
@@ -8630,7 +8630,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function cabecerasEstado(version){
     var h={'X-Vigia-Version':String(version),
-      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.7.0i')};
+      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.7.0j')};
     try{
       var base=(sessionStorage.getItem('vigia-base-usuario')===usuarioActivo())
         ? sessionStorage.getItem('vigia-base-version') : null;
@@ -10356,12 +10356,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   'use strict';
   if(!('serviceWorker' in navigator)) return;
   if(location.protocol!=='http:' && location.protocol!=='https:') return;
-  var habiaControlador=!!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', function(){
-    if(!habiaControlador) return;
-    habiaControlador=false;
-    location.replace(location.pathname+'?actualizado='+Date.now());
-  });
+  /* Sin recarga automatica: la version nueva espera a que el cliente
+     toque Actualizar ahora. Nada cierra la app sola. */
   window.addEventListener('load', function(){
     navigator.serviceWorker.register('/service-worker.js', {updateViaCache:'none'})
       .then(function(reg){ return reg.update(); })
@@ -14128,13 +14124,13 @@ body .card .name{font-size:calc(15px*var(--vigia-letra))}
    }
    function pintar(){
      var lista=panel.querySelector('.noti-lista');var items=[];
-     if(actualizacionPendiente) items.push({t:'Actualización de VIGIA disponible: '+actualizacionPendiente,d:'Ve a Ajustes, Información del software y toca Actualizar ahora.'});
+     if(actualizacionPendiente) items.push({t:'Actualización de VIGIA disponible: '+actualizacionPendiente,d:'Toca Actualizar ahora para descargar la versión nueva.',accion:'actualizar'});
      avisosObra().forEach(function(t){items.push({t:'Aviso de obra',d:t})});
      anuncios.forEach(function(a){items.push({t:a.titulo||a.title||'Anuncio de VIGIA',d:a.texto||a.descripcion||a.mensaje||''})});
      var firma=items.map(function(x){return x.t+'|'+x.d}).join('||');
      if(firma!==firmaPintada){
        firmaPintada=firma;
-       lista.innerHTML=items.length?items.map(function(x){return '<div class="noti-item"><b>'+esc(x.t)+'</b>'+(x.d?'<span>'+esc(x.d)+'</span>':'')+'</div>'}).join(''):'<div class="noti-item"><b>Sin notificaciones nuevas</b><span>Cuando haya vencimientos, obras críticas o anuncios, aparecerán aquí.</span></div>';
+       lista.innerHTML=items.length?items.map(function(x){return '<div class="noti-item"><b>'+esc(x.t)+'</b>'+(x.d?'<span>'+esc(x.d)+'</span>':'')+(x.accion==='actualizar'?'<button type="button" class="btn sm blue noti-actualizar">Actualizar ahora</button>':'')+'</div>'}).join(''):'<div class="noti-item"><b>Sin notificaciones nuevas</b><span>Cuando haya vencimientos, obras críticas o anuncios, aparecerán aquí.</span></div>';
      }
      var num=btn.querySelector('.campana-num');
      var vistos=0;try{vistos=Number(sessionStorage.getItem('vigia-campana-vista'))||0}catch(e){}
@@ -14169,6 +14165,7 @@ body .card .name{font-size:calc(15px*var(--vigia-letra))}
       y la lista se vean sin tocar nada. */
    document.addEventListener('vigia-usuario',function(){setTimeout(function(){pintar();cargarAnuncios();},400)});
    document.addEventListener('vigia-sincronizar-estado',function(){setTimeout(pintar,400)});
+   panel.addEventListener('click',function(e){ var b=e.target.closest('.noti-actualizar'); if(!b) return; var destino=document.getElementById('vigia-actualizar-app'); if(destino) destino.click(); });
    document.addEventListener('vigia-actualizacion-disponible',function(e){
      actualizacionPendiente=(e.detail&&e.detail.version)||'';
      try{sessionStorage.setItem('vigia-campana-vista','0')}catch(err){}
@@ -14271,6 +14268,55 @@ html{scroll-behavior:auto}
 .modal .mbox,.vi-panel,#vigia-notificaciones{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .modal .sec{content-visibility:auto;contain-intrinsic-size:auto 72px}
 @media print{.modal .sec{content-visibility:visible}}
+</style>
+
+<style id="vigia-temas-botones-css">
+/* Temas coherentes en movil y PC: claro todo claro, oscuro todo oscuro.
+   Solo colores de superficie y texto; no cambia estructura ni funciones. */
+body{--vigia-borde:#e2e8f0}
+body.dark{--vigia-borde:#2a3a55}
+body:not(.alto-contraste) .panel,body:not(.alto-contraste) .card,
+body:not(.alto-contraste) .mbox,body:not(.alto-contraste) .sec,
+body:not(.alto-contraste) .set-sec,body:not(.alto-contraste) .ajustes-perfil,
+body:not(.alto-contraste) .ajustes-grupo-card,body:not(.alto-contraste) .ajustes-perfil-item,
+body:not(.alto-contraste) .usuario-sub-btn,body:not(.alto-contraste) .vencimientos-bitacora,
+body:not(.alto-contraste) .resumen-card,body:not(.alto-contraste) .vi-panel,
+body:not(.alto-contraste) .vi-caja,body:not(.alto-contraste) .gps-sugerencias,
+body:not(.alto-contraste) .gps-sugerencias button,body:not(.alto-contraste) .gps-ia,
+body:not(.alto-contraste) .guia-ia-card,body:not(.alto-contraste) #vigia-notificaciones,
+body:not(.alto-contraste) .noti-item,body:not(.alto-contraste) .mo-btn,
+body:not(.alto-contraste) .acc,body:not(.alto-contraste) .item,
+body:not(.alto-contraste) .glist button,body:not(.alto-contraste) .ajustes-nav-btn,
+body:not(.alto-contraste) .bit-chip,body:not(.alto-contraste) .sync-pill{
+  background:var(--vigia-superficie)!important;color:var(--vigia-texto)!important}
+body:not(.alto-contraste) .usuario-sub,body:not(.alto-contraste) .set-sec,
+body:not(.alto-contraste) .card,body:not(.alto-contraste) .panel,
+body:not(.alto-contraste) .noti-item{border-color:var(--vigia-borde)!important}
+body:not(.alto-contraste) input:not([type=checkbox]):not([type=radio]):not([type=file]),
+body:not(.alto-contraste) select,body:not(.alto-contraste) textarea{
+  background:var(--vigia-superficie2)!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)}
+body:not(.alto-contraste) table th,body:not(.alto-contraste) table td{
+  background:var(--vigia-superficie)!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important}
+body:not(.alto-contraste) .btn:not(.blue){
+  background:var(--vigia-superficie)!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)}
+body:not(.alto-contraste) .btn.blue{background:#2563eb!important;color:#fff!important;border-color:#2563eb}
+body:not(.alto-contraste) .btn.red,body:not(.alto-contraste) #sesion-salir{
+  background:var(--vigia-superficie)!important;color:var(--vigia-rojo)!important;
+  border-color:var(--vigia-borde)}
+#sesion-salir{display:inline-flex!important;align-items:center;justify-content:center;
+  min-height:40px;font-weight:800;opacity:1!important;visibility:visible!important}
+.usuario-acciones .btn{min-height:40px;justify-content:center}
+.noti-actualizar{margin-top:8px}
+input:focus,input:focus-visible,select:focus,select:focus-visible,
+textarea:focus,textarea:focus-visible,button:focus-visible,a:focus-visible{
+  outline:2px solid rgba(100,116,139,.45)!important;outline-offset:1px}
+#vigia-login .vl-campo input:focus,#vigia-login .vl-campo input:focus-visible{
+  outline:none!important;box-shadow:none!important}
+#vigia-login .vl-campo:focus-within{border-color:#94a3b8;
+  box-shadow:0 0 0 3px rgba(100,116,139,.16)}
 </style>
 </body>
 </html>

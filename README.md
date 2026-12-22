@@ -18,7 +18,7 @@ Un solo backend sirve y comunica las dos aplicaciones sin mezclarlas:
   borra el token del navegador y lo revoca en el servidor.
   La pantalla tambien se ve al abrir el HTML suelto, pero entrar solo
   funciona desde Render en /privada, donde vive el backend.
-- Version actual: VIGIA 3.1.5.7.0i. Al subir una version nueva a Render,
+- Version actual: VIGIA 3.1.5.7.0j. Al subir una version nueva a Render,
   la publica y el admin revisan /api/version al abrir, al volver a la
   app, al recuperar internet y cada 5 minutos. Si hay version mayor,
   aparece Hay una actualizacion de VIGIA con el boton Actualizar la
@@ -27,7 +27,7 @@ Un solo backend sirve y comunica las dos aplicaciones sin mezclarlas:
   Pantalla y brillo con mantener pantalla encendida. Sistema cierra
   con Almacenamiento, Privacidad y seguridad e Informacion del
   software, donde vive la version y Buscar actualizacion.
-- Tres candados de datos (3.1.5.7.0i): la publica descarga y verifica
+- Tres candados de datos (3.1.5.7.0j): la publica descarga y verifica
   la version del servidor antes de subir; una reduccion de obras,
   entradas, lugares o fotos solo sube si el usuario borro en su
   equipo; y antes de cada guardado el servidor conserva la version

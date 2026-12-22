@@ -1,11 +1,11 @@
 /* VIGIA: red primero para no quedarse con una version vieja.
    La portada solo se guarda una vez como respaldo sin conexion;
    reescribirla en cada visita frizaba la carga. */
-const CACHE = 'vigia-red-primero-3.1.5.7.0i-v44';
+const CACHE = 'vigia-red-primero-3.1.5.7.0j-v45';
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(self.skipWaiting());
-});
+/* Sin skipWaiting automatico: la version nueva espera en segundo plano
+   hasta que el cliente toca Actualizar ahora. La app no se cierra sola. */
+self.addEventListener('install', () => {});
 
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
