@@ -1,0 +1,4382 @@
+'use strict';
+/*
+ * Nexgile ConstructIQ + VIGIA: backend unico de comunicacion.
+ *
+ * Sirve las dos apps sin mezclarlas:
+ *   /          -> area publica VIGIA (clientes, sesion Supabase)
+ *   /instalar  -> misma area publica, con la opcion Instalar VIGIA
+ *   /privada   -> area privada Nexgile (sesion real del servidor: admin
+ *                  principal, personal autorizado o correo Supabase)
+ *
+ * La publica ya habla este contrato: GET/PUT /api/estado y POST /api/accion
+ * con Bearer de Supabase. La privada ya habla records.list/create/replace/
+ * delete contra la ruta relativa "actions"; el puente incluido en su HTML
+ * lo redirige a POST /api/admin/acciones cuando este servidor la sirve.
+ *
+ * Este servidor traduce entre ambos mundos:
+ *   obra publica  -> proyecto + cliente + documentos + tareas + GPS + auditoria
+ *   edicion privada de un proyecto venido de la publica -> actualiza la obra
+ *
+ * Persistencia: PostgreSQL si existe DATABASE_URL (produccion).
+ * Sin DATABASE_URL usa un archivo JSON local solo para desarrollo/pruebas;
+ * en produccion (NODE_ENV=production) se niega a arrancar sin base de datos.
+ * Ningun secreto vive en el frontend: todo sale de variables de entorno.
+ */
+const http = require('http');
+const https = require('https');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const zlib = require('zlib');
+const { execFile } = require('child_process');
+
+const RAIZ = path.join(__dirname, '..');
+const RUTA_PUBLICA = path.join(RAIZ, '02-Frontend', '01-Publica', 'index.html');
+const RUTA_PRIVADA = path.join(RAIZ, '02-Frontend', '02-Privada', 'index.html');
+const LIMITE_CUERPO = 25 * 1024 * 1024;
+const COLECCIONES_SINGLETON = new Set([
+  'nexgile_settings', 'nexgile_profile', 'nexgile_payment_method', 'nexgile_notify_config'
+]);
+/* Colecciones internas: no se listan, editan ni borran desde el panel.
+   nexgile_pruebas guarda el mes gratis de cada cliente para que borrar
+   su ficha no le regale otro mes. nexgile_respaldos guarda las copias. */
+const COLECCIONES_PROTEGIDAS = new Set([
+  'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
+]);
+const VERSION = '3.1.5.7.0h';
+
+function ahora() { return new Date().toISOString(); }
+function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
+function hash(texto) { return crypto.createHash('sha256').update(String(texto)).digest('hex'); }
+function idCorto(prefijo, semilla) { return prefijo + '-' + hash(semilla).slice(0, 12).toUpperCase(); }
+function esObjeto(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+function texto(v, max) { return String(v == null ? '' : v).slice(0, max || 500); }
+function numero(v, defecto) { const n = Number(v); return Number.isFinite(n) ? n : (defecto || 0); }
+
+/* Ejecuta tareas con un limite de concurrencia: sincronizar una obra con
+   muchos documentos no debe ser una fila india de consultas, pero tampoco
+   debe saturar el pool cuando entran 20-70 ingenieros a la vez. */
+async function enLotes(items, limite, fn) {
+  const lista = Array.isArray(items) ? items : [];
+  let indice = 0;
+  const trabajadores = [];
+  const cantidad = Math.max(1, Math.min(limite || 4, lista.length || 1));
+  for (let i = 0; i < cantidad; i += 1) {
+    trabajadores.push((async () => {
+      while (indice < lista.length) {
+        const actual = lista[indice];
+        indice += 1;
+        await fn(actual);
+      }
+    })());
+  }
+  await Promise.all(trabajadores);
+}
+
+/* ------------------------ archivos fuera del estado ------------------------
+   Contrato unico de comunicacion para fotos y documentos (PDF):
+   el binario vive en Supabase Storage (bucket privado vigia-archivos)
+   cuando SUPABASE_SERVICE_ROLE_KEY esta configurada; si falta, queda en
+   vigia_fotos (PostgreSQL) como respaldo para no perder archivos.
+   En el estado, en los documentos y en el HTML solo queda
+   una URL corta /api/archivos/<id>. La ruta vieja /api/fotos/<id> sigue
+   sirviendo las fotos ya guardadas. El id es HMAC de propietario + clave
+   + contenido: repetir la misma subida da la misma URL (idempotente),
+   cambiar el contenido da otra URL y no se puede adivinar. */
+const LIMITE_ARCHIVO_BYTES = 4 * 1024 * 1024;
+const LIMITE_FOTO_BYTES = LIMITE_ARCHIVO_BYTES;
+const MIMES_FOTO = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const MIMES_ARCHIVO = new Set([...MIMES_FOTO, 'application/pdf']);
+function formatoDesdeMime(mime) {
+  return ({ 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WEBP', 'image/gif': 'GIF', 'application/pdf': 'PDF' })[mime] || '';
+}
+function firmaArchivoValida(mime, buffer) {
+  if (!buffer || buffer.length < 4) return false;
+  if (mime === 'image/jpeg') return buffer[0] === 0xff && buffer[1] === 0xd8;
+  if (mime === 'image/png') return buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+  if (mime === 'image/gif') return buffer.toString('ascii', 0, 4) === 'GIF8';
+  if (mime === 'image/webp') return buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+  if (mime === 'application/pdf') return buffer.toString('ascii', 0, 5) === '%PDF-';
+  return false;
+}
+function firmaFotoValida(mime, buffer) { return firmaArchivoValida(mime, buffer); }
+function parseArchivoDataUrl(datos) {
+  const m = String(datos || '').match(/^data:(image\/(?:jpeg|png|webp|gif)|application\/pdf);base64,([A-Za-z0-9+/=\s]+)$/);
+  if (!m || !MIMES_ARCHIVO.has(m[1])) throw new ErrorHttp(400, 'El archivo debe ser JPG, PNG, WEBP, GIF o PDF.');
+  const buffer = Buffer.from(m[2].replace(/\s+/g, ''), 'base64');
+  if (!buffer.length) throw new ErrorHttp(400, 'El archivo llego vacio.');
+  if (buffer.length > LIMITE_ARCHIVO_BYTES) throw new ErrorHttp(413, 'El archivo supera el tamano permitido (4 MB).');
+  if (!firmaArchivoValida(m[1], buffer)) throw new ErrorHttp(400, 'El archivo no coincide con su formato (imagen o PDF valido).');
+  return { mime: m[1], buffer, bytes: buffer.length, formato: formatoDesdeMime(m[1]) };
+}
+function parseFotoDataUrl(datos) { return parseArchivoDataUrl(datos); }
+function mimeSeguro(mime) { return MIMES_ARCHIVO.has(mime) ? mime : 'image/jpeg'; }
+function idArchivo(env, propietarioId, clave, buffer) {
+  const e = env || {};
+  const secreto = String(e.VIGIA_FOTO_SECRET || e.ADMIN_SESSION_SECRET || e.ADMIN_API_KEY || 'vigia-fotos');
+  const huella = buffer ? hash(buffer.toString('base64')) : '';
+  return 'f' + crypto.createHmac('sha256', secreto)
+    .update(String(propietarioId) + ':' + String(clave || '') + ':' + huella).digest('hex').slice(0, 36);
+}
+function idFoto(env, usuarioId, clave) { return idArchivo(env, usuarioId, clave, null); }
+
+/* ------------------------- Supabase Storage -------------------------
+   Bucket privado: el navegador nunca recibe la clave service_role ni
+   una URL publica de Storage. Sube y baja solo el backend, y la app
+   sigue usando /api/archivos/<id> con id imposible de adivinar. */
+function clavePublicaSupabase(env) {
+  const e = env || {};
+  return String(e.SUPABASE_ANON_KEY || e.SUPABASE_PUBLISHABLE_KEY || '').trim();
+}
+function claveSecretaSupabase(env) {
+  const e = env || {};
+  return String(e.SUPABASE_SERVICE_ROLE_KEY || e.SUPABASE_SECRET_KEY ||
+    e.SUPABASE_STORAGE_KEY || '').trim();
+}
+/* Llaves nuevas sb_publishable/sb_secret: van SOLO en apikey, nunca
+   como Bearer (no son JWT). Las viejas eyJ si pueden ir como Bearer.
+   Con sesion de usuario, el Bearer es el token del usuario. */
+function cabecerasSupabase(clave, tokenUsuario) {
+  const h = { apikey: clave };
+  if (tokenUsuario) h.Authorization = 'Bearer ' + tokenUsuario;
+  else if (!/^sb_(publishable|secret)_/.test(String(clave || ''))) {
+    h.Authorization = 'Bearer ' + clave;
+  }
+  return h;
+}
+function configStorage(env) {
+  const e = env || {};
+  const url = String(e.SUPABASE_URL || '').replace(/\/+$/, '');
+  const clave = claveSecretaSupabase(e);
+  const bucket = String(e.SUPABASE_STORAGE_BUCKET || 'vigia-archivos').trim() || 'vigia-archivos';
+  return url && clave ? { url, clave, bucket } : null;
+}
+function supabaseStorageConfigurado(env) { return !!configStorage(env); }
+function extensionDesdeMime(mime) {
+  return ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+    'image/gif': 'gif', 'application/pdf': 'pdf' })[mime] || 'bin';
+}
+function rutaStorage(propietarioId, id, mime) {
+  const dueno = String(propietarioId || 'admin').replace(/[^A-Za-z0-9._-]/g, '_');
+  return dueno + '/' + id + '.' + extensionDesdeMime(mime);
+}
+function cabecerasStorage(cfg) {
+  return cabecerasSupabase(cfg.clave);
+}
+const bucketsListos = new Map();
+async function asegurarBucket(cfg) {
+  const llave = cfg.url + '|' + cfg.bucket;
+  if (!bucketsListos.has(llave)) {
+    bucketsListos.set(llave, (async () => {
+      const r = await pedirBinario(cfg.url + '/storage/v1/bucket', cabecerasStorage(cfg), {
+        method: 'POST', contentType: 'application/json',
+        body: JSON.stringify({
+          id: cfg.bucket, name: cfg.bucket, public: false,
+          file_size_limit: LIMITE_ARCHIVO_BYTES,
+          allowed_mime_types: Array.from(MIMES_ARCHIVO)
+        })
+      });
+      const textoRespuesta = r.buffer.toString('utf8');
+      if (r.status >= 200 && r.status < 300) return true;
+      if (r.status === 409 || /already exists|duplicate/i.test(textoRespuesta)) return true;
+      throw new Error('Storage no acepto el bucket ' + cfg.bucket + ' (' + r.status + '): ' + textoRespuesta.slice(0, 200));
+    })().catch((e) => { bucketsListos.delete(llave); throw e; }));
+  }
+  return bucketsListos.get(llave);
+}
+async function conReintentosStorage(fn) {
+  let ultimoError = null;
+  for (let intento = 1; intento <= 3; intento += 1) {
+    try {
+      const r = await fn();
+      if (r.status < 500 && r.status !== 429) return r;
+      ultimoError = new Error('Storage respondio ' + r.status);
+    } catch (e) { ultimoError = e; }
+    if (intento < 3) await new Promise((res) => setTimeout(res, intento * 350));
+  }
+  throw ultimoError || new Error('Storage no respondio.');
+}
+async function subirAStorage(env, propietarioId, id, archivo) {
+  const cfg = configStorage(env);
+  if (!cfg) return '';
+  await asegurarBucket(cfg);
+  const ruta = rutaStorage(propietarioId, id, archivo.mime);
+  const r = await conReintentosStorage(() => pedirBinario(
+    cfg.url + '/storage/v1/object/' + encodeURIComponent(cfg.bucket) + '/' +
+      ruta.split('/').map(encodeURIComponent).join('/'),
+    Object.assign(cabecerasStorage(cfg), { 'x-upsert': 'true' }),
+    { method: 'POST', contentType: archivo.mime, body: archivo.buffer }
+  ));
+  if (r.status < 200 || r.status >= 300) {
+    throw new Error('Storage rechazo la subida (' + r.status + '): ' + r.buffer.toString('utf8').slice(0, 200));
+  }
+  return ruta;
+}
+async function descargarDeStorage(env, ruta) {
+  const cfg = configStorage(env);
+  if (!cfg || !ruta) return null;
+  const r = await conReintentosStorage(() => pedirBinario(
+    cfg.url + '/storage/v1/object/' + encodeURIComponent(cfg.bucket) + '/' +
+      String(ruta).split('/').map(encodeURIComponent).join('/'),
+    cabecerasStorage(cfg), { method: 'GET' }
+  ));
+  if (r.status === 404) return null;
+  if (r.status < 200 || r.status >= 300) {
+    throw new Error('Storage rechazo la descarga (' + r.status + ').');
+  }
+  return r.buffer;
+}
+async function guardarArchivo(almacen, env, propietario, datos) {
+  const archivo = parseArchivoDataUrl(datos && datos.datos);
+  const propietarioId = String((propietario && propietario.id) || propietario || 'admin');
+  const id = idArchivo(env, propietarioId, datos && datos.clave, archivo.buffer);
+  let storagePath = '';
+  if (configStorage(env)) {
+    try {
+      storagePath = await subirAStorage(env, propietarioId, id, archivo);
+    } catch (e) {
+      /* Storage caido o mal configurado no pierde el archivo: el binario
+         queda en la base como respaldo y se avisa en el log. */
+      console.error('Supabase Storage no disponible, archivo guardado en base:', e.message);
+      storagePath = '';
+    }
+  }
+  await almacen.putFoto({
+    id, usuarioId: propietarioId, obraId: texto(datos && datos.obraId, 120),
+    nombre: texto(datos && datos.nombre, 200), mime: archivo.mime,
+    buffer: storagePath ? Buffer.alloc(0) : archivo.buffer,
+    bytes: archivo.bytes, storagePath
+  });
+  return {
+    id, archivoId: id, fotoId: id,
+    url: (archivo.mime === 'application/pdf' ? '/api/archivos/' : '/api/fotos/') + id,
+    bytes: archivo.bytes, mime: archivo.mime, formato: archivo.formato,
+    almacenamiento: storagePath ? 'supabase-storage' : 'base-datos',
+    storagePath
+  };
+}
+async function obtenerArchivo(almacen, env, id) {
+  const foto = almacen.getFoto ? await almacen.getFoto(id) : null;
+  if (!foto) return null;
+  if (foto.buffer && foto.buffer.length) return foto;
+  if (foto.storagePath) {
+    const buffer = await descargarDeStorage(env, foto.storagePath);
+    if (buffer && buffer.length) return Object.assign({}, foto, { buffer });
+  }
+  /* Registro sin binario: no existe para el navegador. Devolverlo vacio
+     lo cacheaba un ano como imagen rota; asi responde 404 sin cache. */
+  return null;
+}
+async function guardarFoto(almacen, env, usuario, datos) {
+  return guardarArchivo(almacen, env, usuario, datos);
+}
+function esArchivoEnEstado(valor) {
+  return typeof valor === 'string' &&
+    (valor.startsWith('data:image/') || valor.startsWith('data:application/pdf'));
+}
+function esFotoEnEstado(valor) { return esArchivoEnEstado(valor); }
+function esArchivoSoportado(valor) {
+  return typeof valor === 'string' &&
+    /^data:(image\/(jpeg|png|webp|gif)|application\/pdf);base64,/.test(valor);
+}
+function srcArchivoValida(src) {
+  if (typeof src !== 'string') return '';
+  if (/^\/api\/(?:archivos|fotos)\/f[a-f0-9]{36}$/.test(src)) return src;
+  if (esArchivoSoportado(src) && src.length < 6000000) return src;
+  return '';
+}
+function srcFotoValida(src) { return srcArchivoValida(src); }
+function idDesdeSrcArchivo(src) {
+  const m = String(src || '').match(/^\/api\/(?:archivos|fotos)\/(f[a-f0-9]{36})$/);
+  return m ? m[1] : '';
+}
+function tamanoArchivo(src, bytes) {
+  const n = numero(bytes, 0);
+  if (n > 0) return Math.max(1, Math.round(n / 1024)) + ' KB';
+  if (src && esArchivoEnEstado(src)) return Math.max(1, Math.round(src.length * 0.75 / 1024)) + ' KB';
+  return '—';
+}
+function tamanoFoto(src, bytes) { return tamanoArchivo(src, bytes); }
+function formatoDesdeSrc(src, nombre) {
+  const s = String(src || '');
+  if (s.startsWith('data:application/pdf')) return 'PDF';
+  if (s.startsWith('data:image/')) {
+    return texto(s.slice(11, s.indexOf(';')), 20).toUpperCase().replace('JPEG', 'JPG');
+  }
+  return texto(String(nombre || '').split('.').pop(), 10).toUpperCase();
+}
+/* Red de seguridad del servidor: aunque un cliente viejo mande el estado
+   con fotos o PDF en base64, aqui salen del JSON antes de guardarlo.
+   Cubre fotos de obra, foto de incidencia, adjunto de bitacora y adjunto
+   de evidencia. Si se pasa un mapa, guarda huella->resultado para poder
+   aplicar las mismas URL sobre la version mas reciente del estado. */
+async function extraerArchivosDelEstado(almacen, env, usuario, estado, mapa) {
+  const tareas = [];
+  const agregar = (clave, obraId, nombre, datos, aplicar) => {
+    /* Un formato no soportado (HEIC viejo, SVG, TIFF) no bloquea la
+       sincronizacion completa: queda en el estado y el resto si viaja. */
+    if (!esArchivoSoportado(datos)) return;
+    tareas.push({ clave, obraId: String(obraId || ''), nombre: nombre || 'Archivo', datos, aplicar });
+  };
+  const aplicarEn = (obj, campo) => (r) => {
+    obj[campo] = r.url; obj.archivoId = r.id; obj.fotoId = r.id;
+    obj.bytes = r.bytes; obj.formato = r.formato; obj.mime = r.mime;
+  };
+  /* Planos, visitas y demas modulos guardan el adjunto como objeto
+     {nombre, datos}, como foto {src} o como texto. Se extrae igual que
+     evidencias, sin duplicar la tarea si datos y src traen lo mismo. */
+  const agregarAdjuntos = (claveBase, obraId, x, nombreDefecto, campos, incluirDirecto) => {
+    if (!esObjeto(x)) return;
+    (campos || ['adjunto', 'foto']).forEach((campoAdjunto) => {
+      const adjunto = x[campoAdjunto];
+      if (typeof adjunto === 'string') {
+        agregar(claveBase + ':' + campoAdjunto, obraId, nombreDefecto, adjunto,
+          (r) => { x[campoAdjunto] = r.url; });
+        return;
+      }
+      if (!esObjeto(adjunto)) return;
+      const campoDatos = ['datos', 'src', 'url'].find((campo) => esArchivoSoportado(adjunto[campo]));
+      if (campoDatos) {
+        agregar(claveBase + ':' + campoAdjunto, obraId,
+          adjunto.nombre || adjunto.name || nombreDefecto, adjunto[campoDatos],
+          aplicarEn(adjunto, campoDatos));
+      }
+    });
+    if (incluirDirecto === false) return;
+    const campoDirecto = ['src', 'datos'].find((campo) => esArchivoSoportado(x[campo]));
+    if (campoDirecto) {
+      agregar(claveBase + ':directo', obraId, x.nombre || x.name || nombreDefecto,
+        x[campoDirecto], aplicarEn(x, campoDirecto));
+    }
+  };
+  const agregarFirma = (clave, obraId, x) => {
+    if (!esObjeto(x)) return;
+    agregar(clave, obraId, 'Firma', x.firmaImagen, (r) => {
+      x.firmaImagen = r.url; x.firmaArchivoId = r.id;
+    });
+  };
+  const obras = Array.isArray(estado && estado.obras) ? estado.obras : [];
+  for (const obra of obras) {
+    if (!esObjeto(obra)) continue;
+    (Array.isArray(obra.fotos) ? obra.fotos : []).forEach((f) => {
+      if (!esObjeto(f)) return;
+      agregar('obra:' + obra.id + ':foto:' + (f.id || f.name || ''), obra.id,
+        f.name || 'Foto de obra', f.src, aplicarEn(f, 'src'));
+    });
+    (Array.isArray(obra.incidencias) ? obra.incidencias : []).forEach((x) => {
+      if (!esObjeto(x) || !esObjeto(x.foto)) return;
+      const campo = ['datos', 'src', 'url'].find((c) => esArchivoSoportado(x.foto[c]));
+      if (campo) agregar('obra:' + obra.id + ':incidencia:' + (x.id || ''), obra.id,
+        x.foto.nombre || 'Foto de incidencia', x.foto[campo], aplicarEn(x.foto, campo));
+    });
+    (Array.isArray(obra.evidencias) ? obra.evidencias : []).forEach((x) => {
+      if (!esObjeto(x) || !esObjeto(x.adjunto)) return;
+      const campo = ['datos', 'src', 'url'].find((c) => esArchivoSoportado(x.adjunto[c]));
+      if (campo) agregar('obra:' + obra.id + ':evidencia:' + (x.id || '') + ':adjunto', obra.id,
+        x.adjunto.nombre || 'Adjunto de evidencia', x.adjunto[campo], aplicarEn(x.adjunto, campo));
+    });
+    (Array.isArray(obra.seguridad) ? obra.seguridad : []).forEach((x) => {
+      if (!esObjeto(x) || !esObjeto(x.adjunto)) return;
+      const campo = ['datos', 'src', 'url'].find((c) => esArchivoSoportado(x.adjunto[c]));
+      if (campo) agregar('obra:' + obra.id + ':seguridad:' + (x.id || '') + ':adjunto', obra.id,
+        x.adjunto.nombre || 'Adjunto de seguridad vial', x.adjunto[campo], aplicarEn(x.adjunto, campo));
+    });
+    [['planos', 'Adjunto de plano'], ['visitas', 'Adjunto de visita'],
+     ['ensayos', 'Adjunto de ensayo'], ['asistencia', 'Adjunto de asistencia'],
+     ['vencimientos', 'Adjunto de vencimiento'], ['notas', 'Adjunto de nota'],
+     ['equipos', 'Foto de equipo'], ['herramientas', 'Foto de herramienta'],
+     ['almacen', 'Foto de almacen']].forEach(([clave, nombreDefecto]) => {
+      (Array.isArray(obra[clave]) ? obra[clave] : []).forEach((x) => {
+        agregarAdjuntos('obra:' + obra.id + ':' + clave + ':' + ((x && x.id) || ''), obra.id, x, nombreDefecto);
+        if (esObjeto(x)) agregarFirma('obra:' + obra.id + ':' + clave + ':' + (x.id || '') + ':firma', obra.id, x);
+      });
+    });
+    /* Variantes que antes quedaban en base64: adjunto en incidencias y
+       foto en evidencias/seguridad. Lo ya cubierto arriba no se repite. */
+    (Array.isArray(obra.incidencias) ? obra.incidencias : []).forEach((x) => {
+      agregarAdjuntos('obra:' + obra.id + ':incidencia:' + ((x && x.id) || ''), obra.id, x,
+        'Adjunto de incidencia', ['adjunto'], false);
+      if (esObjeto(x)) {
+        agregarFirma('obra:' + obra.id + ':incidencia:' + (x.id || '') + ':firma', obra.id, x);
+        agregarFirma('obra:' + obra.id + ':incidencia:' + (x.id || '') + ':cierre-firma', obra.id, x.cierre);
+      }
+    });
+    [['evidencias', 'Foto de evidencia'], ['seguridad', 'Foto de seguridad vial']]
+      .forEach(([clave, nombreDefecto]) => {
+        (Array.isArray(obra[clave]) ? obra[clave] : []).forEach((x) => {
+          agregarAdjuntos('obra:' + obra.id + ':' + clave + ':' + ((x && x.id) || ''), obra.id, x,
+            nombreDefecto, ['foto'], false);
+        });
+      });
+  }
+  (Array.isArray(estado && estado.entradas) ? estado.entradas : []).forEach((x) => {
+    if (!esObjeto(x)) return;
+    if (esObjeto(x.adjunto) && esArchivoSoportado(x.adjunto.datos)) {
+      agregar('entrada:' + (x.id || '') + ':adjunto', x.obra,
+        x.adjunto.nombre || 'Adjunto', x.adjunto.datos, aplicarEn(x.adjunto, 'datos'));
+    } else {
+      agregarAdjuntos('entrada:' + (x.id || ''), x.obra, x, 'Adjunto', ['adjunto'], false);
+    }
+    agregarAdjuntos('entrada:' + (x.id || ''), x.obra, x, 'Foto de bitacora', ['foto'], false);
+    agregarFirma('entrada:' + (x.id || '') + ':firma', x.obra, x);
+    agregarFirma('entrada:' + (x.id || '') + ':cierre-firma', x.obra, x.cierre);
+  });
+  let extraidos = 0;
+  await enLotes(tareas, 4, async (tarea) => {
+    try {
+      const resultado = await guardarArchivo(almacen, env, usuario, tarea);
+      if (mapa) mapa[hash(tarea.datos)] = resultado;
+      tarea.aplicar(resultado);
+      extraidos += 1;
+    } catch (e) {
+      /* Un archivo danado no tumba el guardado de todo el estado. */
+      console.error('archivo no extraido (' + tarea.nombre + '):', e.message);
+    }
+  });
+  return extraidos;
+}
+async function extraerFotosDelEstado(almacen, env, usuario, estado) {
+  return extraerArchivosDelEstado(almacen, env, usuario, estado);
+}
+/* Aplica URL ya extraidas sobre otra copia del estado (la mas reciente),
+   sin tocar nada mas: solo sustituye el base64 identico por su URL. */
+function aplicarUrlsArchivo(estado, mapa) {
+  let cambios = 0;
+  const revisar = (obj, campo, conIds) => {
+    if (!esObjeto(obj) || !esArchivoEnEstado(obj[campo])) return;
+    const r = mapa[hash(obj[campo])];
+    if (!r) return;
+    obj[campo] = r.url;
+    if (conIds !== false) {
+      obj.archivoId = r.id; obj.fotoId = r.id;
+      obj.bytes = r.bytes; obj.formato = r.formato; obj.mime = r.mime;
+    }
+    cambios += 1;
+  };
+  const revisarAdjuntos = (x, campos, incluirDirecto) => {
+    if (!esObjeto(x)) return;
+    (campos || ['adjunto', 'foto']).forEach((campoAdjunto) => {
+      const adjunto = x[campoAdjunto];
+      if (typeof adjunto === 'string') { revisar(x, campoAdjunto, false); return; }
+      if (!esObjeto(adjunto)) return;
+      revisar(adjunto, 'datos'); revisar(adjunto, 'src'); revisar(adjunto, 'url');
+    });
+    if (incluirDirecto === false) return;
+    revisar(x, 'src'); revisar(x, 'datos');
+  };
+  const revisarFirma = (x) => {
+    if (!esObjeto(x) || !esArchivoEnEstado(x.firmaImagen)) return;
+    const r = mapa[hash(x.firmaImagen)];
+    if (!r) return;
+    x.firmaImagen = r.url; x.firmaArchivoId = r.id;
+    cambios += 1;
+  };
+  (Array.isArray(estado && estado.obras) ? estado.obras : []).forEach((obra) => {
+    if (!esObjeto(obra)) return;
+    (Array.isArray(obra.fotos) ? obra.fotos : []).forEach((f) => revisar(f, 'src'));
+    (Array.isArray(obra.incidencias) ? obra.incidencias : []).forEach((x) => {
+      if (!esObjeto(x)) return;
+      revisar(x.foto, 'datos'); revisar(x.foto, 'src'); revisar(x.foto, 'url');
+      revisarAdjuntos(x, ['adjunto'], false);
+      revisarFirma(x); revisarFirma(x.cierre);
+    });
+    (Array.isArray(obra.evidencias) ? obra.evidencias : []).forEach((x) => {
+      if (!esObjeto(x)) return;
+      revisar(x.adjunto, 'datos'); revisar(x.adjunto, 'src'); revisar(x.adjunto, 'url');
+      revisarAdjuntos(x, ['foto'], false);
+    });
+    (Array.isArray(obra.seguridad) ? obra.seguridad : []).forEach((x) => {
+      if (!esObjeto(x)) return;
+      revisar(x.adjunto, 'datos'); revisar(x.adjunto, 'src'); revisar(x.adjunto, 'url');
+      revisarAdjuntos(x, ['foto'], false);
+    });
+    ['planos', 'visitas', 'ensayos', 'asistencia', 'vencimientos',
+     'notas', 'equipos', 'herramientas', 'almacen'].forEach((clave) => {
+      (Array.isArray(obra[clave]) ? obra[clave] : []).forEach((x) => {
+        revisarAdjuntos(x);
+        revisarFirma(x);
+      });
+    });
+  });
+  (Array.isArray(estado && estado.entradas) ? estado.entradas : []).forEach((x) => {
+    if (!esObjeto(x)) return;
+    revisarAdjuntos(x, ['adjunto', 'foto'], false);
+    revisarFirma(x); revisarFirma(x.cierre);
+  });
+  return cambios;
+}
+/* Migracion de documentos viejos: si un documento de la privada todavia
+   trae el binario en src (base64), sale a la tabla de archivos y el
+   documento queda con la URL corta. Idempotente por contenido. */
+async function extraerArchivoDeDocumento(almacen, env, registro) {
+  if (!registro || !esObjeto(registro.value)) return registro;
+  const valor = registro.value;
+  if (!esArchivoSoportado(valor.src)) return registro;
+  const propietarioId = (valor.vigia && valor.vigia.usuarioId) || 'admin';
+  const resultado = await guardarArchivo(almacen, env, { id: propietarioId }, {
+    clave: 'documento:' + registro.id + ':' + hash(valor.src).slice(0, 16),
+    obraId: (valor.vigia && valor.vigia.obraId) || '',
+    nombre: valor.name || 'Documento', datos: valor.src
+  });
+  const limpio = Object.assign({}, valor, {
+    src: resultado.url, archivoId: resultado.id, fotoId: resultado.id,
+    bytes: resultado.bytes, formato: resultado.formato, mime: resultado.mime,
+    size: tamanoArchivo(resultado.url, resultado.bytes)
+  });
+  return almacen.upsertRecord('nexgile_documents', registro.id, limpio, registro.origen || 'privada');
+}
+function hoyISO() { return ahora().slice(0, 10); }
+/* Anuncios: el menu y el control viven solo en el admin. La app publica
+   recibe unicamente los anuncios activos y vigentes, ya limpios. */
+function enlaceAnuncioValido(valor) {
+  let s = texto(valor, 1000).trim();
+  if (!s) return '';
+  if (/^(www\.|[a-z0-9-]+\.[a-z]{2,}(?:\/|$))/i.test(s)) s = 'https://' + s;
+  try {
+    const u = new URL(s);
+    return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
+  } catch (e) { return ''; }
+}
+function imagenAnuncioValida(valor) {
+  const s = texto(valor, 6000000).trim();
+  if (!s) return '';
+  if (/^\/api\/(?:fotos|archivos)\/f[a-f0-9]{36}$/.test(s)) return s;
+  if (/^data:image\/(jpeg|png|webp|gif);base64,/.test(s)) return s;
+  return enlaceAnuncioValido(s);
+}
+function fechaAnuncioValida(valor) {
+  const s = texto(valor, 10).trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+}
+function limpiarAnuncio(valor, id, previo) {
+  const titulo = texto(valor && valor.titulo, 120).trim();
+  if (!titulo) throw new ErrorHttp(400, 'Escribe el titulo del anuncio.');
+  const enlaceCrudo = texto(valor && valor.enlace, 1000).trim();
+  const enlace = enlaceAnuncioValido(enlaceCrudo);
+  if (enlaceCrudo && !enlace) throw new ErrorHttp(400, 'El enlace del anuncio no es valido. Usa una direccion https://');
+  const inicio = fechaAnuncioValida(valor && valor.inicio);
+  const fin = fechaAnuncioValida(valor && valor.fin);
+  if (inicio && fin && fin < inicio) throw new ErrorHttp(400, 'La fecha final del anuncio no puede ser antes del inicio.');
+  return {
+    id,
+    titulo,
+    texto: texto(valor && valor.texto, 500).trim(),
+    enlace,
+    boton: texto(valor && valor.boton, 40).trim() || (enlace ? 'Ver mas' : ''),
+    imagen: imagenAnuncioValida(valor && valor.imagen),
+    activo: !(valor && (valor.activo === false || valor.activo === 'no' || valor.activo === 0)),
+    inicio,
+    fin,
+    orden: Math.max(-999, Math.min(999, Math.round(numero(valor && valor.orden, 0)))),
+    creadoEn: (previo && previo.value && previo.value.creadoEn) || ahora(),
+    actualizadoEn: ahora()
+  };
+}
+function anuncioPublico(registro, hoy) {
+  const v = registro && registro.value;
+  if (!esObjeto(v) || v.activo === false) return null;
+  const inicio = fechaAnuncioValida(v.inicio);
+  const fin = fechaAnuncioValida(v.fin);
+  if ((inicio && hoy < inicio) || (fin && hoy > fin)) return null;
+  const titulo = texto(v.titulo, 120).trim();
+  if (!titulo) return null;
+  const enlace = enlaceAnuncioValido(v.enlace);
+  return {
+    id: String(registro.id || v.id || ''),
+    titulo,
+    texto: texto(v.texto, 500).trim(),
+    enlace,
+    boton: texto(v.boton, 40).trim() || (enlace ? 'Ver mas' : ''),
+    imagen: imagenAnuncioValida(v.imagen).startsWith('data:') ? '' : imagenAnuncioValida(v.imagen),
+    orden: numero(v.orden, 0),
+    actualizadoEn: registro.updated_at || v.actualizadoEn || ''
+  };
+}
+
+/* Un mes calendario despues: 19 dic -> 19 ene; 31 ene -> 28/29 feb. */
+function sumarUnMes(fechaISO) {
+  const f = new Date(String(fechaISO || hoyISO()).slice(0, 10) + 'T12:00:00Z');
+  if (Number.isNaN(f.getTime())) return sumarUnMes(hoyISO());
+  const dia = f.getUTCDate();
+  f.setUTCDate(1);
+  f.setUTCMonth(f.getUTCMonth() + 1);
+  const ultimo = new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth() + 1, 0)).getUTCDate();
+  f.setUTCDate(Math.min(dia, ultimo));
+  return f.toISOString().slice(0, 10);
+}
+/* Cliente en mes gratis: todavia no pago y el admin no lo activo a mano.
+   Los clientes viejos con plan Basico y un ano gratis caen aqui y su
+   vencimiento real pasa a ser un mes desde su fecha de inicio. */
+function esPlanGratis(cliente) {
+  if (!cliente) return true;
+  if (cliente.ultimoPago || cliente.activacionManual) return false;
+  /* Sin acentos: 'Profesional · mes gratis' y 'Básica gratis' tambien
+     son la prueba; si no, el mes gratis se perdia al sincronizar. */
+  const plan = String(cliente.plan || '').toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return !plan || plan.includes('prueba') || plan.includes('basica') ||
+    plan.includes('basico') || plan.includes('mes gratis');
+}
+async function accesoCliente(almacen, usuario, crearPrueba) {
+  const clienteId = idCorto('CL', usuario.id);
+  const regCliente = await almacen.getRecord('nexgile_clients', clienteId);
+  const regPrueba = await almacen.getRecord('nexgile_pruebas', clienteId);
+  const cliente = regCliente ? regCliente.value : null;
+  let prueba = regPrueba ? regPrueba.value : null;
+  const hoy = hoyISO();
+  if (!prueba && esPlanGratis(cliente)) {
+    const inicio = String((cliente && (cliente.start || cliente.inicio)) || hoy).slice(0, 10);
+    prueba = {
+      id: clienteId, usuarioId: usuario.id, email: texto(usuario.email, 200),
+      inicio, pruebaHasta: sumarUnMes(inicio), mesesGratis: 1, creadaEn: ahora()
+    };
+    if (crearPrueba !== false) {
+      await almacen.upsertRecord('nexgile_pruebas', clienteId, prueba, 'publica');
+    }
+  }
+  const gratis = !!prueba && esPlanGratis(cliente);
+  let vencimiento = String((cliente && cliente.expiry) || '').slice(0, 10);
+  if (gratis) vencimiento = prueba.pruebaHasta;
+  if (!vencimiento && prueba) vencimiento = prueba.pruebaHasta;
+  const estado = String((cliente && cliente.status) || 'Activo');
+  const suspendido = /suspend|cancel|inactiv/i.test(estado);
+  const vencido = !!vencimiento && vencimiento < hoy;
+  /* Modelo de lanzamiento: la version Basica es gratis siempre, con
+     limites. El primer mes regala las funciones extras (Profesional);
+     despues, o al vencer un pago, la cuenta baja a Basica sin perder
+     sus obras: solo no puede crecer ni usar los extras hasta pagar. */
+  const planTexto = String((cliente && cliente.plan) || '').toLowerCase();
+  const pagado = !!(cliente && (cliente.ultimoPago || cliente.activacionManual)) &&
+    !vencido;
+  let nivel = 'basico';
+  if (pagado && (planTexto.includes('empresa') || planTexto.includes('avanzado'))) {
+    nivel = 'empresa';
+  }
+  else if (pagado) nivel = 'profesional';
+  else if (gratis && !vencido) nivel = 'profesional';
+  const enPrueba = gratis && !vencido && !pagado;
+  const nombrePlan = nivel === 'empresa' ? 'Avanzado'
+    : nivel === 'profesional'
+      ? (enPrueba ? 'Profesional · mes gratis' : 'Profesional')
+      : 'Básica gratis';
+  const tipoVencimiento = vencido
+    ? ((cliente && (cliente.ultimoPago || cliente.activacionManual)) ? 'pago' : 'prueba')
+    : '';
+  return {
+    clienteId, cliente, prueba,
+    enPrueba, tipoVencimiento,
+    pruebaHasta: prueba ? prueba.pruebaHasta : '',
+    plan: nombrePlan, nivel, limites: limitesPlan(nivel),
+    estado, vencimiento, vencido, suspendido,
+    permitido: !suspendido
+  };
+}
+function mensajeAcceso(acceso) {
+  if (acceso.suspendido) {
+    return 'Tu cuenta está suspendida. Comunícate con el administrador de VIGIA.';
+  }
+  return 'Estás en la versión Básica gratis. Paga Profesional o Avanzado ' +
+    'en Ajustes > Planes y pagos para subir más fotos y usar las funciones extras. Tus obras siguen guardadas.';
+}
+function resumenAcceso(acceso) {
+  return {
+    plan: acceso.plan, nivel: acceso.nivel, limites: acceso.limites,
+    enPrueba: acceso.enPrueba, pruebaHasta: acceso.pruebaHasta,
+    vencimiento: acceso.vencimiento, vencido: acceso.vencido,
+    tipoVencimiento: acceso.tipoVencimiento || '', permitido: acceso.permitido
+  };
+}
+
+class ErrorHttp extends Error {
+  constructor(status, mensaje) { super(mensaje); this.status = status; }
+}
+
+/* ------------------------- monto y coordenadas ------------------------- */
+function parseMonto(valor) {
+  if (typeof valor === 'number') return Number.isFinite(valor) ? valor : 0;
+  let s = String(valor || '').trim().replace(/\$/g, '').replace(/\s+/g, '');
+  if (!s) return 0;
+  let mult = 1;
+  const sufijo = s.match(/(mil|m|k)$/i);
+  if (sufijo) {
+    mult = /^m$/i.test(sufijo[1]) ? 1000000 : 1000;
+    s = s.slice(0, -sufijo[1].length);
+  }
+  if (s.includes('.') && s.includes(',')) {
+    // 1.200.000,50 -> 1200000.50 ; 1,200,000.50 -> 1200000.50
+    if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
+    else s = s.replace(/,/g, '');
+  } else if (s.includes(',')) {
+    const partes = s.split(',');
+    if (partes.length > 2 || (partes.length === 2 && partes[1].length === 3)) s = partes.join('');
+    else s = s.replace(',', '.');
+  }
+  const n = parseFloat(s);
+  return Number.isFinite(n) ? Math.round(n * mult * 100) / 100 : 0;
+}
+
+function parseCoords(obra) {
+  const crudo = String((obra && obra.coords) || '').trim();
+  const m = crudo.match(/^(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)$/);
+  if (m) {
+    const lat = Number(m[1]), lng = Number(m[2]);
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
+  }
+  const area = obra && Array.isArray(obra.area) ? obra.area : [];
+  const puntos = area.map((p) => {
+    if (Array.isArray(p)) return { lat: Number(p[0]), lng: Number(p[1]) };
+    if (esObjeto(p)) return { lat: Number(p.lat != null ? p.lat : p.latitude), lng: Number(p.lng != null ? p.lng : (p.lon != null ? p.lon : p.longitude)) };
+    return null;
+  }).filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180);
+  if (puntos.length) {
+    return {
+      lat: puntos.reduce((a, p) => a + p.lat, 0) / puntos.length,
+      lng: puntos.reduce((a, p) => a + p.lng, 0) / puntos.length
+    };
+  }
+  return null;
+}
+
+const ESTADO_A_STATUS = { 'Activo': 'on-track', 'Pendiente': 'at-risk', 'Crítico': 'delayed', 'Critico': 'delayed' };
+const STATUS_A_ESTADO = { 'on-track': 'Activo', 'at-risk': 'Pendiente', 'delayed': 'Crítico' };
+
+/* ------------------------------ almacenes ------------------------------ */
+class AlmacenArchivo {
+  constructor(ruta) {
+    this.ruta = ruta;
+    this.tipo = 'archivo-local';
+    this.datos = { estados: {}, acciones: [], records: {}, fotos: {}, enlaces: {}, historialEstados: [] };
+    this.guardadoPendiente = null;
+    this.cola = Promise.resolve();
+  }
+  async init() {
+    try {
+      const crudo = fs.readFileSync(this.ruta, 'utf8');
+      const parsed = JSON.parse(crudo);
+      if (esObjeto(parsed)) this.datos = Object.assign(this.datos, parsed);
+      if (!esObjeto(this.datos.fotos)) this.datos.fotos = {};
+      if (!esObjeto(this.datos.enlaces)) this.datos.enlaces = {};
+      if (!esObjeto(this.datos.records)) this.datos.records = {};
+      if (!esObjeto(this.datos.estados)) this.datos.estados = {};
+      if (!Array.isArray(this.datos.acciones)) this.datos.acciones = [];
+      if (!Array.isArray(this.datos.historialEstados)) this.datos.historialEstados = [];
+    } catch (e) { /* primera vez: arranca vacio */ }
+  }
+  guardarAhora() {
+    if (this.guardadoPendiente) { clearTimeout(this.guardadoPendiente); this.guardadoPendiente = null; }
+    const tmp = this.ruta + '.tmp';
+    fs.mkdirSync(path.dirname(this.ruta), { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify(this.datos));
+    fs.renameSync(tmp, this.ruta);
+  }
+  /* Solo desarrollo local: agrupar escrituras evita reescribir todo el
+     archivo por cada documento cuando sincronizan muchos usuarios. En
+     produccion manda PostgreSQL y cada escritura es inmediata. */
+  guardar() {
+    if (this.guardadoPendiente) return;
+    this.guardadoPendiente = setTimeout(() => {
+      this.guardadoPendiente = null;
+      try { this.guardarAhora(); } catch (e) { console.error('guardar archivo local:', e.message); }
+    }, 150);
+    if (this.guardadoPendiente.unref) this.guardadoPendiente.unref();
+  }
+  async flush() { this.guardarAhora(); }
+  enSerie(fn) {
+    const tarea = this.cola.then(fn, fn);
+    this.cola = tarea.catch(() => {});
+    return tarea;
+  }
+  async getEstado(usuarioId) { return this.datos.estados[usuarioId] || null; }
+  /* Candado 3: antes de pisar un estado, el anterior queda en el
+     historial del cliente (ultimas 20 versiones) para poder restaurarlo. */
+  archivarEstado(actual, motivo) {
+    if (!actual || !actual.estado) return;
+    if (!Array.isArray(this.datos.historialEstados)) this.datos.historialEstados = [];
+    this.datos.historialEstados.push({
+      id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      usuarioId: actual.usuarioId, email: actual.email || '',
+      version: actual.version,
+      estado: JSON.parse(JSON.stringify(actual.estado)),
+      motivo: motivo || 'antes-de-guardar', creadoEn: ahora()
+    });
+    const delUsuario = this.datos.historialEstados
+      .filter((h) => h.usuarioId === actual.usuarioId);
+    if (delUsuario.length > MAX_HISTORIAL_ESTADO) {
+      const sobran = new Set(delUsuario
+        .slice(0, delUsuario.length - MAX_HISTORIAL_ESTADO).map((h) => h.id));
+      this.datos.historialEstados = this.datos.historialEstados
+        .filter((h) => !sobran.has(h.id));
+    }
+  }
+  async listHistorialEstados(usuarioId, limite) {
+    return (this.datos.historialEstados || [])
+      .filter((h) => h.usuarioId === usuarioId)
+      .slice().reverse().slice(0, limite || MAX_HISTORIAL_ESTADO);
+  }
+  async listHistorialPorEmail(email, limite) {
+    const e = String(email || '').trim().toLowerCase();
+    return (this.datos.historialEstados || [])
+      .filter((h) => String(h.email || '').toLowerCase() === e)
+      .slice().reverse().slice(0, limite || MAX_HISTORIAL_ESTADO);
+  }
+  async buscarEstadoPorEmail(email) {
+    const e = String(email || '').trim().toLowerCase();
+    return Object.values(this.datos.estados)
+      .find((x) => String(x.email || '').toLowerCase() === e) || null;
+  }
+  async restaurarHistorialEstado(usuarioId, historialId) {
+    return this.enSerie(() => {
+      const hist = (this.datos.historialEstados || [])
+        .find((h) => h.usuarioId === usuarioId && String(h.id) === String(historialId));
+      if (!hist) return null;
+      const actual = this.datos.estados[usuarioId];
+      if (actual) this.archivarEstado(actual, 'antes-de-restaurar');
+      const version = (actual ? actual.version : 0) + 1;
+      const estado = JSON.parse(JSON.stringify(hist.estado));
+      this.datos.estados[usuarioId] = {
+        usuarioId, email: hist.email || (actual && actual.email) || '',
+        estado, version, actualizadoEn: ahora()
+      };
+      this.guardar();
+      return { version, estado, email: this.datos.estados[usuarioId].email };
+    });
+  }
+  async putEnlace(enlace) {
+    return this.enSerie(() => { this.datos.enlaces[enlace.id] = enlace; this.guardar(); return enlace; });
+  }
+  async getEnlacePorHash(tokenHash) {
+    return Object.values(this.datos.enlaces).find((e) => e.tokenHash === tokenHash) || null;
+  }
+  async listEnlaces(usuarioId, obraId) {
+    return Object.values(this.datos.enlaces)
+      .filter((e) => e.usuarioId === usuarioId && (!obraId || e.obraId === obraId))
+      .sort((a, b) => String(b.creadoEn).localeCompare(String(a.creadoEn)));
+  }
+  async revocarEnlace(usuarioId, id) {
+    return this.enSerie(() => {
+      const e = this.datos.enlaces[id];
+      if (!e || e.usuarioId !== usuarioId) return false;
+      e.revocado = true; this.guardar(); return true;
+    });
+  }
+  async tocarEnlace(id) {
+    const e = this.datos.enlaces[id];
+    if (e) { e.ultimoUso = ahora(); this.guardar(); }
+  }
+  async putEstado(usuario, estado, versionEsperada) {
+    return this.enSerie(() => {
+      const actual = this.datos.estados[usuario.id];
+      if (actual && versionEsperada !== actual.version) {
+        throw new ErrorHttp(409, 'La obra se actualizo en otro dispositivo. Recarga para ver la version mas reciente antes de guardar.');
+      }
+      if (actual) this.archivarEstado(actual, 'antes-de-guardar');
+      const version = (actual ? actual.version : 0) + 1;
+      this.datos.estados[usuario.id] = {
+        usuarioId: usuario.id, email: usuario.email || '', estado, version, actualizadoEn: ahora()
+      };
+      this.guardar();
+      return { version };
+    });
+  }
+  async tocarEstado(usuarioId, mutador) {
+    return this.enSerie(() => {
+      const actual = this.datos.estados[usuarioId];
+      if (!actual) return null;
+      const estado = JSON.parse(JSON.stringify(actual.estado));
+      if (mutador(estado) === false) return null;
+      this.archivarEstado(actual, 'antes-de-ajuste-servidor');
+      actual.estado = estado;
+      actual.version += 1;
+      actual.actualizadoEn = ahora();
+      this.guardar();
+      return { version: actual.version };
+    });
+  }
+  async addAccion(usuario, accion) {
+    return this.enSerie(() => {
+      this.datos.acciones.push({ usuarioId: usuario.id, email: usuario.email || '', accion, creadoEn: ahora() });
+      if (this.datos.acciones.length > 5000) this.datos.acciones = this.datos.acciones.slice(-5000);
+      this.guardar();
+    });
+  }
+  async listRecords(coleccion, limite, opciones) {
+    const col = this.datos.records[coleccion] || {};
+    const lista = Object.values(col)
+      .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
+      .slice(0, limite || 1000);
+    if (opciones && opciones.sinDatosRespaldo) {
+      return lista.map((r) => {
+        const valor = Object.assign({}, r.value || {});
+        delete valor.datosGzipBase64;
+        return Object.assign({}, r, { value: valor });
+      });
+    }
+    return lista;
+  }
+  async getRecord(coleccion, id) {
+    const col = this.datos.records[coleccion] || {};
+    return col[id] || null;
+  }
+  async upsertRecord(coleccion, id, value, origen) {
+    return this.enSerie(() => {
+      if (!this.datos.records[coleccion]) this.datos.records[coleccion] = {};
+      const previo = this.datos.records[coleccion][id];
+      const sinCambio = previo && JSON.stringify(previo.value) === JSON.stringify(value);
+      const registro = {
+        id, collection: coleccion, value,
+        origen: (previo && previo.origen) || origen || 'privada',
+        created_at: (previo && previo.created_at) || ahora(),
+        // Si el cliente resincroniza lo mismo, la fecha no se mueve: asi la
+        // campana no vuelve a contar como nueva una incidencia ya vista.
+        updated_at: sinCambio ? previo.updated_at : ahora()
+      };
+      this.datos.records[coleccion][id] = registro;
+      this.guardar();
+      return registro;
+    });
+  }
+  async listRecordsPorUsuario(coleccion, usuarioId) {
+    const col = this.datos.records[coleccion] || {};
+    return Object.values(col).filter((r) => {
+      const v = r && r.value && r.value.vigia;
+      return v && String(v.usuarioId) === String(usuarioId);
+    });
+  }
+  async buscarRecordPorCampo(coleccion, campo, valor) {
+    const col = this.datos.records[coleccion] || {};
+    return Object.values(col).find((r) => r && r.value && String(r.value[campo]) === String(valor)) || null;
+  }
+  async contarRecords(coleccion, origen) {
+    const col = this.datos.records[coleccion] || {};
+    const lista = Object.values(col).filter((r) => !origen || r.origen === origen);
+    return {
+      total: lista.length,
+      ultima: lista.reduce((max, r) => (String(r.updated_at || '') > max ? String(r.updated_at || '') : max), '')
+    };
+  }
+  async putFoto(foto) {
+    return this.enSerie(() => {
+      if (!esObjeto(this.datos.fotos)) this.datos.fotos = {};
+      if (!esObjeto(this.datos.enlaces)) this.datos.enlaces = {};
+      this.datos.fotos[foto.id] = {
+        id: foto.id, usuarioId: foto.usuarioId, obraId: foto.obraId || '',
+        nombre: foto.nombre || '', mime: foto.mime, bytes: foto.bytes,
+        storagePath: foto.storagePath || '',
+        datos: foto.buffer ? foto.buffer.toString('base64') : '', creadoEn: ahora()
+      };
+      this.guardar();
+      return { id: foto.id };
+    });
+  }
+  async getFoto(id) {
+    const f = (this.datos.fotos || {})[id];
+    if (!f) return null;
+    return {
+      id: f.id, usuarioId: f.usuarioId, obraId: f.obraId, nombre: f.nombre,
+      mime: f.mime, bytes: f.bytes, storagePath: f.storagePath || '',
+      buffer: Buffer.from(String(f.datos || ''), 'base64')
+    };
+  }
+  async contarFotos() { return Object.keys(this.datos.fotos || {}).length; }
+  async contarFotosUsuario(usuarioId) {
+    return Object.values(this.datos.fotos || {})
+      .filter((f) => String(f.usuarioId) === String(usuarioId)).length;
+  }
+  async existeFoto(id, usuarioId) {
+    const f = (this.datos.fotos || {})[id];
+    return !!f && String(f.usuarioId) === String(usuarioId);
+  }
+  async listFotos() {
+    return Object.values(this.datos.fotos || {}).map((f) => ({
+      id: f.id, usuarioId: f.usuarioId, obraId: f.obraId, nombre: f.nombre,
+      mime: f.mime, bytes: f.bytes, datos: f.datos,
+      storagePath: f.storagePath || '', creadoEn: f.creadoEn
+    }));
+  }
+  async listEstados() { return Object.values(this.datos.estados || {}); }
+  async listAcciones(limite) { return (this.datos.acciones || []).slice(-(limite || 5000)); }
+  async listColecciones() { return Object.keys(this.datos.records || {}); }
+  async deleteRecord(coleccion, id) {
+    return this.enSerie(() => {
+      const col = this.datos.records[coleccion] || {};
+      const previo = col[id] || null;
+      delete col[id];
+      this.guardar();
+      return previo;
+    });
+  }
+}
+
+
+function referenciaSupabase(env, urlDb) {
+  const e = env || {};
+  if (e.SUPABASE_PROJECT_REF) return String(e.SUPABASE_PROJECT_REF).trim();
+  try {
+    const host = new URL(String(e.SUPABASE_URL || '')).hostname;
+    const parte = host.split('.')[0];
+    if (parte && parte !== 'supabase') return parte;
+  } catch (_) { /* se intenta con el host de la base */ }
+  const m = String(urlDb && urlDb.hostname || '').match(/^db\.([a-z0-9]+)\.supabase\.co$/i);
+  return m ? m[1] : '';
+}
+
+function normalizarDatabaseUrl(valor, env) {
+  let crudo = String(valor || '').trim();
+  if (/^DATABASE_URL\s*=/.test(crudo)) crudo = crudo.replace(/^DATABASE_URL\s*=\s*/, '').trim();
+  if ((crudo.startsWith('"') && crudo.endsWith('"')) || (crudo.startsWith("'") && crudo.endsWith("'"))) {
+    crudo = crudo.slice(1, -1).trim();
+  }
+  if (!crudo) throw new Error('Falta DATABASE_URL.');
+  if (/\[YOUR-PASSWORD\]|\[password\]|YOUR-PASSWORD/i.test(crudo)) {
+    throw new Error('DATABASE_URL todavia tiene [YOUR-PASSWORD]. Sustituyelo por la clave de la base de datos de Supabase.');
+  }
+  let url;
+  try { url = new URL(crudo); } catch (_) {
+    throw new Error('DATABASE_URL no es una URI valida. Copia la Connection string Session pooler de Supabase y sustituye [YOUR-PASSWORD].');
+  }
+  if (!/^postgres(ql)?:$/.test(url.protocol)) {
+    throw new Error('DATABASE_URL debe empezar con postgresql://');
+  }
+  let usuario = '';
+  let clave = '';
+  try {
+    usuario = decodeURIComponent(url.username || '');
+    clave = decodeURIComponent(url.password || '');
+  } catch (_) {
+    throw new Error('DATABASE_URL tiene caracteres mal codificados en usuario o clave.');
+  }
+  if (!usuario || !clave) {
+    throw new Error('DATABASE_URL no trae usuario o clave. Usa la URI Session pooler completa de Supabase.');
+  }
+  if (/^(password|your-password|tu-clave|clave)$/i.test(clave)) {
+    throw new Error('DATABASE_URL trae una clave de ejemplo. Pon la clave real de la base de datos de Supabase.');
+  }
+  const referencia = referenciaSupabase(env, url);
+  let usuarioCorregido = false;
+  const hostPooler = String((env && env.SUPABASE_POOLER_HOST) || '').trim();
+  if (/^db\.[a-z0-9]+\.supabase\.co$/i.test(url.hostname) && hostPooler) {
+    url.hostname = hostPooler;
+    url.port = '5432';
+  }
+  if (/\.pooler\.supabase\.com$/i.test(url.hostname) && usuario === 'postgres' && referencia) {
+    usuario = 'postgres.' + referencia;
+    url.username = usuario;
+    usuarioCorregido = true;
+  }
+  url.searchParams.delete('sslmode');
+  url.searchParams.delete('channel_binding');
+  return {
+    url: url.toString(),
+    descripcion: {
+      host: url.hostname,
+      puerto: url.port || '5432',
+      usuario,
+      pooler: /\.pooler\.supabase\.com$/i.test(url.hostname),
+      usuarioCorregido
+    }
+  };
+}
+
+class AlmacenPostgres {
+  constructor(url, env) {
+    this.tipo = 'postgres';
+    const normalizada = normalizarDatabaseUrl(url, env || process.env);
+    this.descripcion = normalizada.descripcion;
+    const { Pool } = require('pg');
+    const e = env || process.env;
+    const maxPool = Math.max(5, Math.min(30, numero(e.DB_POOL_MAX, 12) || 12));
+    this.pool = new Pool({
+      connectionString: normalizada.url,
+      ssl: /localhost|127\.0\.0\.1/.test(normalizada.url) ? false : { rejectUnauthorized: false },
+      max: maxPool,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 10000,
+      query_timeout: 30000,
+      keepAlive: true
+    });
+    this.pool.on('error', (e) => console.error('PostgreSQL pool:', e.message));
+  }
+  async init() {
+    try {
+      await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS vigia_estados (
+        usuario_id TEXT PRIMARY KEY,
+        email TEXT NOT NULL DEFAULT '',
+        estado JSONB NOT NULL,
+        version INTEGER NOT NULL DEFAULT 1,
+        actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS vigia_estados_historial (
+        id BIGSERIAL PRIMARY KEY,
+        usuario_id TEXT NOT NULL,
+        email TEXT NOT NULL DEFAULT '',
+        version INTEGER NOT NULL DEFAULT 0,
+        estado JSONB NOT NULL,
+        motivo TEXT NOT NULL DEFAULT 'antes-de-guardar',
+        creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS vigia_estados_historial_usuario_idx
+        ON vigia_estados_historial (usuario_id, id DESC);
+      CREATE TABLE IF NOT EXISTS vigia_acciones (
+        id BIGSERIAL PRIMARY KEY,
+        usuario_id TEXT NOT NULL,
+        email TEXT NOT NULL DEFAULT '',
+        accion JSONB NOT NULL,
+        creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS nexgile_records (
+        collection TEXT NOT NULL,
+        id TEXT NOT NULL,
+        value JSONB NOT NULL,
+        origen TEXT NOT NULL DEFAULT 'privada',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (collection, id)
+      );
+      CREATE INDEX IF NOT EXISTS nexgile_records_collection_idx ON nexgile_records (collection);
+      CREATE INDEX IF NOT EXISTS nexgile_records_usuario_idx
+        ON nexgile_records (collection, (value -> 'vigia' ->> 'usuarioId'));
+      CREATE TABLE IF NOT EXISTS vigia_fotos (
+        id TEXT PRIMARY KEY,
+        usuario_id TEXT NOT NULL,
+        obra_id TEXT NOT NULL DEFAULT '',
+        nombre TEXT NOT NULL DEFAULT '',
+        mime TEXT NOT NULL DEFAULT 'image/jpeg',
+        datos BYTEA NOT NULL,
+        bytes INTEGER NOT NULL DEFAULT 0,
+        creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS vigia_fotos_usuario_idx ON vigia_fotos (usuario_id);
+      ALTER TABLE vigia_fotos ADD COLUMN IF NOT EXISTS storage_path TEXT NOT NULL DEFAULT '';
+      CREATE TABLE IF NOT EXISTS vigia_enlaces (
+        id TEXT PRIMARY KEY,
+        token_hash TEXT NOT NULL UNIQUE,
+        usuario_id TEXT NOT NULL,
+        obra_id TEXT NOT NULL,
+        creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+        expira_en TIMESTAMPTZ NOT NULL,
+        revocado BOOLEAN NOT NULL DEFAULT false,
+        ultimo_uso TIMESTAMPTZ
+      );
+      CREATE INDEX IF NOT EXISTS vigia_enlaces_usuario_idx ON vigia_enlaces (usuario_id, obra_id);
+      CREATE INDEX IF NOT EXISTS vigia_acciones_usuario_idx ON vigia_acciones (usuario_id, creado_en DESC);
+      CREATE INDEX IF NOT EXISTS vigia_fotos_obra_idx ON vigia_fotos (usuario_id, obra_id);
+      CREATE INDEX IF NOT EXISTS vigia_estados_actualizado_idx ON vigia_estados (actualizado_en DESC);
+      ALTER TABLE vigia_estados ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE vigia_estados_historial ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE vigia_acciones ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE vigia_fotos ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE vigia_enlaces ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE nexgile_records ENABLE ROW LEVEL SECURITY;
+      `);
+    } catch (e) {
+      const d = this.descripcion || {};
+      const donde = 'host ' + (d.host || '-') + ', puerto ' + (d.puerto || '-') + ', usuario ' + (d.usuario || '-');
+      let mensaje;
+      if (e && e.code === '28P01') {
+        mensaje = 'PostgreSQL rechazo la clave (' + donde + '). En Render, DATABASE_URL debe ser la URI Session pooler de Supabase, usuario postgres.<referencia>, puerto 5432, con la clave de la base de datos (no la de entrar a Supabase ni la anon key).';
+      } else {
+        mensaje = 'No se pudo conectar a PostgreSQL (' + donde + '): ' + (e && e.message ? e.message : e);
+      }
+      const error = new Error(mensaje);
+      if (e && e.code) error.code = e.code;
+      throw error;
+    }
+  }
+  filaEstado(f) {
+    return f ? { usuarioId: f.usuario_id, email: f.email, estado: f.estado, version: f.version, actualizadoEn: f.actualizado_en } : null;
+  }
+  async getEstado(usuarioId) {
+    const r = await this.pool.query('SELECT * FROM vigia_estados WHERE usuario_id = $1', [usuarioId]);
+    return this.filaEstado(r.rows[0]);
+  }
+  filaEnlace(f) {
+    return f ? {
+      id: f.id, tokenHash: f.token_hash, usuarioId: f.usuario_id, obraId: f.obra_id,
+      creadoEn: f.creado_en, expiraEn: f.expira_en, revocado: !!f.revocado, ultimoUso: f.ultimo_uso
+    } : null;
+  }
+  async putEnlace(enlace) {
+    await this.pool.query(
+      `INSERT INTO vigia_enlaces (id, token_hash, usuario_id, obra_id, expira_en)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [enlace.id, enlace.tokenHash, enlace.usuarioId, enlace.obraId, enlace.expiraEn]
+    );
+    return enlace;
+  }
+  async getEnlacePorHash(tokenHash) {
+    const r = await this.pool.query('SELECT * FROM vigia_enlaces WHERE token_hash = $1', [tokenHash]);
+    return this.filaEnlace(r.rows[0]);
+  }
+  async listEnlaces(usuarioId, obraId) {
+    const r = obraId
+      ? await this.pool.query(
+          'SELECT * FROM vigia_enlaces WHERE usuario_id = $1 AND obra_id = $2 ORDER BY creado_en DESC',
+          [usuarioId, obraId])
+      : await this.pool.query(
+          'SELECT * FROM vigia_enlaces WHERE usuario_id = $1 ORDER BY creado_en DESC', [usuarioId]);
+    return r.rows.map((f) => this.filaEnlace(f));
+  }
+  async revocarEnlace(usuarioId, id) {
+    const r = await this.pool.query(
+      'UPDATE vigia_enlaces SET revocado = true WHERE id = $1 AND usuario_id = $2', [id, usuarioId]);
+    return r.rowCount > 0;
+  }
+  async tocarEnlace(id) {
+    await this.pool.query('UPDATE vigia_enlaces SET ultimo_uso = now() WHERE id = $1', [id])
+      .catch(() => {});
+  }
+  async putEstado(usuario, estado, versionEsperada) {
+    const cliente = await this.pool.connect();
+    try {
+      await cliente.query('BEGIN');
+      const r = await cliente.query('SELECT * FROM vigia_estados WHERE usuario_id = $1 FOR UPDATE', [usuario.id]);
+      const actual = r.rows[0];
+      if (actual && versionEsperada !== actual.version) {
+        throw new ErrorHttp(409, 'La obra se actualizo en otro dispositivo. Recarga para ver la version mas reciente antes de guardar.');
+      }
+      if (actual) await this.archivarEstadoTx(cliente, actual, 'antes-de-guardar');
+      const version = (actual ? actual.version : 0) + 1;
+      await cliente.query(
+        `INSERT INTO vigia_estados (usuario_id, email, estado, version, actualizado_en)
+         VALUES ($1, $2, $3::jsonb, $4, now())
+         ON CONFLICT (usuario_id) DO UPDATE
+           SET email = EXCLUDED.email, estado = EXCLUDED.estado,
+               version = EXCLUDED.version, actualizado_en = now()`,
+        [usuario.id, usuario.email || '', JSON.stringify(estado), version]
+      );
+      await cliente.query('COMMIT');
+      return { version };
+    } catch (e) {
+      await cliente.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally { cliente.release(); }
+  }
+  async tocarEstado(usuarioId, mutador) {
+    const cliente = await this.pool.connect();
+    try {
+      await cliente.query('BEGIN');
+      const r = await cliente.query('SELECT * FROM vigia_estados WHERE usuario_id = $1 FOR UPDATE', [usuarioId]);
+      const actual = this.filaEstado(r.rows[0]);
+      if (!actual) { await cliente.query('ROLLBACK'); return null; }
+      const estado = JSON.parse(JSON.stringify(actual.estado));
+      if (mutador(estado) === false) { await cliente.query('ROLLBACK'); return null; }
+      await this.archivarEstadoTx(cliente,
+        { usuario_id: usuarioId, email: actual.email, version: actual.version, estado: actual.estado },
+        'antes-de-ajuste-servidor');
+      const version = actual.version + 1;
+      await cliente.query(
+        'UPDATE vigia_estados SET estado = $2::jsonb, version = $3, actualizado_en = now() WHERE usuario_id = $1',
+        [usuarioId, JSON.stringify(estado), version]
+      );
+      await cliente.query('COMMIT');
+      return { version };
+    } catch (e) {
+      await cliente.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally { cliente.release(); }
+  }
+  /* Candado 3 en PostgreSQL: copia del estado anterior dentro de la
+     misma transaccion que lo reemplaza; se conservan 20 por cliente. */
+  async archivarEstadoTx(cliente, fila, motivo) {
+    await cliente.query(
+      `INSERT INTO vigia_estados_historial
+         (usuario_id, email, version, estado, motivo)
+       VALUES ($1, $2, $3, $4::jsonb, $5)`,
+      [fila.usuario_id, fila.email || '', fila.version || 0,
+       JSON.stringify(fila.estado), motivo || 'antes-de-guardar']
+    );
+    await cliente.query(
+      `DELETE FROM vigia_estados_historial
+        WHERE usuario_id = $1 AND id NOT IN (
+          SELECT id FROM vigia_estados_historial
+           WHERE usuario_id = $1 ORDER BY id DESC LIMIT $2)`,
+      [fila.usuario_id, MAX_HISTORIAL_ESTADO]
+    );
+  }
+  filaHistorial(f) {
+    return f ? {
+      id: String(f.id), usuarioId: f.usuario_id, email: f.email,
+      version: f.version, estado: f.estado, motivo: f.motivo,
+      creadoEn: f.creado_en instanceof Date ? f.creado_en.toISOString() : f.creado_en
+    } : null;
+  }
+  async listHistorialEstados(usuarioId, limite) {
+    const r = await this.pool.query(
+      `SELECT * FROM vigia_estados_historial WHERE usuario_id = $1
+        ORDER BY id DESC LIMIT $2`,
+      [usuarioId, limite || MAX_HISTORIAL_ESTADO]);
+    return r.rows.map((f) => this.filaHistorial(f));
+  }
+  async listHistorialPorEmail(email, limite) {
+    const r = await this.pool.query(
+      `SELECT * FROM vigia_estados_historial WHERE lower(email) = $1
+        ORDER BY id DESC LIMIT $2`,
+      [String(email || '').trim().toLowerCase(), limite || MAX_HISTORIAL_ESTADO]);
+    return r.rows.map((f) => this.filaHistorial(f));
+  }
+  async buscarEstadoPorEmail(email) {
+    const r = await this.pool.query(
+      'SELECT * FROM vigia_estados WHERE lower(email) = $1 LIMIT 1',
+      [String(email || '').trim().toLowerCase()]);
+    return this.filaEstado(r.rows[0]);
+  }
+  async restaurarHistorialEstado(usuarioId, historialId) {
+    const cliente = await this.pool.connect();
+    try {
+      await cliente.query('BEGIN');
+      const rh = await cliente.query(
+        'SELECT * FROM vigia_estados_historial WHERE id = $1 AND usuario_id = $2',
+        [historialId, usuarioId]);
+      const hist = this.filaHistorial(rh.rows[0]);
+      if (!hist) { await cliente.query('ROLLBACK'); return null; }
+      const ra = await cliente.query(
+        'SELECT * FROM vigia_estados WHERE usuario_id = $1 FOR UPDATE', [usuarioId]);
+      const actual = ra.rows[0];
+      if (actual) await this.archivarEstadoTx(cliente, actual, 'antes-de-restaurar');
+      const version = (actual ? actual.version : 0) + 1;
+      const email = hist.email || (actual && actual.email) || '';
+      await cliente.query(
+        `INSERT INTO vigia_estados (usuario_id, email, estado, version, actualizado_en)
+         VALUES ($1, $2, $3::jsonb, $4, now())
+         ON CONFLICT (usuario_id) DO UPDATE
+           SET email = EXCLUDED.email, estado = EXCLUDED.estado,
+               version = EXCLUDED.version, actualizado_en = now()`,
+        [usuarioId, email, JSON.stringify(hist.estado), version]
+      );
+      await cliente.query('COMMIT');
+      return { version, estado: hist.estado, email };
+    } catch (e) {
+      await cliente.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally { cliente.release(); }
+  }
+  async addAccion(usuario, accion) {
+    await this.pool.query(
+      'INSERT INTO vigia_acciones (usuario_id, email, accion) VALUES ($1, $2, $3::jsonb)',
+      [usuario.id, usuario.email || '', JSON.stringify(accion)]
+    );
+  }
+  filaRecord(f) {
+    return f ? { id: f.id, collection: f.collection, value: f.value, origen: f.origen, created_at: f.created_at, updated_at: f.updated_at } : null;
+  }
+  async listRecords(coleccion, limite, opciones) {
+    const ligero = !!(opciones && opciones.sinDatosRespaldo);
+    const r = await this.pool.query(
+      ligero
+        ? `SELECT id, collection, origen, created_at, updated_at,
+                  (value - 'datosGzipBase64') AS value
+             FROM nexgile_records WHERE collection = $1
+             ORDER BY updated_at DESC LIMIT $2`
+        : 'SELECT * FROM nexgile_records WHERE collection = $1 ORDER BY updated_at DESC LIMIT $2',
+      [coleccion, limite || 1000]
+    );
+    return r.rows.map((f) => this.filaRecord(f));
+  }
+  async getRecord(coleccion, id) {
+    const r = await this.pool.query('SELECT * FROM nexgile_records WHERE collection = $1 AND id = $2', [coleccion, id]);
+    return this.filaRecord(r.rows[0]);
+  }
+  async upsertRecord(coleccion, id, value, origen) {
+    const r = await this.pool.query(
+      `INSERT INTO nexgile_records (collection, id, value, origen)
+       VALUES ($1, $2, $3::jsonb, $4)
+       ON CONFLICT (collection, id) DO UPDATE
+         SET value = EXCLUDED.value,
+             updated_at = CASE
+               WHEN nexgile_records.value IS DISTINCT FROM EXCLUDED.value THEN now()
+               ELSE nexgile_records.updated_at END
+       RETURNING *`,
+      [coleccion, id, JSON.stringify(value), origen || '']
+    );
+    return this.filaRecord(r.rows[0]);
+  }
+  async listRecordsPorUsuario(coleccion, usuarioId) {
+    const r = await this.pool.query(
+      `SELECT * FROM nexgile_records
+        WHERE collection = $1 AND value -> 'vigia' ->> 'usuarioId' = $2
+        ORDER BY updated_at DESC`,
+      [coleccion, String(usuarioId)]
+    );
+    return r.rows.map((f) => this.filaRecord(f));
+  }
+  async buscarRecordPorCampo(coleccion, campo, valor) {
+    if (!/^[A-Za-z0-9_]+$/.test(String(campo))) return null;
+    const r = await this.pool.query(
+      'SELECT * FROM nexgile_records WHERE collection = $1 AND value ->> $2 = $3 LIMIT 1',
+      [coleccion, String(campo), String(valor)]
+    );
+    return this.filaRecord(r.rows[0]);
+  }
+  async contarRecords(coleccion, origen) {
+    const r = origen
+      ? await this.pool.query(
+          'SELECT COUNT(*)::int AS total, MAX(updated_at) AS ultima FROM nexgile_records WHERE collection = $1 AND origen = $2',
+          [coleccion, origen])
+      : await this.pool.query(
+          'SELECT COUNT(*)::int AS total, MAX(updated_at) AS ultima FROM nexgile_records WHERE collection = $1',
+          [coleccion]);
+    const fila = r.rows[0] || {};
+    return { total: numero(fila.total, 0), ultima: fila.ultima || '' };
+  }
+  async putFoto(foto) {
+    await this.pool.query(
+      `INSERT INTO vigia_fotos (id, usuario_id, obra_id, nombre, mime, datos, bytes, storage_path)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (id) DO UPDATE
+         SET usuario_id = EXCLUDED.usuario_id, obra_id = EXCLUDED.obra_id,
+             nombre = EXCLUDED.nombre, mime = EXCLUDED.mime,
+             datos = EXCLUDED.datos, bytes = EXCLUDED.bytes,
+             storage_path = EXCLUDED.storage_path`,
+      [foto.id, foto.usuarioId, foto.obraId || '', foto.nombre || '', foto.mime,
+       foto.buffer || Buffer.alloc(0), foto.bytes, foto.storagePath || '']
+    );
+    return { id: foto.id };
+  }
+  async getFoto(id) {
+    const r = await this.pool.query('SELECT * FROM vigia_fotos WHERE id = $1', [id]);
+    const f = r.rows[0];
+    if (!f) return null;
+    return {
+      id: f.id, usuarioId: f.usuario_id, obraId: f.obra_id, nombre: f.nombre,
+      mime: f.mime, bytes: f.bytes, buffer: f.datos,
+      storagePath: f.storage_path || ''
+    };
+  }
+  async contarFotos() {
+    const r = await this.pool.query('SELECT COUNT(*)::int AS total FROM vigia_fotos');
+    return numero(r.rows[0] && r.rows[0].total, 0);
+  }
+  async contarFotosUsuario(usuarioId) {
+    const r = await this.pool.query(
+      'SELECT COUNT(*)::int AS total FROM vigia_fotos WHERE usuario_id = $1',
+      [String(usuarioId)]);
+    return numero(r.rows[0] && r.rows[0].total, 0);
+  }
+  async existeFoto(id, usuarioId) {
+    const r = await this.pool.query(
+      'SELECT 1 FROM vigia_fotos WHERE id = $1 AND usuario_id = $2 LIMIT 1',
+      [String(id), String(usuarioId)]);
+    return r.rows.length > 0;
+  }
+  async listFotos() {
+    const r = await this.pool.query('SELECT * FROM vigia_fotos ORDER BY creado_en');
+    return r.rows.map((f) => ({
+      id: f.id, usuarioId: f.usuario_id, obraId: f.obra_id, nombre: f.nombre,
+      mime: f.mime, bytes: f.bytes, storagePath: f.storage_path || '',
+      datos: Buffer.isBuffer(f.datos) ? f.datos.toString('base64') : '',
+      creadoEn: f.creado_en
+    }));
+  }
+  async listEstados() {
+    const r = await this.pool.query('SELECT * FROM vigia_estados ORDER BY actualizado_en DESC');
+    return r.rows.map((f) => this.filaEstado(f));
+  }
+  async listAcciones(limite) {
+    const r = await this.pool.query(
+      'SELECT usuario_id, email, accion, creado_en FROM vigia_acciones ORDER BY id DESC LIMIT $1',
+      [limite || 5000]
+    );
+    return r.rows.map((f) => ({
+      usuarioId: f.usuario_id, email: f.email, accion: f.accion, creadoEn: f.creado_en
+    }));
+  }
+  async listColecciones() {
+    const r = await this.pool.query('SELECT DISTINCT collection FROM nexgile_records ORDER BY collection');
+    return r.rows.map((f) => f.collection);
+  }
+  async deleteRecord(coleccion, id) {
+    const r = await this.pool.query(
+      'DELETE FROM nexgile_records WHERE collection = $1 AND id = $2 RETURNING *', [coleccion, id]
+    );
+    return this.filaRecord(r.rows[0]);
+  }
+}
+
+/* ------------------- traduccion publica -> privada ------------------- */
+function proyectoDesdeObra(usuario, obra, entradas, clienteId) {
+  const coords = parseCoords(obra);
+  const fotos = Array.isArray(obra.fotos) ? obra.fotos : [];
+  const evidencias = Array.isArray(obra.evidencias) ? obra.evidencias : [];
+  const criticas = entradas.filter((e) => e && e.obra === obra.id && /cr[ií]tica/i.test(String(e.estado || ''))).length;
+  const proyecto = {
+    id: idCorto('P', usuario.id + ':' + obra.id),
+    name: texto(obra.name, 160) || 'Obra sin nombre',
+    client: texto(usuario.nombre || usuario.email, 160),
+    clientId: clienteId,
+    budget: parseMonto(obra.monto),
+    spent: 0,
+    progress: Math.max(0, Math.min(100, numero(obra.avance, 0))),
+    phase: texto(obra.sub, 120) || 'Obra',
+    region: texto(obra.zone, 120),
+    status: ESTADO_A_STATUS[obra.estado] || 'on-track',
+    manager: texto(obra.resp, 160),
+    team: 1,
+    start: texto(obra.cronoInicio, 10),
+    deadline: texto(obra.cronoEntrega, 10),
+    penaltyType: (obra.penalidadTipo === 'monto' || obra.penalidadTipo === 'porcentaje') ? obra.penalidadTipo : '',
+    penaltyValue: obra.penalidadValor === '' || obra.penalidadValor == null ? '' : Math.max(0, numero(obra.penalidadValor, 0)),
+    penaltyCap: obra.penalidadTope === '' || obra.penalidadTope == null ? '' : Math.max(0, Math.min(100, numero(obra.penalidadTope, 0))),
+    location: texto(obra.zone, 160),
+    published: !obra.archivada,
+    photoNote: fotos.length ? texto(fotos[0].name, 160) : '',
+    carbon: 0,
+    risks: criticas,
+    docs: evidencias.length + fotos.length,
+    vigia: {
+      usuarioId: usuario.id,
+      email: usuario.email || '',
+      obraId: String(obra.id),
+      code: texto(obra.code, 40),
+      coords: texto(obra.coords, 80),
+      fotos: fotos.map((f) => ({ id: String(f.id || ''), name: texto(f.name, 160), fecha: texto(f.fecha, 40), gps: f.gps || null }))
+    }
+  };
+  if (coords) { proyecto.lat = coords.lat; proyecto.lng = coords.lng; }
+  return proyecto;
+}
+
+async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
+  const obras = Array.isArray(estado.obras) ? estado.obras : [];
+  const entradas = Array.isArray(estado.entradas) ? estado.entradas : [];
+  const hoy = hoyISO();
+  const acceso = await accesoCliente(almacen, usuario, true);
+  const clienteId = acceso.clienteId;
+  const previoCliente = acceso.cliente;
+  const cliente = Object.assign({}, previoCliente || {}, {
+    id: clienteId,
+    name: texto(usuario.nombre || usuario.email, 160),
+    email: texto(usuario.email, 200),
+    plan: acceso.nivel === 'basico' || acceso.enPrueba ? acceso.plan : (previoCliente.plan || acceso.plan),
+    start: (previoCliente && previoCliente.start) || (acceso.prueba && acceso.prueba.inicio) || hoy,
+    expiry: acceso.vencimiento || sumarUnMes(hoy),
+    status: acceso.suspendido ? acceso.estado : 'Activo',
+    vigia: { usuarioId: usuario.id, obras: obras.length, ultimaSync: ahora() }
+  });
+  if (acceso.prueba && esPlanGratis(previoCliente)) {
+    cliente.prueba = {
+      inicio: acceso.prueba.inicio, hasta: acceso.prueba.pruebaHasta, mesesGratis: 1
+    };
+  }
+  await almacen.upsertRecord('nexgile_clients', clienteId, cliente, 'publica');
+
+  const vigentes = { nexgile_projects: new Set(), nexgile_documents: new Set(), nexgile_tasks: new Set(), nexgile_gps: new Set() };
+  const proyectoPorObra = {};
+
+  for (const obra of obras) {
+    if (!esObjeto(obra) || !obra.id) continue;
+    const proyecto = proyectoDesdeObra(usuario, obra, entradas, clienteId);
+    proyectoPorObra[obra.id] = proyecto;
+    vigentes.nexgile_projects.add(proyecto.id);
+    const previo = await almacen.getRecord('nexgile_projects', proyecto.id);
+    if (previo && esObjeto(previo.value)) {
+      // Lo que el administrador ajusto en la privada no se pisa con cada sync:
+      // gastado, fecha limite, equipo y fase editada se conservan.
+      proyecto.spent = numero(previo.value.spent, 0);
+      proyecto.deadline = texto(previo.value.deadline, 20);
+      proyecto.start = texto(previo.value.start, 20);
+      proyecto.team = numero(previo.value.team, 1) || 1;
+      if (previo.value.phase && previo.value.phase !== 'Obra' && !obra.sub) proyecto.phase = previo.value.phase;
+    }
+    await almacen.upsertRecord('nexgile_projects', proyecto.id, proyecto, 'publica');
+
+    const coords = parseCoords(obra);
+    if (coords) {
+      const gpsId = idCorto('GPS', usuario.id + ':' + obra.id);
+      vigentes.nexgile_gps.add(gpsId);
+      await almacen.upsertRecord('nexgile_gps', gpsId, {
+        id: gpsId, project: proyecto.id, projectName: proyecto.name,
+        lat: coords.lat, lng: coords.lng, accuracy: null,
+        address: texto(obra.zone, 200), by: texto(usuario.email || usuario.nombre, 200),
+        time: ahoraCorta(), source: 'VIGIA publica',
+        vigia: { usuarioId: usuario.id, obraId: String(obra.id) }
+      }, 'publica');
+    }
+
+    /* Adjunto de un item de modulo, venga como objeto, foto o texto. */
+    const archivoDeItem = (x) => {
+      const adjunto = esObjeto(x.adjunto) ? x.adjunto : (esObjeto(x.foto) ? x.foto : null);
+      const candidatos = adjunto ? [adjunto.datos, adjunto.src, adjunto.url]
+        : [typeof x.adjunto === 'string' ? x.adjunto : '',
+           typeof x.foto === 'string' ? x.foto : '', x.datos, x.src];
+      const src = candidatos.map((c) => srcArchivoValida(c)).find(Boolean) || '';
+      const nombre = texto((adjunto && (adjunto.nombre || adjunto.name)) || x.archivoNombre || '', 200);
+      return {
+        src, nombre,
+        formato: texto(adjunto && adjunto.formato, 20).toUpperCase() || formatoDesdeSrc(src, nombre),
+        archivoId: texto((adjunto && (adjunto.archivoId || adjunto.fotoId)) || x.archivoId || x.fotoId || idDesdeSrcArchivo(src), 80),
+        fotoId: texto((adjunto && (adjunto.fotoId || adjunto.archivoId)) || x.fotoId || x.archivoId || idDesdeSrcArchivo(src), 80),
+        bytes: numero((adjunto && adjunto.bytes) || x.bytes, 0),
+        mime: texto((adjunto && (adjunto.mime || adjunto.tipo)) || x.mime, 80)
+      };
+    };
+    const documentos = [];
+    (Array.isArray(obra.evidencias) ? obra.evidencias : []).forEach((x) => {
+      if (!esObjeto(x)) return;
+      if (String(x.id || '').startsWith('adm-')) return; // ya existe como documento de la privada
+      const adjunto = esObjeto(x.adjunto) ? x.adjunto : {};
+      const fotoObra = x.fotoId
+        ? (Array.isArray(obra.fotos) ? obra.fotos : []).find((f) => esObjeto(f) && String(f.id) === String(x.fotoId))
+        : null;
+      const src = srcArchivoValida(adjunto.datos || (fotoObra && fotoObra.src) || '');
+      const nombreArchivo = texto(adjunto.nombre || (fotoObra && fotoObra.name), 200);
+      const formato = texto(adjunto.formato || (fotoObra && fotoObra.formato), 20).toUpperCase() ||
+        formatoDesdeSrc(src, nombreArchivo);
+      documentos.push({
+        semilla: 'evidencia:' + (x.id || x.texto || ''), itemId: texto(x.id, 80),
+        name: texto(x.texto, 200) || nombreArchivo || 'Evidencia',
+        type: 'Evidencia', status: texto(x.estado, 60) || 'Pendiente',
+        date: texto(x.fecha, 20).slice(0, 10) || hoy,
+        notes: texto([x.texto, nombreArchivo ? 'Adjunto: ' + nombreArchivo : ''].filter(Boolean).join('\n'), 1000),
+        size: tamanoArchivo(src, adjunto.bytes || (fotoObra && fotoObra.bytes)),
+        formato, src,
+        archivoId: texto(adjunto.archivoId || adjunto.fotoId || (fotoObra && (fotoObra.archivoId || fotoObra.fotoId)) || idDesdeSrcArchivo(src), 80),
+        fotoId: texto(adjunto.fotoId || adjunto.archivoId || (fotoObra && (fotoObra.fotoId || fotoObra.archivoId)) || idDesdeSrcArchivo(src), 80),
+        bytes: numero(adjunto.bytes || (fotoObra && fotoObra.bytes), 0),
+        mime: texto(adjunto.mime || adjunto.tipo || (fotoObra && fotoObra.mime), 80),
+        archivoNombre: nombreArchivo
+      });
+    });
+    (Array.isArray(obra.seguridad) ? obra.seguridad : []).forEach((x) => {
+      if (!esObjeto(x)) return;
+      if (String(x.id || '').startsWith('adm-')) return; // ya existe como documento de la privada
+      const adjunto = esObjeto(x.adjunto) ? x.adjunto : {};
+      const fotoObra = x.fotoId
+        ? (Array.isArray(obra.fotos) ? obra.fotos : []).find((f) => esObjeto(f) && String(f.id) === String(x.fotoId))
+        : null;
+      const src = srcArchivoValida(adjunto.datos || (fotoObra && fotoObra.src) || '');
+      const nombreArchivo = texto(adjunto.nombre || (fotoObra && fotoObra.name), 200);
+      const formato = texto(adjunto.formato || (fotoObra && fotoObra.formato), 20).toUpperCase() ||
+        formatoDesdeSrc(src, nombreArchivo);
+      const detalle = [
+        x.descripcion || '',
+        x.calle ? 'Calle o tramo: ' + x.calle : '',
+        nombreArchivo ? 'Adjunto: ' + nombreArchivo : ''
+      ].filter(Boolean).join('\n');
+      documentos.push({
+        semilla: 'seguridad:' + (x.id || x.descripcion || ''), itemId: texto(x.id, 80),
+        name: texto((x.tipo || 'Área segura') + (x.calle ? ' en ' + x.calle : ''), 200),
+        type: 'Seguridad', status: texto(x.estado, 60) || 'Activo',
+        date: texto(x.fecha, 20).slice(0, 10) || hoy,
+        notes: texto(detalle, 1000),
+        size: tamanoArchivo(src, adjunto.bytes || (fotoObra && fotoObra.bytes)),
+        formato, src,
+        archivoId: texto(adjunto.archivoId || adjunto.fotoId || (fotoObra && (fotoObra.archivoId || fotoObra.fotoId)) || idDesdeSrcArchivo(src), 80),
+        fotoId: texto(adjunto.fotoId || adjunto.archivoId || (fotoObra && (fotoObra.fotoId || fotoObra.archivoId)) || idDesdeSrcArchivo(src), 80),
+        bytes: numero(adjunto.bytes || (fotoObra && fotoObra.bytes), 0),
+        mime: texto(adjunto.mime || adjunto.tipo || (fotoObra && fotoObra.mime), 80),
+        archivoNombre: nombreArchivo,
+        tipoSeguridad: texto(x.tipo, 80), calle: texto(x.calle, 200),
+        descripcionSeguridad: texto(x.descripcion, 1000)
+      });
+    });
+    (Array.isArray(obra.notas) ? obra.notas : []).forEach((x) => {
+      if (!esObjeto(x)) return;
+      const archivo = archivoDeItem(x);
+      documentos.push({
+        semilla: 'nota:' + (x.id || x.texto || ''), itemId: texto(x.id, 80),
+        name: texto(x.texto, 200) || 'Nota', type: 'Nota', status: 'Pendiente',
+        date: texto(x.fecha, 20).slice(0, 10) || hoy,
+        notes: texto([x.texto || '', archivo.nombre ? 'Adjunto: ' + archivo.nombre : ''].filter(Boolean).join('\n'), 1000),
+        size: tamanoArchivo(archivo.src, archivo.bytes), formato: archivo.formato,
+        src: archivo.src, archivoId: archivo.archivoId, fotoId: archivo.fotoId,
+        bytes: archivo.bytes, mime: archivo.mime, archivoNombre: archivo.nombre
+      });
+    });
+    (Array.isArray(obra.incidencias) ? obra.incidencias : []).forEach((x) => {
+      if (!esObjeto(x)) return;
+      if (String(x.id || '').startsWith('adm-')) return; // ya existe como documento de la privada
+      const cerrada = /cerrad/i.test(String(x.estado || ''));
+      const severidad = texto(x.severidad, 40) || 'Media';
+      const foto = esObjeto(x.foto) ? x.foto : {};
+      const src = srcFotoValida(foto.datos);
+      const formato = texto(foto.formato, 20).toUpperCase() ||
+        (src.startsWith('data:image/') ? texto(src.slice(11, src.indexOf(';')), 20).toUpperCase().replace('JPEG', 'JPG') : '');
+      const detalle = [
+        x.descripcion || x.texto || '',
+        x.ubicacion ? 'Ubicación: ' + x.ubicacion : '',
+        x.elementoNombre ? 'Elemento: ' + x.elementoNombre : '',
+        x.responsable ? 'Responsable: ' + x.responsable : '',
+        x.plazo ? 'Plazo: ' + x.plazo : '',
+        x.personas ? 'Personas afectadas: ' + x.personas : '',
+        x.lesiones ? 'Hubo lesiones' : '',
+        cerrada && x.cierre ? 'Cierre: ' + [x.cierre.fecha, x.cierre.nota, x.cierre.firmadoPor].filter(Boolean).join(' · ') : ''
+      ].filter(Boolean).join('\n');
+      documentos.push({
+        semilla: 'incidencia:' + (x.id || x.descripcion || ''), itemId: texto(x.id, 80),
+        name: texto((x.tipo ? x.tipo + ': ' : '') + (x.descripcion || x.texto || 'Incidencia'), 200),
+        type: 'Incidencia', status: cerrada ? 'Cerrada' : severidad,
+        date: texto(x.fecha, 20).slice(0, 10) || hoy, notes: texto(detalle, 1500),
+        size: tamanoFoto(src, foto.bytes),
+        formato, src, severidad, tipoIncidencia: texto(x.tipo, 80),
+        archivoId: texto(foto.archivoId || foto.fotoId || idDesdeSrcArchivo(src), 80),
+        fotoId: texto(foto.fotoId || foto.archivoId || idDesdeSrcArchivo(src), 80),
+        bytes: numero(foto.bytes, 0), mime: texto(foto.mime || foto.tipo, 80),
+        archivoNombre: texto(foto.nombre, 200),
+        ubicacion: texto(x.ubicacion, 200), responsable: texto(x.responsable, 160),
+        plazo: texto(x.plazo, 20), personas: numero(x.personas, 0),
+        lesiones: !!x.lesiones, estadoIncidencia: cerrada ? 'Cerrada' : 'Abierta',
+        cierre: esObjeto(x.cierre) ? x.cierre : null
+      });
+    });
+    (Array.isArray(obra.fotos) ? obra.fotos : []).forEach((f) => {
+      if (!esObjeto(f)) return;
+      // La foto llega como URL corta /api/fotos/... para verla y descargarla
+      // en el admin sin cargar el binario dentro del documento.
+      const src = srcFotoValida(f.src);
+      const formato = texto(f.formato, 20).toUpperCase() ||
+        (src.startsWith('data:image/')
+          ? texto(src.slice(11, src.indexOf(';')), 20).toUpperCase().replace('JPEG', 'JPG')
+          : texto(String(f.name || '').split('.').pop(), 10).toUpperCase());
+      documentos.push({
+        semilla: 'foto:' + (f.id || f.name || ''), itemId: texto(f.id, 80),
+        name: texto(f.name, 200) || 'Foto de obra', type: 'Foto', status: 'Recibida',
+        date: texto(f.fecha, 20).slice(0, 10) || hoy,
+        size: tamanoFoto(src, f.bytes),
+        formato: formato || 'JPG', src,
+        archivoId: texto(f.archivoId || f.fotoId || idDesdeSrcArchivo(src), 80),
+        fotoId: texto(f.fotoId || f.archivoId || idDesdeSrcArchivo(src), 80),
+        bytes: numero(f.bytes, 0), mime: texto(f.mime, 80),
+        archivoNombre: texto(f.name, 200),
+        notes: 'Foto subida desde el area publica' + (formato ? ' · Formato ' + formato : '') + '.'
+      });
+    });
+    // Control de cada obra: equipos, herramientas y almacen tambien llegan
+    // al admin como documentos de control de la obra.
+    const controles = [
+      ['equipos', 'Equipo', (x) => [x.nombre, x.rol, x.turno].filter(Boolean).join(' · ')],
+      ['herramientas', 'Herramienta', (x) => [x.nombre, x.cant ? 'x' + x.cant : '', x.estado].filter(Boolean).join(' · ')],
+      ['almacen', 'Almacén', (x) => [x.material, x.cant != null ? x.cant + ' ' + (x.unidad || '') : ''].filter(Boolean).join(' · ')]
+    ];
+    controles.forEach(([clave, tipo, describir]) => {
+      (Array.isArray(obra[clave]) ? obra[clave] : []).forEach((x) => {
+        if (!esObjeto(x)) return;
+        const detalle = describir(x);
+        if (!detalle) return;
+        const archivo = archivoDeItem(x);
+        documentos.push({
+          semilla: clave + ':' + (x.id || detalle), itemId: texto(x.id, 80),
+          name: texto(detalle, 200), type: tipo,
+          status: texto(x.estado || x.severidad, 60) || 'Recibido',
+          date: texto(x.fecha, 20).slice(0, 10) || hoy,
+          notes: texto([detalle, archivo.nombre ? 'Adjunto: ' + archivo.nombre : ''].filter(Boolean).join('\n'), 1000),
+          size: tamanoArchivo(archivo.src, archivo.bytes), formato: archivo.formato,
+          src: archivo.src, archivoId: archivo.archivoId, fotoId: archivo.fotoId,
+          bytes: archivo.bytes, mime: archivo.mime, archivoNombre: archivo.nombre
+        });
+      });
+    });
+    /* Modulos que antes no llegaban al admin: planos, visitas, ensayos,
+       asistencia y vencimientos, con su adjunto ya como URL corta. */
+    const modulosObra = [
+      ['planos', 'Plano',
+        (x) => texto(x.nombre || x.titulo || x.tipo, 200) || 'Plano',
+        (x) => [x.revision ? 'Revisión ' + x.revision : '', x.descripcion || x.nota || ''].filter(Boolean).join('\n'),
+        (x) => texto(x.estado, 60) || 'Vigente'],
+      ['visitas', 'Visita',
+        (x) => texto(x.visitante || x.resp || x.responsable, 200) || 'Visita',
+        (x) => texto(x.observacion || x.texto || x.descripcion || x.respuesta, 1000),
+        (x) => texto(x.estado, 60) || 'Registrada'],
+      ['ensayos', 'Ensayo',
+        (x) => texto(x.tipo, 200) || 'Ensayo',
+        (x) => [x.muestra ? 'Muestra ' + x.muestra : '',
+          x.valor != null && x.valor !== '' ? 'Obtenido ' + x.valor : '',
+          x.resp ? 'Responsable: ' + x.resp : '', x.descripcion || x.nota || ''].filter(Boolean).join('\n'),
+        (x) => texto(x.estado, 60) || (x.cumple ? 'Cumple' : 'No cumple')],
+      ['asistencia', 'Asistencia',
+        (x) => texto(x.persona || x.nombre, 200) || 'Personal',
+        (x) => [x.cuadrilla ? 'Cuadrilla: ' + x.cuadrilla : '',
+          x.entrada ? 'Entrada ' + x.entrada : '', x.salida ? 'Salida ' + x.salida : ''].filter(Boolean).join('\n'),
+        (x) => texto(x.estado, 60) || 'Registrada'],
+      ['vencimientos', 'Vencimiento',
+        (x) => texto(x.nombre || x.tipo, 200) || 'Vencimiento',
+        (x) => [x.tipo && x.nombre ? x.tipo : '', x.descripcion || x.nota || ''].filter(Boolean).join('\n'),
+        (x) => texto(x.estado, 60) || 'Pendiente']
+    ];
+    modulosObra.forEach(([clave, tipo, nombrar, describir, estadoDe]) => {
+      (Array.isArray(obra[clave]) ? obra[clave] : []).forEach((x) => {
+        if (!esObjeto(x)) return;
+        if (String(x.id || '').startsWith('adm-')) return; // ya existe como documento de la privada
+        const archivo = archivoDeItem(x);
+        const nombre = nombrar(x);
+        const detalle = describir(x);
+        documentos.push({
+          semilla: clave + ':' + (x.id || nombre), itemId: texto(x.id, 80),
+          name: nombre, type: tipo, status: estadoDe(x),
+          date: texto(x.fecha, 20).slice(0, 10) || hoy,
+          notes: texto([detalle, archivo.nombre ? 'Adjunto: ' + archivo.nombre : ''].filter(Boolean).join('\n'), 1000),
+          size: tamanoArchivo(archivo.src, archivo.bytes), formato: archivo.formato,
+          src: archivo.src, archivoId: archivo.archivoId, fotoId: archivo.fotoId,
+          bytes: archivo.bytes, mime: archivo.mime, archivoNombre: archivo.nombre
+        });
+      });
+    });
+    documentos.forEach((doc) => {
+      doc.docId = idCorto('D', usuario.id + ':' + obra.id + ':' + doc.semilla);
+      vigentes.nexgile_documents.add(doc.docId);
+    });
+    await enLotes(documentos, 8, async (doc) => {
+      const docId = doc.docId;
+      const previoDoc = await almacen.getRecord('nexgile_documents', docId);
+      await almacen.upsertRecord('nexgile_documents', docId, {
+        id: docId, name: doc.name, project: proyecto.id, type: doc.type,
+        size: doc.size || '—', formato: doc.formato || '', src: doc.src || '',
+        by: texto(usuario.email || usuario.nombre, 200),
+        status: (previoDoc && previoDoc.value && ['Nota','Foto','Equipo','Herramienta','Almacén','Plano','Visita','Ensayo','Asistencia','Vencimiento'].includes(doc.type) && previoDoc.value.status) ? previoDoc.value.status : doc.status,
+        date: doc.date, notes: doc.notes, isPublic: true,
+        archivoId: doc.archivoId || doc.fotoId || '', fotoId: doc.fotoId || doc.archivoId || '',
+        bytes: doc.bytes || 0, mime: doc.mime || '', archivoNombre: doc.archivoNombre || '',
+        reviewer: (previoDoc && previoDoc.value && previoDoc.value.reviewer) || '',
+        severidad: doc.severidad || '', tipoIncidencia: doc.tipoIncidencia || '',
+        ubicacion: doc.ubicacion || '', responsable: doc.responsable || '',
+        plazo: doc.plazo || '', personas: doc.personas || 0,
+        lesiones: !!doc.lesiones, estadoIncidencia: doc.estadoIncidencia || '',
+        cierre: doc.cierre || null,
+        tipoSeguridad: doc.tipoSeguridad || '', calle: doc.calle || '',
+        descripcionSeguridad: doc.descripcionSeguridad || '',
+        vigia: { usuarioId: usuario.id, obraId: String(obra.id), itemId: doc.itemId || '' }
+      }, 'publica');
+    });
+  }
+
+  const entradasValidas = entradas
+    .filter((entrada) => esObjeto(entrada) && entrada.id && !String(entrada.id).startsWith('adm-'))
+    .map((entrada) => ({ entrada, tareaId: idCorto('T', usuario.id + ':entrada:' + entrada.id) }));
+  entradasValidas.forEach((item) => vigentes.nexgile_tasks.add(item.tareaId));
+  await enLotes(entradasValidas, 8, async (item) => {
+    const entrada = item.entrada;
+    const proyecto = proyectoPorObra[entrada.obra];
+    const tareaId = item.tareaId;
+    await almacen.upsertRecord('nexgile_tasks', tareaId, {
+      id: tareaId,
+      project: proyecto ? proyecto.id : '',
+      title: texto((entrada.tipo ? entrada.tipo + ': ' : '') + (entrada.act || ''), 300) || 'Entrada de bitacora',
+      start: texto(entrada.fecha, 20).slice(0, 10) || hoy,
+      deadline: texto(entrada.fecha, 20).slice(0, 10) || hoy,
+      progress: /aprobado/i.test(String(entrada.estado || '')) ? 100 : 0,
+      assignee: texto(entrada.resp, 160),
+      durationDays: 1,
+      status: texto(entrada.estado, 60) || 'Pendiente',
+      firmaImagen: srcArchivoValida(entrada.firmaImagen),
+      firmaArchivoId: texto(entrada.firmaArchivoId || idDesdeSrcArchivo(entrada.firmaImagen), 80),
+      vigia: { usuarioId: usuario.id, obraId: String(entrada.obra || ''), entradaId: String(entrada.id) }
+    }, 'publica');
+  });
+
+  const entradasConAdjunto = entradasValidas.filter(({ entrada }) =>
+    esObjeto(entrada.adjunto) && srcArchivoValida(entrada.adjunto.datos));
+  entradasConAdjunto.forEach(({ entrada }) => {
+    vigentes.nexgile_documents.add(idCorto('D', usuario.id + ':entrada-adjunto:' + entrada.id));
+  });
+  await enLotes(entradasConAdjunto, 8, async ({ entrada }) => {
+    const adjunto = entrada.adjunto;
+    const src = srcArchivoValida(adjunto.datos);
+    const proyecto = proyectoPorObra[entrada.obra];
+    const docId = idCorto('D', usuario.id + ':entrada-adjunto:' + entrada.id);
+    const previoDoc = await almacen.getRecord('nexgile_documents', docId);
+    await almacen.upsertRecord('nexgile_documents', docId, {
+      id: docId,
+      name: texto(adjunto.nombre, 200) || 'Adjunto de bitácora',
+      project: proyecto ? proyecto.id : '', type: 'Evidencia',
+      size: tamanoArchivo(src, adjunto.bytes),
+      formato: texto(adjunto.formato, 20).toUpperCase() || formatoDesdeSrc(src, adjunto.nombre),
+      src, by: texto(usuario.email || usuario.nombre, 200),
+      status: (previoDoc && previoDoc.value && previoDoc.value.status) || texto(entrada.estado, 60) || 'Pendiente',
+      date: texto(entrada.fecha, 20).slice(0, 10) || hoy,
+      notes: texto(entrada.act, 1000), isPublic: true,
+      archivoId: texto(adjunto.archivoId || adjunto.fotoId || idDesdeSrcArchivo(src), 80),
+      fotoId: texto(adjunto.fotoId || adjunto.archivoId || idDesdeSrcArchivo(src), 80),
+      bytes: numero(adjunto.bytes, 0), mime: texto(adjunto.mime || adjunto.tipo, 80),
+      archivoNombre: texto(adjunto.nombre, 200),
+      vigia: { usuarioId: usuario.id, obraId: String(entrada.obra || ''), itemId: String(entrada.id) }
+    }, 'publica');
+  });
+
+  // Limpieza: lo que el cliente borro en la publica desaparece de la privada,
+  // pero solo registros que nacieron de este mismo cliente.
+  for (const coleccion of Object.keys(vigentes)) {
+    const existentes = almacen.listRecordsPorUsuario
+      ? await almacen.listRecordsPorUsuario(coleccion, usuario.id)
+      : (await almacen.listRecords(coleccion, 5000)).filter((registro) => {
+          const v = registro.value && registro.value.vigia;
+          return v && String(v.usuarioId) === String(usuario.id);
+        });
+    const sobrantes = existentes.filter((registro) => !vigentes[coleccion].has(registro.id));
+    await enLotes(sobrantes, 8, async (registro) => {
+      await almacen.deleteRecord(coleccion, registro.id);
+    });
+  }
+  return { clienteId, proyectos: vigentes.nexgile_projects.size };
+}
+
+/* ------------------- traduccion privada -> publica ------------------- */
+async function sincronizarPrivadaAPublica(almacen, coleccion, accion, registroPrevio, valor) {
+  if (coleccion === 'nexgile_projects') {
+    const referencia = (valor && valor.vigia) || (registroPrevio && registroPrevio.value && registroPrevio.value.vigia);
+    if (!referencia || !referencia.usuarioId || !referencia.obraId) return;
+    await almacen.tocarEstado(referencia.usuarioId, (estado) => {
+      const obra = (estado.obras || []).find((o) => String(o.id) === String(referencia.obraId));
+      if (!obra) return false;
+      if (accion === 'delete') { obra.archivada = true; return true; }
+      if (valor.name) obra.name = texto(valor.name, 160);
+      if (valor.progress != null) obra.avance = Math.max(0, Math.min(100, numero(valor.progress, obra.avance || 0)));
+      if (valor.budget != null && numero(valor.budget, 0) > 0) obra.monto = String(numero(valor.budget, 0));
+      if (valor.manager != null) obra.resp = texto(valor.manager, 160);
+      if (valor.region) obra.zone = texto(valor.region, 160);
+      if (valor.status && STATUS_A_ESTADO[valor.status]) obra.estado = STATUS_A_ESTADO[valor.status];
+      if (valor.published != null) obra.archivada = valor.published === false;
+      if (valor.start != null) obra.cronoInicio = texto(valor.start, 10);
+      if (valor.deadline != null) obra.cronoEntrega = texto(valor.deadline, 10);
+      if (valor.penaltyType != null) {
+        obra.penalidadTipo = (valor.penaltyType === 'monto' || valor.penaltyType === 'porcentaje') ? valor.penaltyType : '';
+      }
+      if (valor.penaltyValue != null) {
+        obra.penalidadValor = valor.penaltyValue === '' ? '' : Math.max(0, numero(valor.penaltyValue, 0));
+      }
+      if (valor.penaltyCap != null) {
+        obra.penalidadTope = valor.penaltyCap === '' ? '' : Math.max(0, Math.min(100, numero(valor.penaltyCap, 0)));
+      }
+      if (typeof valor.lat === 'number' && typeof valor.lng === 'number') {
+        obra.coords = valor.lat.toFixed(6) + ', ' + valor.lng.toFixed(6);
+      }
+      return true;
+    });
+    return;
+  }
+  const valorFinal = esObjeto(valor) ? valor : (registroPrevio && registroPrevio.value);
+  if (!esObjeto(valorFinal) || !valorFinal.project) return;
+  const proyecto = await almacen.getRecord('nexgile_projects', String(valorFinal.project));
+  const referencia = (valorFinal.vigia && valorFinal.vigia.usuarioId ? valorFinal.vigia : null) ||
+    (proyecto && proyecto.value && proyecto.value.vigia);
+  if (!referencia || !referencia.usuarioId || !referencia.obraId) return;
+  const idAdm = 'adm-' + String(valorFinal.id || hash(JSON.stringify(valorFinal)).slice(0, 10));
+  if (coleccion === 'nexgile_documents') {
+    await almacen.tocarEstado(referencia.usuarioId, (estado) => {
+      const obra = (estado.obras || []).find((o) => String(o.id) === String(referencia.obraId));
+      if (!obra) return false;
+      const itemId = valorFinal.vigia && valorFinal.vigia.itemId ? String(valorFinal.vigia.itemId) : '';
+      const listas = ['evidencias', 'seguridad', 'notas', 'incidencias', 'fotos',
+        'planos', 'visitas', 'ensayos', 'asistencia', 'vencimientos',
+        'equipos', 'herramientas', 'almacen'];
+      let listaNombre = null, indice = -1;
+      for (const nombre of listas) {
+        if (!Array.isArray(obra[nombre])) continue;
+        indice = obra[nombre].findIndex((x) => x && (String(x.id) === idAdm || (itemId && String(x.id) === itemId)));
+        if (indice >= 0) { listaNombre = nombre; break; }
+      }
+      if (accion === 'delete') {
+        if (!listaNombre) return false;
+        obra[listaNombre].splice(indice, 1);
+        return true;
+      }
+      const textoDoc = texto([valorFinal.name, valorFinal.notes].filter(Boolean).join(' — '), 1000);
+      const srcDoc = srcArchivoValida(valorFinal.src);
+      const adjuntoDoc = srcDoc ? {
+        nombre: texto(valorFinal.archivoNombre || valorFinal.name, 200) || 'Adjunto',
+        tipo: texto(valorFinal.mime, 80) || (valorFinal.formato === 'PDF' ? 'application/pdf' : ''),
+        datos: srcDoc,
+        archivoId: texto(valorFinal.archivoId || valorFinal.fotoId || idDesdeSrcArchivo(srcDoc), 80),
+        fotoId: texto(valorFinal.fotoId || valorFinal.archivoId || idDesdeSrcArchivo(srcDoc), 80),
+        bytes: numero(valorFinal.bytes, 0),
+        formato: texto(valorFinal.formato, 20).toUpperCase() || formatoDesdeSrc(srcDoc, valorFinal.name),
+        mime: texto(valorFinal.mime, 80)
+      } : null;
+      if (listaNombre) {
+        const item = obra[listaNombre][indice];
+        if (listaNombre === 'fotos') {
+          if (valorFinal.name) item.name = texto(valorFinal.name, 200);
+          if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
+          const srcFotoDoc = (srcDoc && valorFinal.formato !== 'PDF' && valorFinal.mime !== 'application/pdf') ? srcDoc : '';
+          if (srcFotoDoc) item.src = srcFotoDoc;
+        } else if (listaNombre === 'incidencias') {
+          if (/aprob|cerrad/i.test(String(valorFinal.status || ''))) {
+            item.estado = 'Cerrada';
+            item.cierre = item.cierre || { fecha: ahora().slice(0, 10), nota: 'Cerrada desde VIGIA ADMIN', firmadoPor: 'Administrador' };
+          } else {
+            item.estado = 'Abierta';
+            if (/alta|media|baja/i.test(String(valorFinal.status || ''))) item.severidad = texto(valorFinal.status, 40);
+          }
+          if (adjuntoDoc) item.foto = adjuntoDoc;
+        } else if (listaNombre === 'seguridad') {
+          item.estado = texto(valorFinal.status, 60) || item.estado || 'Activo';
+          if (valorFinal.tipoSeguridad) item.tipo = texto(valorFinal.tipoSeguridad, 80);
+          if (valorFinal.calle) item.calle = texto(valorFinal.calle, 200);
+          if (valorFinal.descripcionSeguridad) item.descripcion = texto(valorFinal.descripcionSeguridad, 1000);
+          if (adjuntoDoc) item.adjunto = adjuntoDoc;
+          if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
+        } else if (['planos', 'visitas', 'ensayos', 'asistencia', 'vencimientos',
+                    'equipos', 'herramientas', 'almacen'].includes(listaNombre)) {
+          /* Solo estado, fecha y adjunto: el nombre y el detalle propios
+             del modulo no se pisan con el name/notes del documento. */
+          if (esObjeto(item)) {
+            item.estado = texto(valorFinal.status, 60) || item.estado || 'Pendiente';
+            if (adjuntoDoc) item.adjunto = adjuntoDoc;
+            if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
+          }
+        } else {
+          if (textoDoc) item.texto = textoDoc;
+          if (adjuntoDoc) item.adjunto = adjuntoDoc;
+          item.estado = texto(valorFinal.status, 60) || item.estado || 'Pendiente';
+          if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
+        }
+        return true;
+      }
+      if (itemId) return false; // nacio en la publica y ya no existe alli
+      if (valorFinal.type === 'Seguridad') {
+        if (!Array.isArray(obra.seguridad)) obra.seguridad = [];
+        obra.seguridad.push({
+          id: idAdm, tipo: texto(valorFinal.tipoSeguridad, 80) || 'Área segura',
+          estado: texto(valorFinal.status, 60) || 'Activo',
+          calle: texto(valorFinal.calle, 200),
+          descripcion: texto(valorFinal.descripcionSeguridad || valorFinal.notes || valorFinal.name, 1000),
+          fecha: texto(valorFinal.date, 20).slice(0, 10) || ahora().slice(0, 10),
+          adjunto: adjuntoDoc
+        });
+        return true;
+      }
+      if (!Array.isArray(obra.evidencias)) obra.evidencias = [];
+      obra.evidencias.push({
+        id: idAdm, texto: textoDoc,
+        estado: texto(valorFinal.status, 60) || 'Pendiente',
+        fecha: texto(valorFinal.date, 20).slice(0, 10) || ahora().slice(0, 10),
+        adjunto: adjuntoDoc
+      });
+      return true;
+    });
+  }
+  if (coleccion === 'nexgile_tasks') {
+    await almacen.tocarEstado(referencia.usuarioId, (estado) => {
+      if (!Array.isArray(estado.entradas)) estado.entradas = [];
+      const entradaId = valorFinal.vigia && valorFinal.vigia.entradaId ? String(valorFinal.vigia.entradaId) : '';
+      const indice = estado.entradas.findIndex((x) => x && (String(x.id) === idAdm || (entradaId && String(x.id) === entradaId)));
+      if (accion === 'delete') {
+        if (indice < 0) return false;
+        estado.entradas.splice(indice, 1);
+        return true;
+      }
+      const datosEntrada = {
+        fecha: texto(valorFinal.start || valorFinal.deadline, 20).slice(0, 10) || ahora().slice(0, 10),
+        tipo: 'ACTA', act: texto(valorFinal.title, 500),
+        resp: texto(valorFinal.assignee, 160), obra: String(referencia.obraId),
+        estado: texto(valorFinal.status, 60) || (numero(valorFinal.progress, 0) >= 100 ? 'Aprobado' : 'Pendiente')
+      };
+      if (indice >= 0) { Object.assign(estado.entradas[indice], datosEntrada); return true; }
+      if (entradaId) return false;
+      estado.entradas.push(Object.assign({ id: idAdm }, datosEntrada));
+      return true;
+    });
+  }
+}
+/* ------------------------------ seguridad ------------------------------ */
+function pedirJson(url, headers, opciones) {
+  const opts = opciones || {};
+  const cuerpo = opts.bodyCrudo != null ? String(opts.bodyCrudo)
+    : (opts.body == null ? null : JSON.stringify(opts.body));
+  const cabeceras = Object.assign({}, headers || {});
+  if (cuerpo) {
+    cabeceras['Content-Type'] = opts.contentType || 'application/json';
+    cabeceras['Content-Length'] = Buffer.byteLength(cuerpo);
+  }
+  const transporte = String(url).startsWith('http://') ? http : https;
+  return new Promise((resolve, reject) => {
+    const req = transporte.request(url, {
+      method: opts.method || 'GET', headers: cabeceras, timeout: opts.timeout || 8000
+    }, (res) => {
+      let cuerpo = '';
+      res.on('data', (c) => { cuerpo += c; if (cuerpo.length > 1024 * 1024) req.destroy(); });
+      res.on('end', () => {
+        let datos = null;
+        try { datos = JSON.parse(cuerpo); } catch (e) { /* respuesta no JSON */ }
+        resolve({ status: res.statusCode, datos });
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+    if (cuerpo) req.write(cuerpo);
+    req.end();
+  });
+}
+
+function pedirBinario(url, headers, opciones) {
+  const opts = opciones || {};
+  const cuerpo = opts.body == null ? null
+    : (Buffer.isBuffer(opts.body) ? opts.body : Buffer.from(String(opts.body), 'utf8'));
+  const cabeceras = Object.assign({}, headers || {});
+  if (cuerpo) {
+    cabeceras['Content-Type'] = opts.contentType || 'application/octet-stream';
+    cabeceras['Content-Length'] = cuerpo.length;
+  }
+  const transporte = String(url).startsWith('http://') ? http : https;
+  return new Promise((resolve, reject) => {
+    const req = transporte.request(url, {
+      method: opts.method || 'GET', headers: cabeceras, timeout: 15000
+    }, (res) => {
+      const partes = [];
+      let total = 0;
+      res.on('data', (c) => {
+        total += c.length;
+        if (total > 8 * 1024 * 1024) { req.destroy(new Error('respuesta demasiado grande')); return; }
+        partes.push(c);
+      });
+      res.on('end', () => resolve({
+        status: res.statusCode, buffer: Buffer.concat(partes), headers: res.headers
+      }));
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+    if (cuerpo) req.write(cuerpo);
+    req.end();
+  });
+}
+
+/* ------------------------- registro de usuarios -------------------------
+   El registro NO va del navegador directo a Supabase: ese camino depende
+   del correo de confirmacion (SMTP de Supabase, con limite de envios) y
+   se quedaba esperando hasta dar "Supabase tardo demasiado".
+   Aqui el backend crea la cuenta ya confirmada con la clave de servicio
+   y devuelve la sesion lista: el usuario entra de una vez, sin correo.
+   Si la cuenta ya existia sin confirmar por un intento anterior, se
+   confirma y se intenta entrar con la contrasena escrita. */
+async function registrarUsuarioSupabase(env, correo, contrasena) {
+  const e = env || {};
+  const url = String(e.SUPABASE_URL || '').replace(/\/+$/, '');
+  const servicio = claveSecretaSupabase(e);
+  const anon = clavePublicaSupabase(e);
+  if (!url || !servicio) {
+    throw new ErrorHttp(503, 'El registro directo está en activación.');
+  }
+  const cabecerasAdmin = cabecerasSupabase(servicio);
+  let creado = null;
+  for (let intento = 1; intento <= 2 && !creado; intento += 1) {
+    let r;
+    try {
+      r = await pedirJson(url + '/auth/v1/admin/users', cabecerasAdmin, {
+        method: 'POST', timeout: 20000,
+        body: {
+          email: correo, password: contrasena, email_confirm: true,
+          user_metadata: { nombre: correo.split('@')[0] }
+        }
+      });
+    } catch (err) {
+      if (intento < 2) { await new Promise((res) => setTimeout(res, 700)); continue; }
+      break;
+    }
+    const datos = r.datos || {};
+    const textoError = String(datos.msg || datos.message || datos.error_description || datos.error || '');
+    if (r.status === 200 || r.status === 201) { creado = datos; break; }
+    if (/already.*(registered|exists)|email.*exists|duplicate/i.test(textoError)) {
+      creado = { yaExistia: true };
+      break;
+    }
+    if (/password/i.test(textoError)) {
+      throw new ErrorHttp(400, 'La contrasena es muy corta o debil. Usa al menos 6 caracteres.');
+    }
+    if (/email/i.test(textoError) && r.status < 500) {
+      throw new ErrorHttp(400, 'Ese correo no es valido para Supabase. Revisalo y vuelve a probar.');
+    }
+    if ((r.status === 429 || r.status >= 500) && intento < 2) {
+      await new Promise((res) => setTimeout(res, 700));
+      continue;
+    }
+    throw new ErrorHttp(502, 'Supabase rechazo el registro (' + r.status + '). Intenta otra vez en unos segundos.');
+  }
+  if (!creado) {
+    throw new ErrorHttp(502, 'Supabase no respondio al registrar. Espera unos segundos e inicia sesion; si no entra, intenta registrarte otra vez.');
+  }
+  if (creado.yaExistia) {
+    /* Cuenta de un intento anterior que quedo sin confirmar: se confirma
+       para que no quede trabada esperando un correo que no llego. */
+    try {
+      const lista = await pedirJson(url + '/auth/v1/admin/users?page=1&per_page=1000',
+        cabecerasAdmin, { timeout: 20000 });
+      const usuarios = lista.datos && Array.isArray(lista.datos.users) ? lista.datos.users : [];
+      const previo = usuarios.find((u) => String(u.email || '').toLowerCase() === correo);
+      if (previo && previo.id && !previo.email_confirmed_at) {
+        await pedirJson(url + '/auth/v1/admin/users/' + encodeURIComponent(previo.id),
+          cabecerasAdmin, { method: 'PUT', timeout: 20000, body: { email_confirm: true } });
+      }
+    } catch (err) { /* si no se pudo confirmar, el login de abajo lo dira */ }
+  }
+  let sesion;
+  try {
+    sesion = await pedirJson(url + '/auth/v1/token?grant_type=password',
+      { apikey: anon || servicio },
+      { method: 'POST', timeout: 20000, body: { email: correo, password: contrasena } });
+  } catch (err) {
+    return { ok: true, creado: true };
+  }
+  if (sesion.status === 200 && sesion.datos && sesion.datos.access_token) {
+    const datos = sesion.datos;
+    if (!datos.expires_at && datos.expires_in) {
+      datos.expires_at = Math.floor(Date.now() / 1000) + Number(datos.expires_in);
+    }
+    return datos;
+  }
+  if (creado.yaExistia) {
+    throw new ErrorHttp(409, 'Ese correo ya esta registrado. Inicia sesion con tu contrasena.');
+  }
+  return { ok: true, creado: true };
+}
+function crearValidadorSupabase(env) {
+  const cache = new Map();
+  return async function validar(token) {
+    const url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
+    const anon = clavePublicaSupabase(env);
+    if (!url || !anon) throw new ErrorHttp(503, 'El servidor no tiene configurado Supabase (SUPABASE_URL y SUPABASE_ANON_KEY).');
+    if (!token) throw new ErrorHttp(401, 'Falta la sesion. Inicia sesion de nuevo.');
+    const clave = hash(token);
+    const enCache = cache.get(clave);
+    if (enCache && enCache.expira > Date.now()) return enCache.usuario;
+    let respuesta;
+    try {
+      respuesta = await pedirJson(url + '/auth/v1/user',
+        cabecerasSupabase(anon, token));
+    } catch (e) {
+      throw new ErrorHttp(502, 'No se pudo verificar la sesion con Supabase.');
+    }
+    if (respuesta.status !== 200 || !respuesta.datos || !respuesta.datos.id) {
+      throw new ErrorHttp(401, 'La sesion no es valida o vencio. Inicia sesion de nuevo.');
+    }
+    const meta = respuesta.datos.user_metadata || {};
+    const usuario = {
+      id: String(respuesta.datos.id),
+      email: String(respuesta.datos.email || ''),
+      nombre: String(meta.full_name || meta.name || respuesta.datos.email || '')
+    };
+    cache.set(clave, { usuario, expira: Date.now() + 60000 });
+    if (cache.size > 1000) cache.clear();
+    return usuario;
+  };
+}
+
+function comparacionSegura(a, b) {
+  const textoA = String(a || '');
+  const textoB = String(b || '');
+  if (!textoA || !textoB) return false;
+  return crypto.timingSafeEqual(
+    Buffer.from(hash(textoA), 'hex'),
+    Buffer.from(hash(textoB), 'hex')
+  );
+}
+
+function claveAdminValida(env, recibida) {
+  return comparacionSegura(recibida, String(env.ADMIN_API_KEY || ''));
+}
+
+function usuarioAdminEsperado(env) {
+  return String(env.ADMIN_USER || 'admin').trim() || 'admin';
+}
+
+function claveAdminEsperada(env) {
+  // ADMIN_PASSWORD es la contrasena que se escribe en VIGIA ADMIN.
+  // ADMIN_API_KEY queda como compatibilidad para instalaciones anteriores.
+  return String(env.ADMIN_PASSWORD || env.ADMIN_API_KEY || '');
+}
+
+function secretoSesionAdmin(env) {
+  return String(env.ADMIN_SESSION_SECRET || env.ADMIN_API_KEY || env.ADMIN_PASSWORD || '');
+}
+
+function correosAdmin(env) {
+  return String(env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((correo) => correo.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function adminConfigurado(env) {
+  const porClave = !!claveAdminEsperada(env);
+  const porSupabase = !!(
+    env.SUPABASE_URL && clavePublicaSupabase(env) &&
+    correosAdmin(env).length && secretoSesionAdmin(env)
+  );
+  return porClave || porSupabase;
+}
+
+function base64url(textoValor) {
+  return Buffer.from(String(textoValor), 'utf8').toString('base64')
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function firmarSesionAdmin(env, usuario, mantener) {
+  const secreto = secretoSesionAdmin(env);
+  if (!secreto) throw new ErrorHttp(503, 'El servidor no tiene configurado el secreto de sesion del administrador.');
+  const ahoraSeg = Math.floor(Date.now() / 1000);
+  const duracion = mantener ? 30 * 24 * 60 * 60 : 12 * 60 * 60;
+  const carga = {
+    tipo: 'admin',
+    rol: 'administrador',
+    usuario: texto(usuario, 160),
+    jti: crypto.randomBytes(16).toString('hex'),
+    iat: ahoraSeg,
+    exp: ahoraSeg + duracion
+  };
+  const cuerpo = base64url(JSON.stringify(carga));
+  const firma = crypto.createHmac('sha256', secreto).update(cuerpo).digest('base64')
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  return {
+    token: cuerpo + '.' + firma,
+    expiraEn: new Date(carga.exp * 1000).toISOString()
+  };
+}
+
+function verificarSesionAdmin(env, token) {
+  const secreto = secretoSesionAdmin(env);
+  const partes = String(token || '').split('.');
+  if (!secreto || partes.length !== 2) return null;
+  const firmaEsperada = crypto.createHmac('sha256', secreto).update(partes[0]).digest('base64')
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  if (!comparacionSegura(partes[1], firmaEsperada)) return null;
+  try {
+    const carga = JSON.parse(Buffer.from(
+      partes[0].replace(/-/g, '+').replace(/_/g, '/'), 'base64'
+    ).toString('utf8'));
+    if (!carga || carga.tipo !== 'admin' || (carga.rol && carga.rol !== 'administrador') || !carga.usuario) return null;
+    if (!Number.isFinite(carga.exp) || carga.exp <= Math.floor(Date.now() / 1000)) return null;
+    return { usuario: String(carga.usuario), rol: 'administrador', expiraEn: new Date(carga.exp * 1000).toISOString() };
+  } catch (e) {
+    return null;
+  }
+}
+
+async function loginAdminSupabase(env, usuario, contrasena) {
+  const correo = String(usuario || '').trim().toLowerCase();
+  const url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
+  const anon = clavePublicaSupabase(env);
+  if (!correo.includes('@') || !url || !anon || !correosAdmin(env).includes(correo)) return false;
+  let respuesta;
+  try {
+    respuesta = await pedirJson(url + '/auth/v1/token?grant_type=password', {
+      apikey: anon
+    }, { method: 'POST', body: { email: correo, password: String(contrasena || '') } });
+  } catch (e) {
+    throw new ErrorHttp(502, 'No se pudo verificar el acceso con Supabase.');
+  }
+  const correoRespuesta = String(
+    respuesta.datos && respuesta.datos.user && respuesta.datos.user.email || ''
+  ).toLowerCase();
+  return respuesta.status === 200 && !!respuesta.datos &&
+    !!respuesta.datos.access_token && correoRespuesta === correo;
+}
+
+async function recuperarAdminSupabase(env, usuario) {
+  const correo = String(usuario || '').trim().toLowerCase();
+  const url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
+  const anon = clavePublicaSupabase(env);
+  if (!correo.includes('@') || !url || !anon || !correosAdmin(env).includes(correo)) return false;
+  try {
+    await pedirJson(url + '/auth/v1/recover', { apikey: anon }, {
+      method: 'POST', body: { email: correo }
+    });
+  } catch (e) { /* la respuesta al usuario es generica */ }
+  return true;
+}
+
+/* -------------------------------- servidor -------------------------------- */
+function leerCuerpo(req) {
+  return new Promise((resolve, reject) => {
+    let total = 0;
+    const partes = [];
+    req.on('data', (c) => {
+      total += c.length;
+      if (total > LIMITE_CUERPO) { reject(new ErrorHttp(413, 'El envio es demasiado grande.')); req.destroy(); return; }
+      partes.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(partes).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+async function leerJson(req) {
+  const crudo = await leerCuerpo(req);
+  if (!crudo.trim()) return {};
+  let datos;
+  try { datos = JSON.parse(crudo); }
+  catch (e) { throw new ErrorHttp(400, 'El cuerpo no es JSON valido.'); }
+  if (!esObjeto(datos)) throw new ErrorHttp(400, 'El cuerpo debe ser un objeto JSON.');
+  return datos;
+}
+
+/* ===== Motores utiles de VIGIA =====
+   Java calcula el presupuesto, C++ la cubicacion de hormigon y
+   Python los ensayos de rotura. Node solo les pasa JSON por la
+   entrada estandar y devuelve su JSON; sin claves ni datos guardados. */
+const RUTA_MOTOR_JAVA = path.join(__dirname, '01-Java', 'MotorPresupuesto.java');
+const RUTA_MOTOR_CPP = path.join(__dirname, '02-Cpp', 'motor-vigia');
+const RUTA_MOTOR_PYTHON = path.join(__dirname, '03-Python', 'motor_ensayos.py');
+
+function ejecutarMotor(comando, argumentos, datos, nombre) {
+  return new Promise((resolve, reject) => {
+    const hijo = execFile(comando, argumentos,
+      { timeout: 15000, maxBuffer: 1024 * 1024 },
+      (error, stdout) => {
+        if (error && !stdout) {
+          reject(new ErrorHttp(503,
+            'El motor ' + nombre + ' no esta disponible en este servidor.'));
+          return;
+        }
+        try {
+          const resultado = JSON.parse(String(stdout).trim());
+          if (!resultado.ok) {
+            reject(new ErrorHttp(400, resultado.error || 'Datos no validos.'));
+            return;
+          }
+          resolve(resultado);
+        } catch (e) {
+          reject(new ErrorHttp(502,
+            'El motor ' + nombre + ' devolvio una respuesta no valida.'));
+        }
+      });
+    hijo.on('error', () => {});
+    if (hijo.stdin) {
+      hijo.stdin.on('error', () => {});
+      hijo.stdin.end(JSON.stringify(datos || {}));
+    }
+  });
+}
+
+
+function responder(res, status, datos, headers) {
+  const esBinario = Buffer.isBuffer(datos);
+  const cuerpo = esBinario || typeof datos === 'string' ? datos : JSON.stringify(datos);
+  const cabeceras = headers || {};
+  const enviar = (contenido, extra) => {
+    if (res.writableEnded || res.destroyed) return;
+    res.writeHead(status, Object.assign({
+      'Content-Type': esBinario ? ((headers && headers['Content-Type']) || 'application/octet-stream') : (typeof datos === 'string' ? 'text/html; charset=utf-8' : 'application/json; charset=utf-8'),
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'X-Frame-Options': 'SAMEORIGIN',
+      'Permissions-Policy': 'geolocation=(self), camera=(self), microphone=()'
+    }, res.__esHttps ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}, cabeceras, extra || {}));
+    res.end(contenido);
+  };
+  /* Estado y vista del cliente comprimidos sin bloquear el servidor:
+     gzip asincrono; si falla o el cliente se fue, sale sin comprimir. */
+  if (!esBinario && res.__aceptaGzip && cuerpo.length > 2048 && !cabeceras['Content-Encoding']) {
+    zlib.gzip(Buffer.from(cuerpo, 'utf8'), { level: 6 }, (error, comprimido) => {
+      if (error || !comprimido) return enviar(cuerpo);
+      return enviar(comprimido, { 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' });
+    });
+    return res;
+  }
+  enviar(cuerpo);
+  return res;
+}
+
+function aplicarCors(req, res, env) {
+  const origen = req.headers.origin;
+  if (!origen) return;
+  /* Cerrado por defecto: la app servida por este mismo backend no necesita
+     CORS. Solo pasan los origenes de CORS_ORIGINS y el desarrollo local. */
+  const permitidos = String(env.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const esLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origen);
+  if (permitidos.includes(origen) || esLocal) {
+    res.setHeader('Access-Control-Allow-Origin', origen);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Vigia-Version, X-Vigia-Dispositivo, X-Vigia-Usuario, X-Vigia-Nombre, X-Vigia-Borrado-Total, X-Vigia-App, X-Vigia-Base, X-Vigia-Reduccion, X-Admin-Key, X-Admin-Session');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, POST, DELETE, OPTIONS');
+  }
+}
+
+const cacheHtml = {};
+function leerHtml(ruta) {
+  const stat = fs.statSync(ruta);
+  const enCache = cacheHtml[ruta];
+  if (enCache && enCache.mtime === stat.mtimeMs) return enCache.html;
+  const html = fs.readFileSync(ruta, 'utf8');
+  cacheHtml[ruta] = { mtime: stat.mtimeMs, html };
+  return html;
+}
+/* Version servida de la app publica: sale del mismo VERSION_APP que ve
+   el cliente. Asi /api/version avisa la actualizacion real de Render. */
+function versionAppServida() {
+  try {
+    const m = leerHtml(RUTA_PUBLICA).match(/VERSION_APP='([0-9]+(?:\.[0-9]+[a-z]?)+)'/i);
+    return m ? m[1] : VERSION;
+  } catch (e) { return VERSION; }
+}
+/* Que se actualizo: la nota de la version servida, para que el aviso
+   de actualizacion se lo diga al usuario antes de actualizar. */
+function novedadesAppServida() {
+  try {
+    const m = leerHtml(RUTA_PUBLICA).match(/NOTA_VERSION='([^']*)'/);
+    return m ? m[1].slice(0, 600) : '';
+  } catch (e) { return ''; }
+}
+const cacheArchivos = {};
+function leerArchivoCache(ruta) {
+  const stat = fs.statSync(ruta);
+  const enCache = cacheArchivos[ruta];
+  if (enCache && enCache.mtime === stat.mtimeMs) return enCache.buffer;
+  const buffer = fs.readFileSync(ruta);
+  cacheArchivos[ruta] = { mtime: stat.mtimeMs, buffer };
+  return buffer;
+}
+/* HTML comprimido y con ETag: la app pesa mas de 2 MB; sin esto cada
+   visita la descargaba entera sin comprimir y se sentia frizada.
+   Con gzip baja a una fraccion y si no cambio, responde 304. */
+function servirHtml(req, res, ruta, transformar) {
+  const stat = fs.statSync(ruta);
+  const clave = ruta + (transformar ? '|privada' : '');
+  let enCache = cacheHtml[clave];
+  if (!enCache || enCache.mtime !== stat.mtimeMs) {
+    let html = fs.readFileSync(ruta, 'utf8');
+    if (transformar) html = transformar(html);
+    const buffer = Buffer.from(html, 'utf8');
+    enCache = {
+      mtime: stat.mtimeMs, html, buffer,
+      gzip: zlib.gzipSync(buffer, { level: 6 }),
+      etag: '"' + crypto.createHash('sha1').update(buffer).digest('hex').slice(0, 20) + '"'
+    };
+    cacheHtml[clave] = enCache;
+  }
+  const cabeceras = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'private, max-age=0, must-revalidate',
+    'ETag': enCache.etag, 'Vary': 'Accept-Encoding'
+  };
+  if (String(req.headers['if-none-match'] || '') === enCache.etag) {
+    res.writeHead(304, cabeceras);
+    return res.end();
+  }
+  if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) {
+    return responder(res, 200, enCache.gzip,
+      Object.assign({}, cabeceras, { 'Content-Encoding': 'gzip' }));
+  }
+  return responder(res, 200, enCache.html, cabeceras);
+}
+
+
+/* ------------------------- cobro PayPal (alquiler) ------------------------- */
+const PLANES_ALQUILER = [
+  { id: 'basico', nombre: 'Básica', gratis: true,
+    limites: { obras: 2, fotos: 100, extras: false },
+    descripcion: 'Gratis: 2 obras, 100 fotos, bitácora, GPS e informe diario PDF.' },
+  { id: 'profesional', nombre: 'Profesional',
+    limites: { obras: 15, fotos: 2000, extras: true },
+    descripcion: '15 obras, 2,000 fotos, cronograma y exportación CSV.' },
+  { id: 'empresa', nombre: 'Avanzado',
+    limites: { obras: 500, fotos: 20000, extras: true },
+    descripcion: 'Funciones extras, hasta 500 obras y 20,000 fotos y adjuntos.' }
+];
+function limitesPlan(nivel) {
+  const plan = PLANES_ALQUILER.find((x) => x.id === nivel) || PLANES_ALQUILER[0];
+  return Object.assign({}, plan.limites);
+}
+function contarUsoEstado(estado) {
+  const obras = Array.isArray(estado && estado.obras) ? estado.obras : [];
+  let fotos = 0;
+  for (const obra of obras) {
+    if (!esObjeto(obra)) continue;
+    fotos += (Array.isArray(obra.fotos) ? obra.fotos : []).length;
+    fotos += (Array.isArray(obra.incidencias) ? obra.incidencias : [])
+      .filter((x) => esObjeto(x) && esObjeto(x.foto)).length;
+    fotos += (Array.isArray(obra.evidencias) ? obra.evidencias : [])
+      .filter((x) => esObjeto(x) && esObjeto(x.adjunto)).length;
+    fotos += (Array.isArray(obra.seguridad) ? obra.seguridad : [])
+      .filter((x) => esObjeto(x) && esObjeto(x.adjunto)).length;
+  }
+  fotos += (Array.isArray(estado && estado.entradas) ? estado.entradas : [])
+    .filter((x) => esObjeto(x) && esObjeto(x.adjunto)).length;
+  return {
+    obras: obras.filter((o) => esObjeto(o) && !o.archivada).length,
+    fotos
+  };
+}
+
+/* Conteo protegido (candado 2): obras totales (incluidas archivadas),
+   entradas, lugares y fotos/adjuntos. Si el estado nuevo trae menos que
+   el guardado, es una reduccion y solo pasa confirmada desde la app
+   (borrado hecho por el usuario) o con borrado total confirmado. */
+function conteoProtegido(estado) {
+  const obras = Array.isArray(estado && estado.obras) ? estado.obras : [];
+  let fotos = 0;
+  for (const obra of obras) {
+    if (!esObjeto(obra)) continue;
+    fotos += (Array.isArray(obra.fotos) ? obra.fotos : []).length;
+    fotos += (Array.isArray(obra.incidencias) ? obra.incidencias : [])
+      .filter((x) => esObjeto(x) && esObjeto(x.foto)).length;
+    fotos += (Array.isArray(obra.evidencias) ? obra.evidencias : [])
+      .filter((x) => esObjeto(x) && esObjeto(x.adjunto)).length;
+    fotos += (Array.isArray(obra.seguridad) ? obra.seguridad : [])
+      .filter((x) => esObjeto(x) && esObjeto(x.adjunto)).length;
+  }
+  fotos += (Array.isArray(estado && estado.entradas) ? estado.entradas : [])
+    .filter((x) => esObjeto(x) && esObjeto(x.adjunto)).length;
+  return {
+    obras: obras.length,
+    entradas: Array.isArray(estado && estado.entradas) ? estado.entradas.length : 0,
+    lugares: Array.isArray(estado && estado.lugares) ? estado.lugares.length : 0,
+    fotos
+  };
+}
+function reduccionProtegida(antes, despues) {
+  return ['obras', 'entradas', 'lugares', 'fotos']
+    .some((k) => (despues[k] || 0) < (antes[k] || 0));
+}
+const MAX_HISTORIAL_ESTADO = 20;
+function mensajeLimite(acceso, uso) {
+  const lim = acceso.limites;
+  if (uso.obras > lim.obras) {
+    return 'Tu versión ' + acceso.plan + ' permite ' + lim.obras +
+      ' obras activas. Paga Profesional o Empresa en Ajustes > Alquiler de VIGIA para crear más obras.';
+  }
+  return 'Tu versión ' + acceso.plan + ' permite ' + lim.fotos +
+    ' fotos y adjuntos. Paga Profesional o Empresa en Ajustes > Alquiler de VIGIA para subir más fotos y usar las funciones extras.';
+}
+function configCobroDefecto() {
+  return {
+    id: 'main', proveedor: 'PayPal', activo: true, modo: 'sandbox',
+    moneda: 'USD', correoReceptor: '', bancos: [],
+    planes: {
+      basico: { precio: 0, dias: 30 },
+      profesional: { precio: 0, precioVisibleRD: 0, dias: 30 },
+      empresa: { precio: 0, precioVisibleRD: 3000, dias: 30 }
+    }
+  };
+}
+function normalizarBancos(valor) {
+  if (!Array.isArray(valor)) return [];
+  return valor.slice(0, 6).map((b, i) => ({
+    id: texto(b && b.id, 40).trim() || ('banco-' + (i + 1)),
+    banco: texto(b && b.banco, 80).trim(),
+    tipo: texto(b && b.tipo, 40).trim() || 'Ahorros',
+    numero: texto(b && b.numero, 40).trim(),
+    titular: texto(b && b.titular, 120).trim(),
+    documento: texto(b && b.documento, 40).trim()
+  })).filter((b) => b.banco && b.numero);
+}
+function normalizarConfigCobro(valor) {
+  const base = configCobroDefecto();
+  const v = esObjeto(valor) ? valor : {};
+  const planes = esObjeto(v.planes) ? v.planes : {};
+  for (const plan of PLANES_ALQUILER) {
+    const p = esObjeto(planes[plan.id]) ? planes[plan.id] : {};
+    base.planes[plan.id] = {
+      precio: Math.max(0, Math.round(numero(p.precio, 0) * 100) / 100),
+      precioVisibleRD: Math.max(0, Math.round(numero(
+        p.precioVisibleRD != null
+          ? p.precioVisibleRD
+          : base.planes[plan.id].precioVisibleRD, 0) * 100) / 100),
+      dias: Math.max(1, Math.min(3650, Math.round(numero(p.dias, 30)) || 30))
+    };
+  }
+  base.activo = v.activo !== false;
+  base.modo = String(v.modo || '').toLowerCase() === 'live' ? 'live' : 'sandbox';
+  base.moneda = ['USD', 'EUR'].includes(String(v.moneda || '').toUpperCase())
+    ? String(v.moneda).toUpperCase() : 'USD';
+  base.correoReceptor = texto(v.correoReceptor, 200).trim();
+  /* Seguridad: las cuentas bancarias nunca se guardan ni se muestran en la app publica. */
+  base.bancos = [];
+  return base;
+}
+async function leerConfigCobro(almacen) {
+  const registro = await almacen.getRecord('nexgile_payment_method', 'main')
+    .catch(() => null);
+  return normalizarConfigCobro(registro ? registro.value : null);
+}
+function paypalModo(env, config) {
+  const deEnv = String(env.PAYPAL_MODE || '').toLowerCase();
+  if (deEnv === 'live' || deEnv === 'sandbox') return deEnv;
+  return config && config.modo === 'live' ? 'live' : 'sandbox';
+}
+function paypalConfigurado(env) {
+  return !!(String(env.PAYPAL_CLIENT_ID || '').trim() &&
+    String(env.PAYPAL_CLIENT_SECRET || '').trim());
+}
+function paypalBase(env, modo) {
+  const propia = String(env.PAYPAL_API_BASE || '').trim().replace(/\/+$/, '');
+  if (propia) return propia;
+  return modo === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
+}
+const cacheTokenPaypal = new Map();
+async function paypalToken(env, modo) {
+  const llave = modo + '|' + String(env.PAYPAL_CLIENT_ID || '');
+  const enCache = cacheTokenPaypal.get(llave);
+  if (enCache && enCache.expira > Date.now()) return enCache.token;
+  const credenciales = Buffer.from(
+    String(env.PAYPAL_CLIENT_ID || '') + ':' + String(env.PAYPAL_CLIENT_SECRET || '')
+  ).toString('base64');
+  const respuesta = await pedirJson(paypalBase(env, modo) + '/v1/oauth2/token', {
+    Authorization: 'Basic ' + credenciales, Accept: 'application/json'
+  }, {
+    method: 'POST', bodyCrudo: 'grant_type=client_credentials',
+    contentType: 'application/x-www-form-urlencoded'
+  }).catch(() => null);
+  if (!respuesta || respuesta.status !== 200 || !respuesta.datos || !respuesta.datos.access_token) {
+    throw new ErrorHttp(502, 'PayPal no acepto las credenciales. Revisa PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET y el modo (sandbox/live).');
+  }
+  const token = String(respuesta.datos.access_token);
+  cacheTokenPaypal.set(llave, {
+    token, expira: Date.now() + Math.max(60, numero(respuesta.datos.expires_in, 3600) - 60) * 1000
+  });
+  return token;
+}
+async function paypalPedir(env, modo, ruta, metodo, cuerpo, cabecerasExtra) {
+  const token = await paypalToken(env, modo);
+  const respuesta = await pedirJson(paypalBase(env, modo) + ruta, Object.assign({
+    Authorization: 'Bearer ' + token, Accept: 'application/json'
+  }, cabecerasExtra || {}), { method: metodo || 'GET', body: cuerpo == null ? null : cuerpo })
+    .catch(() => null);
+  if (!respuesta) throw new ErrorHttp(502, 'No se pudo conectar con PayPal.');
+  return respuesta;
+}
+function configCobroPublica(env, config) {
+  const modo = paypalModo(env, config);
+  return {
+    ok: true, proveedor: 'PayPal', activo: config.activo, modo,
+    moneda: config.moneda,
+    paypalConfigurado: paypalConfigurado(env),
+    bancos: [],
+    transferenciaActiva: false,
+    clientId: paypalConfigurado(env) ? String(env.PAYPAL_CLIENT_ID).trim() : '',
+    planes: PLANES_ALQUILER.map((plan) => ({
+      id: plan.id, nombre: plan.nombre, gratis: !!plan.gratis,
+      limites: plan.limites, descripcion: plan.descripcion,
+      precio: plan.gratis ? 0 : config.planes[plan.id].precio,
+      precioVisibleRD: plan.gratis ? 0 : config.planes[plan.id].precioVisibleRD,
+      dias: plan.gratis ? 0 : config.planes[plan.id].dias
+    }))
+  };
+}
+
+async function activarAlquilerPagado(almacen, pago, usuario, proveedor, ordenId) {
+  const previoCliente = await almacen.getRecord('nexgile_clients', pago.clienteId);
+  const clientePrevio = previoCliente ? previoCliente.value : {};
+  /* Idempotente: reintentar el mismo pago ya activado no suma dias otra
+     vez; y si el pago quedo Completado pero la activacion fallo antes,
+     el reintento entra aqui y activa sin cobrar de nuevo. */
+  if (clientePrevio.ultimoPago && String(clientePrevio.ultimoPago.id) === String(pago.id) &&
+      clientePrevio.expiry) {
+    return String(clientePrevio.expiry).slice(0, 10);
+  }
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const vencimientoPrevio = clientePrevio.expiry
+    ? new Date(clientePrevio.expiry + 'T00:00:00') : null;
+  const baseFecha = vencimientoPrevio && vencimientoPrevio > hoy ? vencimientoPrevio : hoy;
+  const nuevoVencimiento = new Date(baseFecha.getTime() + numero(pago.dias, 30) * 86400000)
+    .toISOString().slice(0, 10);
+  const cliente = Object.assign({}, clientePrevio, {
+    id: pago.clienteId,
+    name: clientePrevio.name || texto((usuario && (usuario.nombre || usuario.email)) ||
+      pago.nombre || pago.email, 160),
+    email: clientePrevio.email || texto((usuario && usuario.email) || pago.email, 200),
+    plan: pago.plan, status: 'Activo',
+    start: clientePrevio.start || hoy.toISOString().slice(0, 10),
+    expiry: nuevoVencimiento,
+    prueba: clientePrevio.prueba
+      ? Object.assign({}, clientePrevio.prueba, { terminada: true }) : undefined,
+    ultimoPago: {
+      id: pago.id, proveedor: proveedor || pago.proveedor || 'PayPal',
+      monto: pago.monto, moneda: pago.moneda,
+      fecha: pago.completadoEn || ahora(),
+      ordenId: ordenId || (clientePrevio.ultimoPago && clientePrevio.ultimoPago.ordenId) || undefined
+    }
+  });
+  await almacen.upsertRecord('nexgile_clients', pago.clienteId, cliente, 'publica');
+  return nuevoVencimiento;
+}
+
+/* ------------------------------ respaldo ------------------------------ */
+async function datosRespaldo(almacen) {
+  const colecciones = (await almacen.listColecciones())
+    .filter((c) => c !== 'nexgile_respaldos');
+  const records = {};
+  let total = 0;
+  for (const coleccion of colecciones) {
+    records[coleccion] = await almacen.listRecords(coleccion, 100000);
+    total += records[coleccion].length;
+  }
+  const estados = await almacen.listEstados();
+  const acciones = await almacen.listAcciones(5000);
+  const fotos = almacen.listFotos ? await almacen.listFotos() : [];
+  return {
+    datos: {
+      formato: 'vigia-respaldo-1', creadoEn: ahora(),
+      estados, records, acciones, fotos
+    },
+    resumen: {
+      estados: estados.length, registros: total,
+      colecciones: colecciones.length, acciones: acciones.length,
+      fotos: fotos.length
+    }
+  };
+}
+async function crearRespaldo(almacen, origen) {
+  const { datos, resumen } = await datosRespaldo(almacen);
+  const comprimido = (await new Promise((resolve, reject) => {
+    zlib.gzip(Buffer.from(JSON.stringify(datos), 'utf8'), { level: 6 },
+      (error, buffer) => (error ? reject(error) : resolve(buffer)));
+  })).toString('base64');
+  const id = 'RESP-' + ahora().replace(/[-:T]/g, '').slice(0, 14) + '-' +
+    crypto.randomUUID().slice(0, 6).toUpperCase();
+  resumen.bytesComprimidos = Buffer.byteLength(comprimido);
+  await almacen.upsertRecord('nexgile_respaldos', id, {
+    id, creadoEn: datos.creadoEn, origen: origen || 'automatico',
+    resumen, datosGzipBase64: comprimido
+  }, 'privada');
+  /* Se guardan solo las ultimas 3 copias para no llenar la base. */
+  const previos = await almacen.listRecords('nexgile_respaldos', 50, { sinDatosRespaldo: true });
+  for (const extra of previos.slice(3)) {
+    await almacen.deleteRecord('nexgile_respaldos', extra.id).catch(() => {});
+  }
+  return { id, creadoEn: datos.creadoEn, resumen };
+}
+function programarRespaldos(almacen, env) {
+  if (String(env.RESPALDO_AUTOMATICO || '').toLowerCase() === 'false') return;
+  const revisar = async () => {
+    try {
+      const ultimos = await almacen.listRecords('nexgile_respaldos', 1, { sinDatosRespaldo: true });
+      const ultimo = ultimos[0] && ultimos[0].value && ultimos[0].value.creadoEn;
+      if (!ultimo || Date.now() - new Date(ultimo).getTime() > 24 * 3600000) {
+        await crearRespaldo(almacen, 'automatico');
+        console.log('Respaldo automatico creado.');
+      }
+    } catch (e) { console.error('respaldo automatico:', e.message); }
+  };
+  const primero = setTimeout(revisar, 120000);
+  const cada = setInterval(revisar, 6 * 3600000);
+  if (primero.unref) primero.unref();
+  if (cada.unref) cada.unref();
+}
+
+
+/* Buscador de calles del GPS. El autocompletado no puede ir contra el
+   Nominatim publico (su politica lo prohibe y bloquea), por eso la
+   busqueda sale por el backend hacia Photon, hecho para autocompletar,
+   limitada a Republica Dominicana y con prioridad cerca del mapa. */
+const cacheGps = new Map();
+function consultarJsonHttps(url) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, {
+      headers: { Accept: 'application/json', 'User-Agent': 'VIGIA/' + VERSION }
+    }, (res) => {
+      let crudo = '';
+      res.on('data', (c) => { crudo += c; if (crudo.length > 1024 * 1024) req.destroy(); });
+      res.on('end', () => {
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          reject(new ErrorHttp(502, 'El buscador de calles no respondio.'));
+          return;
+        }
+        try { resolve(JSON.parse(crudo)); }
+        catch (e) { reject(new ErrorHttp(502, 'El buscador de calles no respondio.')); }
+      });
+    });
+    req.setTimeout(7000, () => req.destroy(new Error('timeout')));
+    req.on('error', () => reject(new ErrorHttp(502, 'El buscador de calles no respondio.')));
+  });
+}
+function mapearLugarPhoton(f) {
+  const p = (f && f.properties) || {};
+  const coords = f && f.geometry && f.geometry.coordinates;
+  if (!coords || coords.length < 2) return null;
+  const calle = p.street || (p.type === 'street' ? p.name : '') || '';
+  const sector = p.district || '';
+  const ciudad = p.city || p.county || '';
+  const direccion = [calle || p.name, sector, ciudad, p.state]
+    .filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ');
+  return {
+    lat: String(coords[1]), lon: String(coords[0]),
+    display_name: direccion,
+    address: {
+      road: calle, house_number: p.housenumber || '',
+      neighbourhood: sector, city: ciudad, state: p.state || ''
+    }
+  };
+}
+function mapearResultadosPhoton(datos) {
+  const vistos = new Set();
+  const salida = [];
+  for (const f of ((datos && datos.features) || [])) {
+    const lugar = mapearLugarPhoton(f);
+    if (!lugar || !lugar.display_name) continue;
+    const llave = lugar.display_name.toLowerCase() + '|' +
+      Number(lugar.lat).toFixed(3) + '|' + Number(lugar.lon).toFixed(3);
+    if (vistos.has(llave)) continue;
+    vistos.add(llave);
+    salida.push(lugar);
+    if (salida.length >= 6) break;
+  }
+  return salida;
+}
+async function buscarCallesGps(q, lat, lon) {
+  const centroLat = Number.isFinite(lat) ? lat : 18.7357;
+  const centroLon = Number.isFinite(lon) ? lon : -70.1627;
+  const llave = q.toLowerCase() + '|' + centroLat.toFixed(2) + '|' + centroLon.toFixed(2);
+  const guardado = cacheGps.get(llave);
+  if (guardado && Date.now() - guardado.t < 10 * 60 * 1000) return guardado.lista;
+  const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) +
+    '&limit=10&bbox=-74.51,17.36,-68.32,19.98' +
+    '&lat=' + encodeURIComponent(centroLat) + '&lon=' + encodeURIComponent(centroLon);
+  const lista = mapearResultadosPhoton(await consultarJsonHttps(url));
+  if (cacheGps.size > 300) cacheGps.clear();
+  cacheGps.set(llave, { t: Date.now(), lista });
+  return lista;
+}
+async function direccionGps(lat, lon) {
+  const url = 'https://photon.komoot.io/reverse?lat=' + encodeURIComponent(lat) +
+    '&lon=' + encodeURIComponent(lon);
+  const datos = await consultarJsonHttps(url);
+  const lugar = mapearResultadosPhoton(datos)[0];
+  return lugar || { display_name: '', address: {} };
+}
+
+
+/* ---------- enlace de solo lectura para el cliente de una obra ---------- */
+function escaparHtml(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+function fechaCliente(v) {
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return '-';
+  return d.toLocaleDateString('es-DO', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+function fechaHoraCliente(v) {
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return '-';
+  return d.toLocaleString('es-DO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+function paginaCliente(obra, entradas, expiraEn, volver) {
+  const avance = Math.max(0, Math.min(100, numero(obra.avance, 0)));
+  const lista = (v) => (Array.isArray(v) ? v : []);
+  const campo = (x, nombres) => {
+    for (const n of nombres) if (x && x[n] !== undefined && x[n] !== null && String(x[n]).trim() !== '') return x[n];
+    return '';
+  };
+  const adjuntoUrl = (a) => {
+    const u = typeof a === 'string' ? a : ((a && (a.url || a.datos || a.src)) || '');
+    return /^\/api\/(fotos|archivos)\//.test(u) ? u : '';
+  };
+  const esPdfAdjunto = (a) => {
+    const u = adjuntoUrl(a);
+    const tipo = String((a && (a.tipo || a.mime)) || '').toLowerCase();
+    const nombre = String((a && a.nombre) || '').toLowerCase();
+    return u.startsWith('/api/archivos/') || tipo === 'application/pdf' || nombre.endsWith('.pdf');
+  };
+  const fotos = lista(obra.fotos)
+    .filter((f) => f && adjuntoUrl(f.src) && !esPdfAdjunto(f)).slice(-60).reverse();
+  const bitacora = lista(entradas)
+    .filter((x) => x && String(x.obra || '') === String(obra.id))
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 100);
+  const evidencias = lista(obra.evidencias).slice(-30).reverse();
+  const seguridad = lista(obra.seguridad).slice(-30).reverse();
+  const ensayos = lista(obra.ensayos).slice(-20).reverse();
+  const incidencias = lista(obra.incidencias).slice(-30).reverse();
+  const visitas = lista(obra.visitas).slice(-30).reverse();
+  const planos = lista(obra.planos).slice(-30).reverse();
+  const asistencia = lista(obra.asistencia).slice(-21).reverse();
+  const vencimientos = lista(obra.vencimientos).filter((v) => v && v.fecha)
+    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).slice(0, 12);
+  const equipos = lista(obra.equipos);
+  const herramientas = lista(obra.herramientas);
+  const almacen = lista(obra.almacen);
+  const notas = lista(obra.notas).slice(-20).reverse();
+  const seccion = (titulo, cuerpo) => cuerpo
+    ? '<section><h2>' + titulo + '</h2>' + cuerpo + '</section>' : '';
+  const adjuntoHtml = (a) => {
+    const u = adjuntoUrl(a);
+    if (!u) return '';
+    if (esPdfAdjunto(a)) {
+      const nombre = (a && a.nombre) || 'Documento PDF';
+      return '<div class="adj"><a href="' + escaparHtml(u) + '" target="_blank" rel="noopener">' +
+        'Ver documento: ' + escaparHtml(nombre) + '</a></div>';
+    }
+    return '<div class="adj"><a href="' + escaparHtml(u) + '" target="_blank" rel="noopener">' +
+      '<img src="' + escaparHtml(u) + '" alt="Foto adjunta" loading="lazy" decoding="async"></a></div>';
+  };
+  const firmaHtml = (x) => {
+    const img = String((x && x.firmaImagen) || '');
+    const segura = /^\/api\/(fotos|archivos)\//.test(img) || /^data:image\/(png|jpeg|jpg|webp);base64,/.test(img);
+    const quien = campo(x, ['firmadoPor', 'resp', 'responsable']);
+    if (!segura && !quien) return '';
+    return '<div class="firma">' + (segura ? '<img src="' + escaparHtml(img) + '" alt="Firma" loading="lazy">' : '') +
+      '<span>' + (quien ? 'Firmado por ' + escaparHtml(quien) : 'Firmado') +
+      (x.hash ? ' · Firma ' + escaparHtml(String(x.hash).slice(0, 12)) : '') + '</span></div>';
+  };
+  const item = (titulo, meta, cuerpo, adj) =>
+    '<div class="item">' + (titulo ? '<b>' + escaparHtml(titulo) + '</b> ' : '') +
+    (meta ? '<span class="muted">' + escaparHtml(meta) + '</span>' : '') +
+    (cuerpo ? '<div class="texto">' + escaparHtml(cuerpo) + '</div>' : '') + adjuntoHtml(adj) + '</div>';
+  const penalidad = !obra.penalidadTipo ? ''
+    : (obra.penalidadTipo === 'monto'
+        ? 'RD$ ' + numero(obra.penalidadValor, 0).toLocaleString('es-DO') + ' por día de atraso'
+        : numero(obra.penalidadValor, 0) + '% del monto por día de atraso')
+      + (obra.penalidadTope !== '' && obra.penalidadTope != null
+          ? ', tope ' + obra.penalidadTope + '% del monto' : '');
+  const diasRestantes = (() => {
+    if (!obra.cronoEntrega) return '';
+    const fin = new Date(obra.cronoEntrega); const hoy = new Date();
+    if (isNaN(fin.getTime())) return '';
+    const dias = Math.ceil((fin.setHours(23,59,59,999) - hoy.getTime()) / 86400000);
+    return dias < 0 ? Math.abs(dias) + ' días de atraso' : dias === 0 ? 'Entrega hoy' : dias + ' días restantes';
+  })();
+  const datos = [
+    ['Estado', obra.estado], ['Código', obra.code], ['Zona', obra.zone],
+    ['Lugar', obra.lugar], ['Responsable', obra.resp],
+    ['Inicio', obra.cronoInicio ? fechaCliente(obra.cronoInicio) : ''],
+    ['Entrega estimada', obra.cronoEntrega ? fechaCliente(obra.cronoEntrega) : ''],
+    ['Tiempo', diasRestantes], ['Penalidad por atraso', penalidad]
+  ].filter((d) => d[1]);
+  const movimientos = []
+    .concat(bitacora.map((x) => ({ fecha: x.fecha, tipo: x.tipo || 'Bitácora', texto: x.act, quien: x.resp })))
+    .concat(evidencias.map((x) => ({ fecha: x.fecha, tipo: 'Evidencia', texto: campo(x, ['texto','descripcion']) || x.estado, quien: x.resp })))
+    .concat(seguridad.map((x) => ({ fecha: x.fecha, tipo: 'Seguridad', texto: campo(x, ['descripcion','texto']) || x.tipo, quien: x.resp })))
+    .concat(ensayos.map((x) => ({ fecha: x.fecha, tipo: 'Ensayo', texto: (x.tipo || '') + (x.cumple ? ' · Cumple' : ' · No cumple'), quien: x.resp })))
+    .concat(incidencias.map((x) => ({ fecha: campo(x, ['fecha','creadaEn']), tipo: 'Incidencia', texto: campo(x, ['titulo','descripcion','texto']), quien: x.resp })))
+    .concat(visitas.map((x) => ({ fecha: x.fecha, tipo: 'Visita', texto: campo(x, ['observacion','texto','descripcion']), quien: campo(x, ['visitante','resp','responsable']) })))
+    .concat(fotos.map((f) => ({ fecha: f.fecha, tipo: 'Foto', texto: campo(f, ['descripcion','desc','nota','name']), quien: f.resp })))
+    .filter((x) => x.fecha || x.texto)
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 40);
+  return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="robots" content="noindex,nofollow">' +
+    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.1.5.7.0g">' +
+    '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
+    '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
+    'background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#111827;line-height:1.5}' +
+    '.caja{max-width:820px;margin:0 auto;padding:24px 16px 48px}' +
+    '.marca{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.16em;font-weight:900;color:#b91c1c}' +
+    '.marca img{width:46px;height:46px;border-radius:12px;object-fit:cover;border:1px solid #e5e7eb;background:#fff}' +
+    '.solo{display:inline-block;margin-top:12px;background:#111827;color:#fff;border-radius:99px;padding:4px 10px;font-size:11px;font-weight:800;letter-spacing:.06em}' +
+    'h1{font-size:30px;line-height:1.12;margin:8px 0 2px}.zona{color:#475569;margin:0 0 16px}' +
+    '.tarjeta{background:#fff;border:1px solid #e5e7eb;border-radius:18px;padding:18px;margin:0 0 14px;box-shadow:0 8px 24px rgba(15,23,42,.06)}' +
+    '.barra{height:11px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin:10px 0 6px}' +
+    '.barra i{display:block;height:100%;background:linear-gradient(90deg,#15803d,#22c55e);border-radius:99px}' +
+    '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
+    '.datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px 18px;margin-top:14px}' +
+    '.datos span{color:#64748b;font-size:12px;display:block;text-transform:uppercase;letter-spacing:.05em;font-weight:800}' +
+    '.datos b{color:#0f172a}.muted{color:#64748b;font-size:13px}section{margin:24px 0}h2{font-size:17px;margin:0 0 10px;color:#0f172a}' +
+    '.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}' +
+    '.fotos figure{margin:0;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:6px}.fotos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block}' +
+    '.fotos figcaption{font-size:11.5px;color:#475569;margin-top:5px;line-height:1.35}' +
+    '.item{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:12px 14px;margin:0 0 8px;box-shadow:0 2px 10px rgba(15,23,42,.04)}' +
+    '.item .texto{margin-top:4px;white-space:pre-wrap}.meta{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}' +
+    '.adj img{width:auto;max-width:min(230px,100%);max-height:170px;object-fit:cover;border-radius:11px;display:block;margin-top:8px}' +
+    '.pill{display:inline-block;font-size:11px;font-weight:800;color:#fff;border-radius:99px;padding:2px 9px}' +
+    '.firma{display:flex;align-items:center;gap:9px;margin-top:9px;color:#334155;font-size:12.5px}.firma img{height:42px;max-width:150px;object-fit:contain;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:3px}' +
+    '.mov{display:grid;grid-template-columns:118px 1fr;gap:10px}.mov time{color:#64748b;font-size:12px;font-weight:700}' +
+    '@media(max-width:560px){.caja{padding:18px 12px 42px}h1{font-size:25px}.fotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mov{grid-template-columns:1fr;gap:2px}.adj img{max-width:180px;max-height:140px}}' +
+    'footer{color:#94a3b8;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.7.0g" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
+    '<span class="solo">SOLO LECTURA PARA EL CLIENTE</span>' +
+    (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
+    '<h1>' + escaparHtml(obra.name) + '</h1>' +
+    '<p class="zona">' + escaparHtml(obra.zone || '') +
+      (obra.sub ? ' · ' + escaparHtml(obra.sub) : '') + '</p>' +
+    '<div class="tarjeta"><div class="fila"><b>Avance general</b><b>' + avance + '%</b></div>' +
+    '<div class="barra"><i style="width:' + avance + '%"></i></div>' +
+    (datos.length ? '<div class="datos">' + datos.map((d) =>
+      '<div><span>' + escaparHtml(d[0]) + '</span><b>' + escaparHtml(d[1]) + '</b></div>').join('') +
+      '</div>' : '') + '</div>' +
+    seccion('Movimientos y acciones recientes', movimientos.length ? movimientos.map((x) =>
+      '<div class="item mov"><time>' + fechaHoraCliente(x.fecha) + '</time><div><b>' + escaparHtml(x.tipo) + '</b>' +
+      (x.quien ? ' <span class="muted">· ' + escaparHtml(x.quien) + '</span>' : '') +
+      (x.texto ? '<div class="texto">' + escaparHtml(x.texto) + '</div>' : '') + '</div></div>').join('') : '') +
+    seccion('Fotos de la obra (' + fotos.length + ')', fotos.length
+      ? '<div class="fotos">' + fotos.map((f) =>
+          '<figure><a href="' + escaparHtml(f.src) + '" target="_blank" rel="noopener">' +
+          '<img src="' + escaparHtml(f.src) + '" alt="' + escaparHtml(f.name || 'Foto de obra') +
+          '" loading="lazy" decoding="async"></a><figcaption>' +
+          escaparHtml(campo(f, ['descripcion','desc','nota','name'])) +
+          (f.fecha ? '<br>' + fechaHoraCliente(f.fecha) : '') +
+          (f.ubicacion ? '<br>' + escaparHtml(f.ubicacion) : '') + '</figcaption></figure>').join('') +
+        '</div>' : '') +
+    seccion('Bitácora de obra (' + bitacora.length + ')', bitacora.length ? bitacora.map((x) => {
+      const color = x.estado === 'Aprobado' ? '#15803d' : (x.estado === 'Crítica' ? '#b91c1c' : '#b45309');
+      const detalle = [campo(x, ['detalle','observacion','descripcion']), campo(x, ['accion','acciones']), campo(x, ['requerimiento','requerimientos']), x.clima ? 'Clima: ' + x.clima : ''].filter(Boolean).join('\n');
+      return '<div class="item"><div class="meta"><span class="pill" style="background:' + color + '">' +
+        escaparHtml(x.estado || 'Registrado') + '</span><span class="muted">' + fechaHoraCliente(x.fecha) +
+        ' · ' + escaparHtml(x.tipo || '') + (x.clase ? ' · ' + escaparHtml(x.clase) : '') +
+        (x.resp ? ' · ' + escaparHtml(x.resp) : '') + '</span></div><div class="texto">' +
+        escaparHtml(x.act) + '</div>' + (detalle ? '<div class="texto muted">' + escaparHtml(detalle) + '</div>' : '') +
+        adjuntoHtml(x.adjunto) + firmaHtml(x) + '</div>';
+    }).join('') : '') +
+    seccion('Cronograma y próximas fechas', vencimientos.length ? vencimientos.map((v) =>
+      item(v.tipo, fechaHoraCliente(v.fecha), v.nombre)).join('') : '') +
+    seccion('Incidencias', incidencias.length ? incidencias.map((x) =>
+      item(campo(x, ['titulo','tipo']) || 'Incidencia',
+        [x.severidad, x.estado, campo(x, ['fecha','creadaEn']) ? fechaHoraCliente(campo(x, ['fecha','creadaEn'])) : ''].filter(Boolean).join(' · '),
+        [campo(x, ['descripcion','texto']), x.cierre ? 'Cierre: ' + campo(x.cierre, ['nota','texto']) : ''].filter(Boolean).join('\n'),
+        x.adjunto || x.foto)).join('') : '') +
+    seccion('Visitas de supervisión', visitas.length ? visitas.map((x) =>
+      item(campo(x, ['visitante','resp','responsable']) || 'Visita',
+        [x.estado, x.fecha ? fechaHoraCliente(x.fecha) : ''].filter(Boolean).join(' · '),
+        campo(x, ['observacion','texto','descripcion','respuesta']), x.adjunto || x.foto)).join('') : '') +
+    seccion('Planos y revisión vigente', planos.length ? planos.map((x) =>
+      item(campo(x, ['nombre','titulo','tipo']) || 'Plano',
+        [x.revision ? 'Revisión ' + x.revision : '', x.estado, x.fecha ? fechaCliente(x.fecha) : ''].filter(Boolean).join(' · '),
+        campo(x, ['descripcion','nota']), x.adjunto || x.foto)).join('') : '') +
+    seccion('Asistencia del personal', asistencia.length ? asistencia.map((x) =>
+      item(campo(x, ['persona','nombre']) || 'Personal',
+        [x.fecha ? fechaCliente(x.fecha) : '', x.cuadrilla, x.entrada ? 'Entrada ' + x.entrada : '', x.salida ? 'Salida ' + x.salida : ''].filter(Boolean).join(' · '), '')).join('') : '') +
+    seccion('Evidencias de estado', evidencias.length ? evidencias.map((x) =>
+      item(x.estado || 'Evidencia', x.fecha ? fechaHoraCliente(x.fecha) : '', campo(x, ['texto','descripcion']), x.adjunto || x.foto)).join('') : '') +
+    seccion('Seguridad y cierres', seguridad.length ? seguridad.map((x) =>
+      item(x.tipo || 'Seguridad',
+        [x.estado, x.calle, x.fecha ? fechaHoraCliente(x.fecha) : ''].filter(Boolean).join(' · '),
+        campo(x, ['descripcion','texto']), x.adjunto || x.foto)).join('') : '') +
+    seccion('Ensayos de calidad', ensayos.length ? ensayos.map((x) =>
+      '<div class="item"><span class="pill" style="background:' + (x.cumple ? '#15803d' : '#b91c1c') +
+      '">' + (x.cumple ? 'Cumple' : 'No cumple') + '</span> <b>' + escaparHtml(x.tipo) + '</b>' +
+      '<div class="muted">Muestra ' + escaparHtml(x.muestra) + ' · ' + fechaHoraCliente(x.fecha) +
+      ' · obtenido ' + escaparHtml(x.valor) + '</div></div>').join('') : '') +
+    seccion('Equipo de trabajo', equipos.length ? equipos.map((x) =>
+      item(x.nombre, [x.rol, x.turno].filter(Boolean).join(' · '), '')).join('') : '') +
+    seccion('Herramientas', herramientas.length ? herramientas.map((x) =>
+      item(x.nombre, ['Cantidad: ' + (x.cant != null ? x.cant : ''), x.estado].filter(Boolean).join(' · '), '')).join('') : '') +
+    seccion('Almacén', almacen.length ? almacen.map((x) =>
+      item(x.material, 'Cantidad: ' + (x.cant != null ? x.cant : '') + ' ' + (x.unidad || ''), '')).join('') : '') +
+    seccion('Notas', notas.length ? notas.map((x) =>
+      item('', x.fecha ? fechaHoraCliente(x.fecha) : '', x.texto)).join('') : '') +
+    '<footer>Vista de solo lectura generada por VIGIA. Este enlace vence el ' +
+    fechaCliente(expiraEn) + '.</footer></div></body></html>';
+}
+function paginaClienteTodas(obras, expiraEn, token) {
+  const tarjetas = (obras || []).map((obra) => {
+    const avance = Math.max(0, Math.min(100, numero(obra.avance, 0)));
+    const foto = (Array.isArray(obra.fotos) ? obra.fotos : [])
+      .filter((f) => f && typeof f.src === 'string' && /^\/api\/(fotos|archivos)\//.test(f.src))
+      .slice(-1)[0];
+    return '<a class="tarjeta" href="/cliente/' + escaparHtml(token) + '/' +
+      encodeURIComponent(String(obra.id)) + '">' +
+      (foto ? '<img src="' + escaparHtml(foto.src) + '" alt="">' : '') +
+      '<div class="fila"><b>' + escaparHtml(obra.name) + '</b><b>' + avance + '%</b></div>' +
+      '<div class="barra"><i style="width:' + avance + '%"></i></div>' +
+      '<div class="fila muted"><span>' + escaparHtml(obra.zone || '') +
+      (obra.estado ? ' · ' + escaparHtml(obra.estado) : '') + '</span>' +
+      (obra.cronoEntrega ? '<span>Entrega: ' + fechaCliente(obra.cronoEntrega) + '</span>' : '') +
+      '</div><div class="ver">Ver avance →</div></a>';
+  }).join('');
+  return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="robots" content="noindex,nofollow">' +
+    '<title>Sus obras · Avance de obra</title><style>' +
+    '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
+    'background:#f4f5f7;color:#111827;line-height:1.5}' +
+    '.caja{max-width:760px;margin:0 auto;padding:28px 18px 48px}' +
+    '.marca{font-size:12px;letter-spacing:.18em;font-weight:800;color:#b91c1c}' +
+    'h1{font-size:28px;margin:6px 0 2px}.zona{color:#4b5563;margin:0 0 18px}' +
+    '.tarjeta{display:block;background:#fff;border:1px solid #e5e7eb;border-radius:16px;' +
+    'padding:18px;margin:0 0 14px;color:inherit;text-decoration:none}' +
+    '.tarjeta img{width:100%;aspect-ratio:16/7;object-fit:cover;border-radius:12px;' +
+    'display:block;margin:0 0 12px}' +
+    '.barra{height:10px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin:10px 0 6px}' +
+    '.barra i{display:block;height:100%;background:#15803d;border-radius:99px}' +
+    '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
+    '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
+    'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.7.0g" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
+    '<h1>Sus obras</h1>' +
+    '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
+    (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
+    '<footer>Vista de solo lectura generada por VIGIA. Este enlace vence el ' +
+    fechaCliente(expiraEn) + '.</footer></div></body></html>';
+}
+function paginaEnlaceVencido() {
+  return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="robots" content="noindex,nofollow"><title>Enlace no disponible</title></head>' +
+    '<body style="font-family:system-ui,sans-serif;background:#f4f5f7;color:#111827;' +
+    'display:grid;place-items:center;min-height:100vh;margin:0;padding:20px;text-align:center">' +
+    '<div><div style="font-size:12px;letter-spacing:.18em;font-weight:800;color:#b91c1c">VIGIA</div>' +
+    '<h1 style="font-size:22px">Este enlace ya no está disponible</h1>' +
+    '<p style="color:#4b5563">Pida a su ingeniero un enlace nuevo para ver el avance de la obra.</p>' +
+    '</div></body></html>';
+}
+
+function crearServidor(opciones) {
+  const opts = opciones || {};
+  const env = opts.env || process.env;
+  const almacen = opts.almacen;
+  const validarToken = opts.validarToken || crearValidadorSupabase(env);
+  programarRespaldos(almacen, env);
+
+  const golpes = new Map();
+  function ipCliente(req) {
+    const confiarProxy = String(env.VIGIA_TRUST_PROXY || '').toLowerCase() === 'true' ||
+      !!env.RENDER;
+    if (confiarProxy) {
+      const reenviada = String(req.headers['x-forwarded-for'] || '')
+        .split(',')[0].trim();
+      if (/^[0-9a-fA-F:.]{3,64}$/.test(reenviada)) return reenviada;
+    }
+    return String(req.socket && req.socket.remoteAddress || '');
+  }
+  function limitar(req, clave, maximo) {
+    const ip = ipCliente(req);
+    const llave = ip + '|' + clave;
+    const ahoraMs = Date.now();
+    const lista = (golpes.get(llave) || []).filter((t) => ahoraMs - t < 60000);
+    lista.push(ahoraMs);
+    golpes.set(llave, lista);
+    if (golpes.size > 5000) golpes.clear();
+    if (lista.length > (maximo || 240)) throw new ErrorHttp(429, 'Demasiadas peticiones. Espera un minuto.');
+  }
+  function decodificar(v) {
+    try { return decodeURIComponent(String(v || '')); } catch (e) { return String(v || ''); }
+  }
+  async function usuarioPublico(req) {
+    const auth = String(req.headers.authorization || '');
+    const token = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : '';
+    if (token) return validarToken(token);
+    // Con Supabase configurado, la publica exige su sesion real. La
+    // identidad por dispositivo queda solo para desarrollo local sin
+    // Supabase, nunca como puerta alterna en produccion.
+    if (env.SUPABASE_URL || clavePublicaSupabase(env) || claveSecretaSupabase(env)) return validarToken(token);
+    const dispositivo = String(req.headers['x-vigia-dispositivo'] || '').trim();
+    if (/^[A-Za-z0-9-]{16,80}$/.test(dispositivo)) {
+      limitar(req, dispositivo);
+      const nombreCrudo = decodificar(req.headers['x-vigia-nombre']).trim();
+      const usuarioCrudo = decodificar(req.headers['x-vigia-usuario']).trim();
+      const nombre = nombreCrudo && nombreCrudo.toLowerCase() !== 'local'
+        ? nombreCrudo
+        : (usuarioCrudo && usuarioCrudo.toLowerCase() !== 'local'
+          ? usuarioCrudo
+          : 'Cliente ' + dispositivo.replace(/-/g, '').slice(0, 6).toUpperCase());
+      return { id: 'disp-' + hash(dispositivo).slice(0, 32), email: '', nombre: texto(nombre, 160), dispositivo: true };
+    }
+    return validarToken(token);
+  }
+
+  async function exigirAdmin(req) {
+    if (!adminConfigurado(env)) {
+      throw new ErrorHttp(503, 'El servidor no tiene configurado el acceso del administrador.');
+    }
+    const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+    const token = String(req.headers['x-admin-session'] || '').trim() || bearer;
+    const sesion = verificarSesionAdmin(env, token);
+    if (sesion) {
+      const revocada = await almacen.getRecord('nexgile_sesiones_revocadas', hash(token));
+      if (!revocada) return sesion;
+      throw new ErrorHttp(401, 'La sesion fue cerrada. Inicia sesion de nuevo.');
+    }
+    const recibida = String(req.headers['x-admin-key'] || '').trim() || bearer;
+    if (claveAdminValida(env, recibida)) return { usuario: usuarioAdminEsperado(env) };
+    throw new ErrorHttp(401, 'Sesion de administrador no valida o vencida.');
+  }
+
+  /* Registro de seguridad: entradas, salidas y accesos denegados del
+     admin y registros nuevos quedan en la auditoria que ya existe.
+     Nunca se guarda ninguna contrasena ni token. */
+  async function registrarSeguridad(accion, usuario, resultado) {
+    try {
+      const registro = {
+        id: 'S-' + crypto.randomUUID().slice(0, 8).toUpperCase(),
+        time: ahoraCorta(),
+        user: texto(usuario || '', 200),
+        module: 'Seguridad',
+        action: texto(accion, 120),
+        detail: texto(accion, 500),
+        result: resultado || 'Exitoso'
+      };
+      await almacen.upsertRecord('nexgile_audit', registro.id, registro, 'privada');
+    } catch (e) { /* el registro nunca tumba el acceso */ }
+  }
+
+  async function cerrarSesionAdmin(req, res) {
+    const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+    const token = String(req.headers['x-admin-session'] || '').trim() || bearer;
+    const sesion = verificarSesionAdmin(env, token);
+    if (sesion) {
+      await registrarSeguridad('Cierre de sesion de administrador', sesion.usuario);
+      await almacen.upsertRecord('nexgile_sesiones_revocadas', hash(token), {
+        usuario: sesion.usuario,
+        expiraEn: sesion.expiraEn || null,
+        cerradaEn: ahora()
+      }, 'privada');
+    }
+    return responder(res, 200, { ok: true, cerrada: !!sesion });
+  }
+
+  async function iniciarSesionAdmin(req, res) {
+    const cuerpo = await leerJson(req);
+    const usuario = texto(cuerpo.usuario, 160).trim();
+    const contrasena = String(cuerpo.contrasena || cuerpo.password || '');
+    const mantener = !!cuerpo.mantener;
+    if (!usuario || !contrasena) {
+      throw new ErrorHttp(400, 'Escribe el usuario administrador y la contrasena.');
+    }
+    limitar(req, 'admin-login:' + usuario.toLowerCase(), 10);
+    if (!adminConfigurado(env)) {
+      throw new ErrorHttp(503, 'El servidor no tiene configurado el acceso del administrador.');
+    }
+    const usuarioOk = comparacionSegura(
+      usuario.toLowerCase(), usuarioAdminEsperado(env).toLowerCase()
+    );
+    const claveOk = comparacionSegura(contrasena, claveAdminEsperada(env));
+    let valido = usuarioOk && claveOk;
+    if (!valido) valido = await loginAdminSupabase(env, usuario, contrasena);
+    if (!valido) {
+      await registrarSeguridad('Intento de acceso de administrador rechazado', usuario, 'Rechazado');
+      throw new ErrorHttp(401, 'Usuario o contrasena incorrectos.');
+    }
+    await registrarSeguridad('Inicio de sesion de administrador', usuario);
+    const sesion = firmarSesionAdmin(env, usuario, mantener);
+    return responder(res, 200, {
+      ok: true, token: sesion.token, usuario, expiraEn: sesion.expiraEn
+    });
+  }
+
+
+  async function iniciarSesionAdminOauth(req, res) {
+    const cuerpo = await leerJson(req);
+    const acceso = String(cuerpo.access_token || '');
+    const mantener = !!cuerpo.mantener;
+    if (!acceso) throw new ErrorHttp(400, 'Falta la sesion de Google o Apple.');
+    limitar(req, 'admin-login-oauth', 20);
+    const url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
+    const anon = clavePublicaSupabase(env);
+    if (!url || !anon || !correosAdmin(env).length) {
+      throw new ErrorHttp(503, 'El acceso con Google o Apple no esta configurado: falta ADMIN_EMAILS o Supabase.');
+    }
+    let respuesta;
+    try {
+      respuesta = await pedirJson(url + '/auth/v1/user', cabecerasSupabase(anon, acceso));
+    } catch (e) {
+      throw new ErrorHttp(502, 'No se pudo verificar la cuenta con Supabase.');
+    }
+    const datosUsuario = respuesta.datos || {};
+    const correo = String(datosUsuario.email || '').toLowerCase();
+    const meta = datosUsuario.app_metadata || {};
+    const proveedores = []
+      .concat(meta.provider || [], meta.providers || [],
+        (Array.isArray(datosUsuario.identities) ? datosUsuario.identities : [])
+          .map((identidad) => identidad && identidad.provider))
+      .map((proveedor) => String(proveedor || '').toLowerCase());
+    const proveedorOAuth = proveedores.includes('google') || proveedores.includes('apple');
+    const correoConfirmado = !!(datosUsuario.email_confirmed_at || datosUsuario.confirmed_at);
+    if (respuesta.status !== 200 || !correo || !proveedorOAuth || !correoConfirmado) {
+      throw new ErrorHttp(401, 'La sesion de Google o Apple no es valida. Inicia sesion de nuevo.');
+    }
+    if (!correosAdmin(env).includes(correo)) {
+      throw new ErrorHttp(403, 'Esa cuenta no esta autorizada para administrar VIGIA.');
+    }
+    const sesion = firmarSesionAdmin(env, correo, mantener);
+    return responder(res, 200, {
+      ok: true, token: sesion.token, usuario: correo, expiraEn: sesion.expiraEn
+    });
+  }
+
+  async function recuperarSesionAdmin(req, res) {
+    const cuerpo = await leerJson(req);
+    const usuario = texto(cuerpo.usuario, 160).trim();
+    if (!usuario) throw new ErrorHttp(400, 'Escribe primero tu usuario administrador.');
+    limitar(req, 'admin-recuperar:' + usuario.toLowerCase(), 5);
+    await recuperarAdminSupabase(env, usuario);
+    return responder(res, 200, {
+      ok: true,
+      mensaje: 'Si el correo está autorizado, recibirás el enlace de recuperación.'
+    });
+  }
+
+  async function accionesAdmin(req, res) {
+    const sesionAdmin = await exigirAdmin(req);
+    const crudo = await leerJson(req);
+    // El panel admin manda {action, args:{collection,id,value}} y la prueba
+    // manda los campos sueltos: se aceptan las dos formas.
+    const cuerpo = Object.assign({}, esObjeto(crudo.args) ? crudo.args : {}, crudo);
+    const accion = String(cuerpo.action || '');
+    const coleccion = String(cuerpo.collection || '');
+    if (!/^nexgile_[a-z_]+$/.test(coleccion) || COLECCIONES_PROTEGIDAS.has(coleccion)) throw new ErrorHttp(400, 'Coleccion no permitida: ' + coleccion);
+    if (accion === 'records.list') {
+      const limite = Math.max(1, Math.min(20000, numero(cuerpo.limit, 1000)));
+      const records = await almacen.listRecords(coleccion, limite);
+      if (coleccion === 'nexgile_documents') {
+        const conBinario = records.filter((registro) =>
+          registro && esObjeto(registro.value) && esArchivoEnEstado(registro.value.src));
+        await enLotes(conBinario, 4, async (registro) => {
+          const limpio = await extraerArchivoDeDocumento(almacen, env, registro);
+          const indice = records.indexOf(registro);
+          if (indice >= 0) records[indice] = limpio;
+        });
+      }
+      return responder(res, 200, { records, data: { records } });
+    }
+    if (accion === 'records.get') {
+      const registro = await almacen.getRecord(coleccion, String(cuerpo.id || ''));
+      if (!registro) throw new ErrorHttp(404, 'Registro no encontrado.');
+      return responder(res, 200, Object.assign({}, registro, { data: registro }));
+    }
+    if (accion === 'records.create' || accion === 'records.replace' || accion === 'records.put') {
+      let valor = cuerpo.value;
+      if (!esObjeto(valor)) throw new ErrorHttp(400, 'value debe ser un objeto.');
+      let id = String(cuerpo.id || valor.id || '');
+      if (!id) id = COLECCIONES_SINGLETON.has(coleccion) ? 'main' : 'rec-' + crypto.randomUUID();
+      valor = Object.assign({}, valor, { id });
+      const previo = await almacen.getRecord(coleccion, id);
+      if (coleccion === 'nexgile_anuncios') valor = limpiarAnuncio(valor, id, previo);
+      let registro;
+      if (coleccion === 'nexgile_documents' && esArchivoEnEstado(valor.src)) {
+        if (!(valor.vigia && valor.vigia.usuarioId) && valor.project) {
+          const proyectoDoc = await almacen.getRecord('nexgile_projects', String(valor.project));
+          if (proyectoDoc && proyectoDoc.value && proyectoDoc.value.vigia &&
+              proyectoDoc.value.vigia.usuarioId) {
+            valor = Object.assign({}, valor, { vigia: Object.assign({}, proyectoDoc.value.vigia) });
+          }
+        }
+        registro = await extraerArchivoDeDocumento(almacen, env, {
+          id, value: valor, origen: (previo && previo.origen) || 'privada'
+        });
+        valor = registro.value;
+      } else if (coleccion === 'nexgile_anuncios' && esArchivoSoportado(valor.imagen)) {
+        const guardada = await guardarArchivo(almacen, env, { id: 'admin' }, {
+          clave: 'anuncio:' + id + ':' + hash(valor.imagen).slice(0, 16),
+          obraId: '', nombre: valor.titulo || 'Anuncio', datos: valor.imagen
+        });
+        valor = Object.assign({}, valor, { imagen: guardada.url });
+        registro = await almacen.upsertRecord(coleccion, id, valor, 'privada');
+      } else {
+        registro = await almacen.upsertRecord(coleccion, id, valor, 'privada');
+      }
+      await sincronizarPrivadaAPublica(
+        almacen, coleccion, accion === 'records.create' ? 'create' : 'replace', previo, valor
+      ).catch((e) => console.error('sync privada->publica:', e.message));
+      if (coleccion !== 'nexgile_audit') {
+        const auditId = 'AUD-' + crypto.randomUUID();
+        await almacen.upsertRecord('nexgile_audit', auditId, {
+          id: auditId, action: (previo ? 'Editar ' : 'Crear ') + coleccion.replace('nexgile_', ''),
+          module: 'VIGIA ADMIN', detail: texto(valor.name || valor.title || valor.titulo || valor.email || id, 200),
+          by: texto(sesionAdmin.usuario || 'admin', 160), time: ahora()
+        }, 'privada').catch(() => {});
+      }
+      return responder(res, accion === 'records.create' ? 201 : 200, Object.assign({}, registro, { data: registro }));
+    }
+    if (accion === 'records.delete') {
+      const id = String(cuerpo.id || '');
+      const previo = await almacen.deleteRecord(coleccion, id);
+      if (previo) {
+        await sincronizarPrivadaAPublica(almacen, coleccion, 'delete', previo, null)
+          .catch((e) => console.error('sync privada->publica:', e.message));
+        if (coleccion !== 'nexgile_audit') {
+          const auditId = 'AUD-' + crypto.randomUUID();
+          await almacen.upsertRecord('nexgile_audit', auditId, {
+            id: auditId, action: 'Borrar ' + coleccion.replace('nexgile_', ''),
+            module: 'VIGIA ADMIN',
+            detail: texto((previo.value && (previo.value.name || previo.value.title ||
+              previo.value.email)) || id, 200),
+            by: texto(sesionAdmin.usuario || 'admin', 160), time: ahora()
+          }, 'privada').catch(() => {});
+        }
+      }
+      return responder(res, 200, { ok: true, id, data: { ok: true, id } });
+    }
+    throw new ErrorHttp(400, 'Accion no soportada: ' + accion);
+  }
+
+
+  async function rutaMotor(req, res, ruta) {
+    await usuarioPublico(req);
+    limitar(req, 'motor', 60);
+    const datos = await leerJson(req);
+    if (ruta === '/api/motor/presupuesto') {
+      return responder(res, 200, await ejecutarMotor(
+        process.env.JAVA_BIN || 'java', [RUTA_MOTOR_JAVA], datos, 'Java'));
+    }
+    if (ruta === '/api/motor/cubicacion') {
+      if (!fs.existsSync(RUTA_MOTOR_CPP)) {
+        throw new ErrorHttp(503,
+          'El motor C++ no esta compilado en este servidor.');
+      }
+      return responder(res, 200, await ejecutarMotor(
+        RUTA_MOTOR_CPP, [], datos, 'C++'));
+    }
+    return responder(res, 200, await ejecutarMotor(
+      process.env.PYTHON_BIN || 'python3', [RUTA_MOTOR_PYTHON], datos, 'Python'));
+  }
+
+  const servidor = http.createServer(async (req, res) => {
+    try {
+      res.__aceptaGzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+      const protoPeticion = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+      res.__esHttps = protoPeticion === 'https' || !!(req.socket && req.socket.encrypted);
+      /* Certificado SSL de Render: si llega por http detras del proxy,
+         se manda a https. En local no se toca nada. */
+      const hostPeticion = String(req.headers.host || '').trim();
+      const esHostLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(hostPeticion);
+      if (protoPeticion === 'http' && hostPeticion && !esHostLocal &&
+          (env.RENDER || String(env.VIGIA_FORZAR_HTTPS || '').toLowerCase() === 'true')) {
+        res.writeHead(308, { Location: 'https://' + hostPeticion + req.url });
+        res.end();
+        return;
+      }
+      aplicarCors(req, res, env);
+      if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
+      const url = new URL(req.url, 'http://localhost');
+      const ruta = url.pathname.replace(/\/+$/, '') || '/';
+
+      if (ruta === '/api/salud' || ruta === '/health') {
+        /* Publica y minima: el detalle de la base y la configuracion
+           solo se ve con sesion de admin en /api/admin/salud. */
+        return responder(res, 200, {
+          ok: true, servicio: 'Nexgile + VIGIA', version: VERSION, hora: ahora()
+        });
+      }
+      if (ruta === '/api/version' && req.method === 'GET') {
+        /* Ligera y sin cache: la publica y el admin la revisan al abrir,
+           al volver a la app y cada pocos minutos. Al subir una version
+           nueva a Render, aparece el aviso para actualizar sin borrar
+           sesion ni datos. */
+        return responder(res, 200, {
+          ok: true, version: versionAppServida(), novedades: novedadesAppServida(), backend: VERSION,
+          actualizacion: 'automatica', hora: ahora()
+        }, { 'Cache-Control': 'no-store' });
+      }
+      if ((ruta === '/api/motor/presupuesto'
+          || ruta === '/api/motor/cubicacion'
+          || ruta === '/api/motor/ensayos') && req.method === 'POST') {
+        return await rutaMotor(req, res, ruta);
+      }
+      if (ruta === '/api/gps/buscar' && req.method === 'GET') {
+        limitar(req, 'gps-buscar', 120);
+        const q = texto(url.searchParams.get('q'), 120).trim();
+        if (q.length < 3) return responder(res, 200, []);
+        const lat = Number(url.searchParams.get('lat'));
+        const lon = Number(url.searchParams.get('lon'));
+        return responder(res, 200, await buscarCallesGps(q,
+          Number.isFinite(lat) ? lat : NaN, Number.isFinite(lon) ? lon : NaN));
+      }
+      if (ruta === '/api/gps/direccion' && req.method === 'GET') {
+        limitar(req, 'gps-direccion', 120);
+        const lat = Number(url.searchParams.get('lat'));
+        const lon = Number(url.searchParams.get('lon'));
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+          throw new ErrorHttp(400, 'Coordenadas no validas.');
+        }
+        return responder(res, 200, await direccionGps(lat, lon));
+      }
+      if (ruta === '/api/registro' && req.method === 'POST') {
+        /* Registro por el backend: crea la cuenta confirmada en Supabase
+           y devuelve la sesion. Sin esperar correo de confirmacion. */
+        if (String(env.VIGIA_REGISTRO_ABIERTO || '').toLowerCase() === 'false') {
+          throw new ErrorHttp(403, 'El registro esta cerrado por ahora. Si ya tienes cuenta, inicia sesion.');
+        }
+        limitar(req, 'registro', 12);
+        const cuerpo = await leerJson(req);
+        const correo = texto(cuerpo.email, 200).trim().toLowerCase();
+        const contrasena = String(cuerpo.password || '');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+          throw new ErrorHttp(400, 'Escribe un correo completo y valido.');
+        }
+        if (contrasena.length < 8 || !/[A-Za-z]/.test(contrasena) || !/[0-9]/.test(contrasena)) {
+          throw new ErrorHttp(400, 'Crea una contrasena segura: al menos 8 caracteres, con letras y numeros.');
+        }
+        limitar(req, 'registro:' + correo, 6);
+        const cuentaNueva = await registrarUsuarioSupabase(env, correo, contrasena);
+        await registrarSeguridad('Registro de usuario nuevo', correo);
+        return responder(res, 200, cuentaNueva);
+      }
+      if (ruta === '/api/admin/salud' && req.method === 'GET') {
+        const sesion = await exigirAdmin(req);
+        return responder(res, 200, {
+          ok: true, servicio: 'Nexgile + VIGIA', version: VERSION,
+          usuario: sesion.usuario, rol: 'Administrador',
+          seguridad: {
+            autenticacion: true,
+            autorizacionRoles: true,
+            proteccionDatos: true,
+            https: !!res.__esHttps
+          },
+          entorno: env.NODE_ENV || 'development',
+          horaServidor: ahora(),
+          zonaHoraria: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+          node: process.version,
+          /* Solo estado de cada llave, nunca su valor. */
+          llavesApi: {
+            DATABASE_URL: !!env.DATABASE_URL,
+            SUPABASE_URL: !!env.SUPABASE_URL,
+            SUPABASE_ANON_KEY: !!clavePublicaSupabase(env),
+            SUPABASE_SERVICE_ROLE_KEY: !!configStorage(env),
+            ADMIN_PASSWORD: !!claveAdminEsperada(env),
+            ADMIN_SESSION_SECRET: !!env.ADMIN_SESSION_SECRET,
+            PAYPAL_CLIENT_ID: !!env.PAYPAL_CLIENT_ID,
+            PAYPAL_CLIENT_SECRET: !!env.PAYPAL_CLIENT_SECRET,
+            PAYPAL_WEBHOOK_ID: !!env.PAYPAL_WEBHOOK_ID
+          },
+          baseDatos: almacen.tipo,
+          baseDatosDetalle: almacen.descripcion || null,
+          supabaseConfigurado: !!(env.SUPABASE_URL && clavePublicaSupabase(env)),
+          supabaseStorageConfigurado: supabaseStorageConfigurado(env),
+          supabaseStorageBucket: configStorage(env) ? configStorage(env).bucket : '',
+          adminConfigurado: adminConfigurado(env),
+          paypalConfigurado: paypalConfigurado(env),
+          paypalModo: paypalModo(env, null),
+          registroAbierto: String(env.VIGIA_REGISTRO_ABIERTO || '').toLowerCase() !== 'false',
+          respaldoAutomatico: String(env.RESPALDO_AUTOMATICO || '').toLowerCase() !== 'false',
+          hora: ahora()
+        });
+      }
+      if (ruta === '/api/admin/pagos/transferencia/resolver' && req.method === 'POST') {
+        const sesionAdmin = await exigirAdmin(req);
+        const cuerpo = await leerJson(req);
+        const pagoId = texto(cuerpo.pagoId, 80).trim();
+        const decision = String(cuerpo.decision || '').toLowerCase();
+        if (!pagoId || !['aprobar', 'rechazar'].includes(decision)) {
+          throw new ErrorHttp(400, 'Falta el pago o la decision (aprobar/rechazar).');
+        }
+        const registro = await almacen.getRecord('nexgile_payments', pagoId);
+        if (!registro) throw new ErrorHttp(404, 'Ese pago no existe.');
+        const pago = registro.value;
+        if (!/transferencia/i.test(String(pago.proveedor || ''))) {
+          throw new ErrorHttp(400, 'Ese pago no es una transferencia bancaria.');
+        }
+        if (pago.estado === 'Completado') {
+          if (decision === 'rechazar') {
+            throw new ErrorHttp(409, 'Esa transferencia ya fue aprobada y completada.');
+          }
+          const vencimientoYa = await activarAlquilerPagado(
+            almacen, pago, null, 'Transferencia bancaria', '');
+          return responder(res, 200, {
+            ok: true, yaEstaba: true, pago,
+            alquiler: { plan: pago.plan, estado: 'Activo', vencimiento: vencimientoYa }
+          });
+        }
+        if (decision === 'rechazar') {
+          const rechazado = Object.assign({}, pago, {
+            estado: 'Rechazado', resueltoEn: ahora(),
+            resueltoPor: texto(sesionAdmin.usuario || 'admin', 120)
+          });
+          await almacen.upsertRecord('nexgile_payments', pagoId, rechazado, 'privada');
+          return responder(res, 200, { ok: true, pago: rechazado });
+        }
+        if (!/pendiente/i.test(String(pago.estado || ''))) {
+          throw new ErrorHttp(409, 'Esa transferencia ya fue resuelta: ' + pago.estado);
+        }
+        const pagoCompleto = Object.assign({}, pago, {
+          estado: 'Completado', completadoEn: ahora(),
+          resueltoPor: texto(sesionAdmin.usuario || 'admin', 120)
+        });
+        await almacen.upsertRecord('nexgile_payments', pagoId, pagoCompleto, 'privada');
+        const nuevoVencimiento = await activarAlquilerPagado(
+          almacen, pagoCompleto, null, 'Transferencia bancaria', '');
+        const auditId = 'AUD-' + crypto.randomUUID();
+        await almacen.upsertRecord('nexgile_audit', auditId, {
+          id: auditId, action: 'Transferencia aprobada', module: 'Pagos',
+          detail: pago.plan + ' · RD$' + numero(pago.monto, 0).toFixed(2) +
+            ' · ' + (pago.email || pago.nombre || pago.clienteId),
+          by: texto(sesionAdmin.usuario || 'admin', 160), time: ahora()
+        }, 'privada').catch(() => {});
+        return responder(res, 200, {
+          ok: true, pago: pagoCompleto,
+          alquiler: { plan: pago.plan, estado: 'Activo', vencimiento: nuevoVencimiento }
+        });
+      }
+      if (ruta === '/api/admin/historial' && req.method === 'GET') {
+        await exigirAdmin(req);
+        const email = texto(url.searchParams.get('email'), 200).trim().toLowerCase();
+        let usuarioId = texto(url.searchParams.get('usuarioId'), 200).trim();
+        let actual = null;
+        if (!usuarioId && email && almacen.buscarEstadoPorEmail) {
+          actual = await almacen.buscarEstadoPorEmail(email).catch(() => null);
+          if (actual) usuarioId = actual.usuarioId;
+        }
+        let historial = usuarioId && almacen.listHistorialEstados
+          ? await almacen.listHistorialEstados(usuarioId, MAX_HISTORIAL_ESTADO)
+          : [];
+        if (!historial.length && email && almacen.listHistorialPorEmail) {
+          historial = await almacen.listHistorialPorEmail(email, MAX_HISTORIAL_ESTADO);
+          if (!usuarioId && historial.length) usuarioId = historial[0].usuarioId;
+        }
+        if (usuarioId && !actual) {
+          actual = await almacen.getEstado(usuarioId).catch(() => null);
+        }
+        return responder(res, 200, {
+          ok: true, usuarioId: usuarioId || '',
+          email: (actual && actual.email) || email,
+          actual: actual ? {
+            version: actual.version, actualizadoEn: actual.actualizadoEn,
+            conteo: conteoProtegido(actual.estado)
+          } : null,
+          historial: historial.map((h) => ({
+            id: String(h.id), version: h.version, motivo: h.motivo,
+            creadoEn: h.creadoEn, conteo: conteoProtegido(h.estado)
+          }))
+        });
+      }
+      if (ruta === '/api/admin/historial/restaurar' && req.method === 'POST') {
+        await exigirAdmin(req);
+        const cuerpo = await leerJson(req);
+        const email = texto(cuerpo && cuerpo.email, 200).trim().toLowerCase();
+        let usuarioId = texto(cuerpo && cuerpo.usuarioId, 200).trim();
+        const historialId = texto(cuerpo && cuerpo.id, 120).trim();
+        if (!historialId) throw new ErrorHttp(400, 'Falta la version del historial a restaurar.');
+        if (!usuarioId && email && almacen.buscarEstadoPorEmail) {
+          const encontrado = await almacen.buscarEstadoPorEmail(email).catch(() => null);
+          if (encontrado) usuarioId = encontrado.usuarioId;
+        }
+        if (!usuarioId && email && almacen.listHistorialPorEmail) {
+          const lista = await almacen.listHistorialPorEmail(email, MAX_HISTORIAL_ESTADO);
+          const elegido = lista.find((h) => String(h.id) === historialId);
+          if (elegido) usuarioId = elegido.usuarioId;
+        }
+        if (!usuarioId || !almacen.restaurarHistorialEstado) {
+          throw new ErrorHttp(404, 'No se encontro ese cliente en el historial.');
+        }
+        const restaurado = await almacen.restaurarHistorialEstado(usuarioId, historialId);
+        if (!restaurado) throw new ErrorHttp(404, 'Esa version ya no esta en el historial.');
+        await sincronizarPublicaAPrivada(almacen,
+          { id: usuarioId, email: restaurado.email || email }, restaurado.estado)
+          .catch((e) => console.error('sync tras restaurar historial:', e.message));
+        return responder(res, 200, {
+          ok: true, usuarioId, version: restaurado.version,
+          conteo: conteoProtegido(restaurado.estado)
+        });
+      }
+      if (ruta === '/api/admin/respaldo' && req.method === 'GET') {
+        await exigirAdmin(req);
+        const { datos } = await datosRespaldo(almacen);
+        return responder(res, 200, JSON.stringify(datos, null, 2), {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="vigia-respaldo-' +
+            hoyISO() + '.json"'
+        });
+      }
+      if (ruta === '/api/admin/respaldo' && req.method === 'POST') {
+        await exigirAdmin(req);
+        const respaldo = await crearRespaldo(almacen, 'manual');
+        return responder(res, 201, { ok: true, respaldo });
+      }
+      if (ruta === '/api/admin/respaldos' && req.method === 'GET') {
+        await exigirAdmin(req);
+        const lista = await almacen.listRecords('nexgile_respaldos', 10, { sinDatosRespaldo: true });
+        return responder(res, 200, {
+          ok: true,
+          respaldos: lista.map((r) => ({
+            id: r.id, creadoEn: r.value.creadoEn, origen: r.value.origen,
+            resumen: r.value.resumen
+          }))
+        });
+      }
+
+      if (ruta === '/' || ruta === '/publica' || ruta === '/instalar') {
+        return servirHtml(req, res, RUTA_PUBLICA);
+      }
+      if (ruta === '/privada' || ruta === '/admin') {
+        const marcaPuente = '<script data-nexgile-puente-backend>';
+        const config = '<script>window.NEXGILE_CONFIG={backend:true,apiBase:""};</script>';
+        return servirHtml(req, res, RUTA_PRIVADA, (crudo) => crudo.includes(marcaPuente)
+          ? crudo.replace(marcaPuente, config + marcaPuente)
+          : crudo.replace('</head>', config + '</head>'));
+      }
+      if (ruta.endsWith('/03-Compartido/01-configuracion.js') || ruta === '/03-Compartido/01-configuracion.js') {
+        const config = {
+          supabaseUrl: String(env.SUPABASE_URL || ''),
+          supabaseAnonKey: clavePublicaSupabase(env),
+          apiUrl: '',
+          registroAbierto: String(env.VIGIA_REGISTRO_ABIERTO || '').toLowerCase() !== 'false',
+          mesesGratis: 1
+        };
+        return responder(res, 200,
+          'window.VIGIA_CONFIG = ' + JSON.stringify(config).replace(/</g, '\\u003c') + ';\n',
+          { 'Content-Type': 'application/javascript; charset=utf-8' });
+      }
+
+      if (ruta === '/03-Compartido/manifest.webmanifest' ||
+          ruta.endsWith('/03-Compartido/manifest.webmanifest')) {
+        return responder(res, 200,
+          leerArchivoCache(path.join(RAIZ, '02-Frontend', '03-Compartido', 'manifest.webmanifest')),
+          { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-store' });
+      }
+      if (ruta === '/service-worker.js') {
+        return responder(res, 200,
+          leerArchivoCache(path.join(RAIZ, '02-Frontend', '03-Compartido', 'service-worker.js')),
+          { 'Content-Type': 'application/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-store' });
+      }
+      if (ruta === '/03-Compartido/icon-192.png' || ruta === '/03-Compartido/icon-512.png' ||
+          ruta === '/03-Compartido/icon-maskable-512.png' ||
+          ruta === '/03-Compartido/logo-vigia.png' ||
+          ruta === '/favicon.ico' || ruta === '/apple-touch-icon.png') {
+        const icono = ruta.endsWith('icon-maskable-512.png') ? 'icon-maskable-512.png'
+          : ruta.endsWith('logo-vigia.png') ? 'logo-vigia.png'
+          : ruta.endsWith('512.png') ? 'icon-512.png' : 'icon-192.png';
+        return responder(res, 200,
+          leerArchivoCache(path.join(RAIZ, '02-Frontend', '03-Compartido', icono)),
+          { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
+      }
+
+
+      /* ----- cobro PayPal: alquiler desde la app publica ----- */
+      if (ruta === '/api/pagos/config' && req.method === 'GET') {
+        const config = await leerConfigCobro(almacen);
+        const salida = configCobroPublica(env, config);
+        salida.mesesGratis = 1;
+        if (req.headers.authorization) {
+          try {
+            const usuario = await usuarioPublico(req);
+            salida.acceso = resumenAcceso(await accesoCliente(almacen, usuario, false));
+          } catch (e) { /* sin sesion valida solo van los precios */ }
+        }
+        return responder(res, 200, salida);
+      }
+      if (ruta === '/api/pagos/paypal/client-token' && req.method === 'GET') {
+        /* Token corto para los campos seguros de tarjeta dentro del
+           cuadro premium. La tarjeta se escribe en PayPal, nunca
+           llega a este servidor y no se guarda ningun numero. */
+        const usuario = await usuarioPublico(req);
+        const config = await leerConfigCobro(almacen);
+        if (!config.activo) throw new ErrorHttp(503, 'El cobro esta desactivado en Configuracion.');
+        if (!paypalConfigurado(env)) {
+          throw new ErrorHttp(503, 'La pasarela de pago está en activación. Inténtalo más tarde.');
+        }
+        limitar(req, 'paypal-token:' + usuario.id, 30);
+        const modo = paypalModo(env, config);
+        const respuesta = await paypalPedir(env, modo,
+          '/v1/identity/generate-token', 'POST', {});
+        const clientToken = respuesta.datos && respuesta.datos.client_token;
+        if ((respuesta.status !== 200 && respuesta.status !== 201) || !clientToken) {
+          throw new ErrorHttp(502, 'PayPal no habilito los campos de tarjeta.');
+        }
+        return responder(res, 200, { ok: true, clientToken: String(clientToken) });
+      }
+      if (ruta === '/api/pagos/paypal/crear-orden' && req.method === 'POST') {
+        const usuario = await usuarioPublico(req);
+        const cuerpo = await leerJson(req);
+        const config = await leerConfigCobro(almacen);
+        if (!config.activo) throw new ErrorHttp(503, 'El cobro por PayPal esta desactivado en Configuracion.');
+        const plan = PLANES_ALQUILER.find((x) => x.id === String(cuerpo.plan || '').toLowerCase());
+        if (!plan) throw new ErrorHttp(400, 'Plan de alquiler no valido.');
+        if (plan.gratis) {
+          throw new ErrorHttp(400, 'La version Basica es gratis. Elige Profesional o Avanzado para las funciones extras.');
+        }
+        const precio = config.planes[plan.id].precio;
+        const dias = config.planes[plan.id].dias;
+        if (!(precio > 0)) {
+          const visibleRD = config.planes[plan.id].precioVisibleRD;
+          throw new ErrorHttp(503, visibleRD > 0
+            ? 'El Plan ' + plan.nombre + ' cuesta RD$' + visibleRD.toFixed(2) +
+              ', pero PayPal no cobra en pesos dominicanos. Falta poner el equivalente en ' +
+              config.moneda + ' en Configuracion > Cobro con tarjeta y PayPal.'
+            : 'El precio del plan ' + plan.nombre +
+              ' todavia no esta puesto en Configuracion > Cobro con tarjeta y PayPal.');
+        }
+        if (!paypalConfigurado(env)) {
+          throw new ErrorHttp(503, 'La pasarela de pago está en activación. Inténtalo más tarde.');
+        }
+        limitar(req, 'paypal:' + usuario.id, 20);
+        const modo = paypalModo(env, config);
+        const pagoId = 'PAY-' + crypto.randomUUID().slice(0, 8).toUpperCase();
+        const clienteId = idCorto('CL', usuario.id);
+        const origen = (() => {
+          const basePublica = String(env.PUBLIC_BASE_URL || env.APP_BASE_URL || '').trim();
+          const candidatos = [basePublica, String(req.headers.origin || '')];
+          const permitidos = String(env.CORS_ORIGINS || '').split(',')
+            .map((x) => x.trim()).filter(Boolean);
+          const hostPropio = String(req.headers.host || '').trim();
+          for (const candidato of candidatos) {
+            if (!candidato) continue;
+            try {
+              const u = new URL(candidato);
+              const esLocal = ['localhost', '127.0.0.1'].includes(u.hostname);
+              if ((u.protocol === 'https:' || (esLocal && u.protocol === 'http:')) &&
+                  (u.host === hostPropio || permitidos.includes(u.origin) || esLocal ||
+                   candidato === basePublica)) {
+                return u.origin;
+              }
+            } catch (e) { /* origen no valido: se usa el host propio */ }
+          }
+          return 'https://' + hostPropio;
+        })();
+        const respuesta = await paypalPedir(env, modo, '/v2/checkout/orders', 'POST', {
+          intent: 'CAPTURE',
+          purchase_units: [{
+            reference_id: pagoId,
+            invoice_id: pagoId,
+            custom_id: clienteId + '|' + plan.id + '|' + dias,
+            description: 'Alquiler VIGIA · Plan ' + plan.nombre + ' · ' + dias + ' dias',
+            amount: { currency_code: config.moneda, value: precio.toFixed(2) }
+          }],
+          application_context: {
+            brand_name: 'VIGIA', user_action: 'PAY_NOW',
+            return_url: origen + '/?pago=paypal-ok',
+            cancel_url: origen + '/?pago=paypal-cancelado'
+          }
+        }, { 'PayPal-Request-Id': pagoId });
+        if ((respuesta.status !== 200 && respuesta.status !== 201) || !respuesta.datos || !respuesta.datos.id) {
+          throw new ErrorHttp(502, 'PayPal no creo la orden de cobro.');
+        }
+        const pago = {
+          id: pagoId, proveedor: 'PayPal', estado: 'Creada', modo,
+          ordenId: String(respuesta.datos.id), clienteId,
+          usuarioId: usuario.id, email: texto(usuario.email, 200),
+          nombre: texto(usuario.nombre, 160), plan: plan.nombre, planId: plan.id,
+          monto: precio, moneda: config.moneda,
+          precioVisibleRD: config.planes[plan.id].precioVisibleRD,
+          dias, fecha: ahora()
+        };
+        await almacen.upsertRecord('nexgile_payments', pagoId, pago, 'publica');
+        return responder(res, 201, {
+          ok: true, ordenId: pago.ordenId, pagoId, plan: plan.nombre,
+          monto: precio, moneda: config.moneda, dias,
+          clientId: String(env.PAYPAL_CLIENT_ID).trim(), modo
+        });
+      }
+      if (ruta === '/api/pagos/paypal/capturar' && req.method === 'POST') {
+        const usuario = await usuarioPublico(req);
+        const cuerpo = await leerJson(req);
+        const ordenId = texto(cuerpo.ordenId, 120).trim();
+        if (!ordenId) throw new ErrorHttp(400, 'Falta la orden de PayPal.');
+        const registro = almacen.buscarRecordPorCampo
+          ? await almacen.buscarRecordPorCampo('nexgile_payments', 'ordenId', ordenId)
+          : (await almacen.listRecords('nexgile_payments', 5000))
+              .find((x) => x.value && x.value.ordenId === ordenId);
+        if (!registro) throw new ErrorHttp(404, 'Esa orden no existe en VIGIA.');
+        const pago = registro.value;
+        if (String(pago.usuarioId) !== String(usuario.id)) {
+          throw new ErrorHttp(403, 'Esa orden pertenece a otra cuenta.');
+        }
+        if (pago.estado === 'Completado') {
+          const vencimientoYa = await activarAlquilerPagado(
+            almacen, pago, usuario, 'PayPal', ordenId);
+          return responder(res, 200, {
+            ok: true, yaEstaba: true, pago,
+            alquiler: { plan: pago.plan, estado: 'Activo', vencimiento: vencimientoYa }
+          });
+        }
+        if (!paypalConfigurado(env)) {
+          throw new ErrorHttp(503, 'La pasarela de pago está en activación. Inténtalo más tarde.');
+        }
+        const modo = pago.modo === 'live' ? 'live' : 'sandbox';
+        const respuesta = await paypalPedir(env, modo,
+          '/v2/checkout/orders/' + encodeURIComponent(ordenId) + '/capture', 'POST', {},
+          { 'PayPal-Request-Id': pago.id + '-capture' });
+        const datos = respuesta.datos || {};
+        const unidad = Array.isArray(datos.purchase_units) ? datos.purchase_units[0] : null;
+        const captura = unidad && unidad.payments && Array.isArray(unidad.payments.captures)
+          ? unidad.payments.captures[0] : null;
+        if (respuesta.status !== 200 && respuesta.status !== 201 ||
+            datos.status !== 'COMPLETED' || !captura || captura.status !== 'COMPLETED') {
+          throw new ErrorHttp(502, 'PayPal no completo el cobro. No se activo ningun alquiler.');
+        }
+        const referenciaCaptura = String(unidad.reference_id || unidad.invoice_id || '');
+        const customCaptura = String(unidad.custom_id || '');
+        if ((datos.id && String(datos.id) !== ordenId) ||
+            (referenciaCaptura && referenciaCaptura !== pago.id) ||
+            (customCaptura && !customCaptura.startsWith(pago.clienteId + '|' + pago.planId + '|'))) {
+          throw new ErrorHttp(502, 'La orden capturada por PayPal no coincide con el alquiler. Revisa el pago en PayPal.');
+        }
+        const montoCapturado = numero(captura.amount && captura.amount.value, 0);
+        const monedaCapturada = String(captura.amount && captura.amount.currency_code || '');
+        if (Math.abs(montoCapturado - numero(pago.monto, 0)) > 0.01 || monedaCapturada !== pago.moneda) {
+          throw new ErrorHttp(502, 'El monto capturado por PayPal no coincide con el alquiler. Revisa el pago en PayPal.');
+        }
+        const pagador = datos.payer || {};
+        const pagoCompleto = Object.assign({}, pago, {
+          estado: 'Completado', capturaId: String(captura.id || ''),
+          pagadorEmail: texto(pagador.email_address, 200),
+          pagadorId: texto(pagador.payer_id, 120), completadoEn: ahora()
+        });
+        await almacen.upsertRecord('nexgile_payments', pago.id, pagoCompleto, 'publica');
+        const nuevoVencimiento = await activarAlquilerPagado(
+          almacen, pagoCompleto, usuario, 'PayPal', ordenId);
+        const auditId = 'AUD-' + crypto.randomUUID();
+        await almacen.upsertRecord('nexgile_audit', auditId, {
+          id: auditId, action: 'Cobro PayPal recibido', module: 'Pagos',
+          detail: pago.plan + ' · ' + pago.moneda + ' ' + numero(pago.monto, 0).toFixed(2) +
+            ' · ' + (pago.email || pago.nombre || pago.clienteId),
+          by: texto(usuario.email || usuario.nombre, 160), time: ahora()
+        }, 'publica').catch(() => {});
+        return responder(res, 200, {
+          ok: true, pago: pagoCompleto,
+          alquiler: { plan: pago.plan, estado: 'Activo', vencimiento: nuevoVencimiento }
+        });
+      }
+      if (ruta === '/api/pagos/transferencia/reportar' && req.method === 'POST') {
+        throw new ErrorHttp(410, 'La transferencia bancaria no esta disponible. Usa tarjeta o PayPal en Ajustes > Planes y pagos.');
+      }
+      if (ruta === '/api/pagos/paypal/webhook' && req.method === 'POST') {
+        const evento = await leerJson(req);
+        const webhookId = String(env.PAYPAL_WEBHOOK_ID || '').trim();
+        const configWebhook = await leerConfigCobro(almacen);
+        if (paypalModo(env, configWebhook) === 'live' && !webhookId) {
+          throw new ErrorHttp(401, 'Webhook de PayPal sin configurar: falta configurar el webhook.');
+        }
+        if (webhookId && !paypalConfigurado(env)) {
+          throw new ErrorHttp(401, 'Webhook de PayPal sin verificar: faltan credenciales de PayPal.');
+        }
+        if (webhookId && paypalConfigurado(env)) {
+          const verificacion = await paypalPedir(env, paypalModo(env, configWebhook),
+            '/v1/notifications/verify-webhook-signature', 'POST', {
+              auth_algo: String(req.headers['paypal-auth-algo'] || ''),
+              cert_url: String(req.headers['paypal-cert-url'] || ''),
+              transmission_id: String(req.headers['paypal-transmission-id'] || ''),
+              transmission_sig: String(req.headers['paypal-transmission-sig'] || ''),
+              transmission_time: String(req.headers['paypal-transmission-time'] || ''),
+              webhook_id: webhookId, webhook_event: evento
+            });
+          if (!verificacion.datos || verificacion.datos.verification_status !== 'SUCCESS') {
+            throw new ErrorHttp(401, 'Webhook de PayPal no verificado.');
+          }
+        }
+        const eventoId = texto(evento.id, 160) || ('EV-' + crypto.randomUUID());
+        await almacen.upsertRecord('nexgile_payment_events', eventoId, {
+          id: eventoId, proveedor: 'PayPal',
+          tipo: texto(evento.event_type, 160), fecha: ahora(),
+          recursoId: texto(evento.resource && evento.resource.id, 160),
+          estado: texto(evento.resource && evento.resource.status, 80)
+        }, 'publica');
+        return responder(res, 200, { ok: true });
+      }
+
+      if ((ruta === '/api/fotos' || ruta === '/api/archivos') && req.method === 'POST') {
+        const usuario = await usuarioPublico(req);
+        limitar(req, 'foto:' + usuario.id, 600);
+        const cuerpo = await leerJson(req);
+        if (!esObjeto(cuerpo) || !esArchivoEnEstado(cuerpo.datos)) {
+          throw new ErrorHttp(400, 'Falta el archivo en formato imagen o PDF.');
+        }
+        const acceso = await accesoCliente(almacen, usuario, true);
+        if (!acceso.permitido) throw new ErrorHttp(403, mensajeAcceso(acceso));
+        const claveArchivo = texto(cuerpo.clave, 240) || crypto.randomUUID();
+        const archivoPrevio = parseArchivoDataUrl(cuerpo.datos);
+        const idPrevio = idArchivo(env, usuario.id, claveArchivo, archivoPrevio.buffer);
+        const yaGuardado = almacen.existeFoto
+          ? await almacen.existeFoto(idPrevio, usuario.id).catch(() => false) : false;
+        if (!yaGuardado) {
+          const estadoActual = await almacen.getEstado(usuario.id).catch(() => null);
+          const guardados = almacen.contarFotosUsuario
+            ? await almacen.contarFotosUsuario(usuario.id).catch(() => 0) : 0;
+          if (contarUsoEstado(estadoActual && estadoActual.estado).fotos >= acceso.limites.fotos ||
+              guardados >= acceso.limites.fotos + 100) {
+            throw new ErrorHttp(402, mensajeLimite(acceso,
+              { obras: 0, fotos: acceso.limites.fotos + 1 }));
+          }
+        }
+        const guardada = await guardarArchivo(almacen, env, usuario, {
+          clave: claveArchivo,
+          obraId: texto(cuerpo.obraId, 120),
+          nombre: texto(cuerpo.nombre, 200),
+          datos: cuerpo.datos
+        });
+        return responder(res, 201, Object.assign({ ok: true }, guardada));
+      }
+      if (req.method === 'GET' && /^\/api\/(?:fotos|archivos)\/f[a-f0-9]{36}$/.test(ruta)) {
+        const foto = await obtenerArchivo(almacen, env, ruta.split('/').pop());
+        if (!foto || !foto.buffer || !foto.buffer.length) throw new ErrorHttp(404, 'Archivo no encontrado.');
+        return responder(res, 200, foto.buffer, {
+          'Content-Type': mimeSeguro(foto.mime),
+          'Content-Length': String(foto.buffer.length),
+          'Cache-Control': 'private, max-age=31536000, immutable'
+        });
+      }
+      if (ruta === '/api/anuncios' && req.method === 'GET') {
+        limitar(req, 'anuncios', 240);
+        const hoy = hoyISO();
+        const anuncios = (await almacen.listRecords('nexgile_anuncios', 500))
+          .map((registro) => anuncioPublico(registro, hoy))
+          .filter(Boolean)
+          .sort((a, b) => (a.orden - b.orden) ||
+            String(b.actualizadoEn).localeCompare(String(a.actualizadoEn)))
+          .slice(0, 10);
+        return responder(res, 200, { ok: true, anuncios },
+          { 'Cache-Control': 'public, max-age=30' });
+      }
+      if (ruta === '/api/enlaces' && req.method === 'POST') {
+        const usuario = await usuarioPublico(req);
+        limitar(req, 'enlace:' + usuario.id, 60);
+        const cuerpo = await leerJson(req);
+        const automatico = !!(cuerpo && cuerpo.automatico);
+        const obraId = automatico ? 'auto' : texto(cuerpo && cuerpo.obraId, 120);
+        if (!obraId) throw new ErrorHttp(400, 'Falta la obra del enlace.');
+        if (obraId !== 'todas' && obraId !== 'auto') {
+          const guardado = await almacen.getEstado(usuario.id);
+          const obra = guardado && guardado.estado && Array.isArray(guardado.estado.obras)
+            ? guardado.estado.obras.find((o) => o && String(o.id) === obraId) : null;
+          if (!obra) throw new ErrorHttp(404, 'Esa obra no existe en su cuenta. Sincronice primero.');
+        }
+        const dias = automatico ? 365
+          : ([7, 30, 90].includes(Number(cuerpo.dias)) ? Number(cuerpo.dias) : 30);
+        if (automatico) {
+          const previos = await almacen.listEnlaces(usuario.id, 'auto');
+          for (const previo of previos) {
+            if (!previo.revocado) await almacen.revocarEnlace(usuario.id, previo.id);
+          }
+        }
+        const token = crypto.randomBytes(32).toString('base64')
+          .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        const enlace = {
+          id: 'en' + crypto.randomBytes(8).toString('hex'),
+          tokenHash: hash(token), usuarioId: usuario.id, obraId,
+          creadoEn: ahora(),
+          expiraEn: new Date(Date.now() + dias * 86400000).toISOString(),
+          revocado: false, ultimoUso: null
+        };
+        await almacen.putEnlace(enlace);
+        const protoCrudo = String(req.headers['x-forwarded-proto'] || '')
+          .split(',')[0].trim().toLowerCase();
+        const protocolo = (protoCrudo === 'https' || protoCrudo === 'http')
+          ? protoCrudo
+          : (req.socket && req.socket.encrypted ? 'https' : 'http');
+        const host = String(req.headers.host || '').trim();
+        const origen = host ? protocolo + '://' + host : '';
+        return responder(res, 201, {
+          ok: true, id: enlace.id, expiraEn: enlace.expiraEn,
+          url: origen + '/cliente/' + token
+        });
+      }
+      if (ruta === '/api/enlaces' && req.method === 'GET') {
+        const usuario = await usuarioPublico(req);
+        const obraId = texto(url.searchParams.get('obraId') || '', 120);
+        const lista = await almacen.listEnlaces(usuario.id, obraId || null);
+        return responder(res, 200, {
+          enlaces: lista.map((e) => ({
+            id: e.id, obraId: e.obraId, creadoEn: e.creadoEn, expiraEn: e.expiraEn,
+            revocado: !!e.revocado, ultimoUso: e.ultimoUso || null,
+            vigente: !e.revocado && new Date(e.expiraEn) > new Date()
+          }))
+        });
+      }
+      if (ruta === '/api/enlaces' && req.method === 'DELETE') {
+        const usuario = await usuarioPublico(req);
+        const cuerpo = await leerJson(req);
+        const idEnlace = texto((cuerpo && cuerpo.id) || url.searchParams.get('id') || '', 80);
+        const ok = await almacen.revocarEnlace(usuario.id, idEnlace);
+        if (!ok) throw new ErrorHttp(404, 'Ese enlace no existe en su cuenta.');
+        return responder(res, 200, { ok: true });
+      }
+      if (req.method === 'GET' && /^\/cliente\/[A-Za-z0-9_-]{20,80}(\/[A-Za-z0-9_-]{1,120})?$/.test(ruta)) {
+        limitar(req, 'cliente', 120);
+        const partes = ruta.split('/');
+        const token = partes[2];
+        const obraPedida = partes[3] ? decodificar(partes[3]) : '';
+        const enlace = await almacen.getEnlacePorHash(hash(token));
+        if (!enlace || enlace.revocado || new Date(enlace.expiraEn) <= new Date()) {
+          return responder(res, 410, paginaEnlaceVencido());
+        }
+        const guardado = await almacen.getEstado(enlace.usuarioId);
+        const estado = guardado && guardado.estado ? guardado.estado : {};
+        const obras = (Array.isArray(estado.obras) ? estado.obras : [])
+          .filter((o) => o && !o.archivada);
+        almacen.tocarEnlace(enlace.id).catch(() => {});
+        const esTodas = enlace.obraId === 'todas' || enlace.obraId === 'auto';
+        if (esTodas && !obraPedida) {
+          return responder(res, 200, paginaClienteTodas(obras, enlace.expiraEn, token),
+            { 'X-Robots-Tag': 'noindex, nofollow' });
+        }
+        const obraIdBuscada = esTodas ? obraPedida : String(enlace.obraId);
+        if (!esTodas && obraPedida && obraPedida !== String(enlace.obraId)) {
+          return responder(res, 410, paginaEnlaceVencido());
+        }
+        const obra = obras.find((o) => String(o.id) === obraIdBuscada);
+        if (!obra) return responder(res, 410, paginaEnlaceVencido());
+        return responder(res, 200, paginaCliente(obra, estado.entradas, enlace.expiraEn,
+          esTodas ? '/cliente/' + token : ''),
+          { 'X-Robots-Tag': 'noindex, nofollow' });
+      }
+      if (ruta === '/api/estado' && req.method === 'GET') {
+        const usuario = await usuarioPublico(req);
+        const acceso = resumenAcceso(await accesoCliente(almacen, usuario, true));
+        const guardado = await almacen.getEstado(usuario.id);
+        if (!guardado) return responder(res, 200, { estado: null, version: 0, acceso });
+        return responder(res, 200, {
+          estado: guardado.estado, version: guardado.version,
+          actualizadoEn: guardado.actualizadoEn, acceso
+        });
+      }
+      if (ruta === '/api/estado' && req.method === 'PUT') {
+        const usuario = await usuarioPublico(req);
+        const estado = await leerJson(req);
+        if (!esObjeto(estado) || !Array.isArray(estado.obras)) {
+          throw new ErrorHttp(400, 'El estado debe ser un objeto con la lista de obras.');
+        }
+        if (estado.obras.length > 500 || (Array.isArray(estado.entradas) && estado.entradas.length > 5000)) {
+          throw new ErrorHttp(413, 'El estado supera el tamano permitido.');
+        }
+        const acceso = await accesoCliente(almacen, usuario, true);
+        if (!acceso.permitido) throw new ErrorHttp(403, mensajeAcceso(acceso));
+        const usoNuevo = contarUsoEstado(estado);
+        if (usoNuevo.obras > acceso.limites.obras ||
+            usoNuevo.fotos > acceso.limites.fotos) {
+          const anterior = await almacen.getEstado(usuario.id).catch(() => null);
+          const usoAnterior = contarUsoEstado(anterior && anterior.estado);
+          /* Quien ya tenia mas datos conserva todo y puede editar; el
+             limite frena crecer por encima de lo que ya tenia. */
+          if (usoNuevo.obras > Math.max(acceso.limites.obras, usoAnterior.obras) ||
+              usoNuevo.fotos > Math.max(acceso.limites.fotos, usoAnterior.fotos)) {
+            throw new ErrorHttp(402, mensajeLimite(acceso, usoNuevo));
+          }
+        }
+        const guardadoPrevio = await almacen.getEstado(usuario.id).catch(() => null);
+        /* Candado 1 (descargar antes de subir): la app 3.1.5.7.0g declara la
+           version base que descargo del servidor en esta sesion. Si no
+           coincide con la guardada, no sube nada hasta descargar. */
+        if (req.headers['x-vigia-app'] !== undefined) {
+          const baseDeclarada = numero(req.headers['x-vigia-base'], -1);
+          const versionGuardada = guardadoPrevio ? guardadoPrevio.version : 0;
+          if (baseDeclarada !== versionGuardada) {
+            throw new ErrorHttp(409, 'Proteccion de datos: antes de subir hay que ' +
+              'descargar la version del servidor (base ' + baseDeclarada +
+              ', servidor ' + versionGuardada + '). No se guardo nada.');
+          }
+        }
+        /* Proteccion contra el vacio: un cliente que abre sin datos
+           (servidor despertando, sesion nueva, carga fallida) no puede
+           pisar las obras guardadas con un estado vacio. Solo pasa si el
+           usuario elimino su ultima obra y lo confirmo en la app. */
+        if (estado.obras.length === 0 &&
+            String(req.headers['x-vigia-borrado-total'] || '') !== 'confirmado') {
+          const obrasGuardadas = guardadoPrevio && guardadoPrevio.estado &&
+            Array.isArray(guardadoPrevio.estado.obras) ? guardadoPrevio.estado.obras.length : 0;
+          if (obrasGuardadas > 0) {
+            throw new ErrorHttp(409, 'Proteccion de datos: el servidor conserva ' +
+              obrasGuardadas + ' obra(s) y no acepto guardar un estado vacio encima.');
+          }
+        }
+        /* Candado 2 (reduccion confirmada): si el estado nuevo trae menos
+           obras, entradas, lugares o fotos que el guardado, solo pasa si
+           la app confirma que el usuario borro en este equipo. Una carga
+           incompleta o un equipo desactualizado no puede encoger la nube. */
+        if (guardadoPrevio && guardadoPrevio.estado &&
+            String(req.headers['x-vigia-reduccion'] || '') !== 'confirmada' &&
+            String(req.headers['x-vigia-borrado-total'] || '') !== 'confirmado') {
+          const antes = conteoProtegido(guardadoPrevio.estado);
+          const despues = conteoProtegido(estado);
+          if (reduccionProtegida(antes, despues)) {
+            throw new ErrorHttp(409, 'Proteccion de datos: el guardado traia menos ' +
+              'datos que el servidor (obras ' + antes.obras + '->' + despues.obras +
+              ', entradas ' + antes.entradas + '->' + despues.entradas +
+              ', lugares ' + antes.lugares + '->' + despues.lugares +
+              ', fotos ' + antes.fotos + '->' + despues.fotos +
+              ') y no se acepto sin confirmacion de borrado.');
+          }
+        }
+        const mapaArchivos = {};
+        const archivosExtraidos = await extraerArchivosDelEstado(almacen, env, usuario, estado, mapaArchivos);
+        const versionEsperada = numero(req.headers['x-vigia-version'], 0);
+        let resultado;
+        try {
+          resultado = await almacen.putEstado(usuario, estado, versionEsperada);
+        } catch (e) {
+          if (e && e.status === 409 && Object.keys(mapaArchivos).length) {
+            await almacen.tocarEstado(usuario.id, (estadoActual) =>
+              aplicarUrlsArchivo(estadoActual, mapaArchivos) > 0).catch(() => {});
+          }
+          throw e;
+        }
+        const sync = await sincronizarPublicaAPrivada(almacen, usuario, estado)
+          .catch((e) => { console.error('sync publica->privada:', e.message); return null; });
+        return responder(res, 200, { ok: true, version: resultado.version, fotosExtraidas: archivosExtraidos, archivosExtraidos, sincronizado: !!sync, proyectos: sync ? sync.proyectos : 0, acceso: resumenAcceso(acceso) });
+      }
+      if (ruta === '/api/accion' && req.method === 'POST') {
+        const usuario = await usuarioPublico(req);
+        const accion = await leerJson(req);
+        await almacen.addAccion(usuario, accion);
+        const auditoria = {
+          id: 'A-' + crypto.randomUUID().slice(0, 8).toUpperCase(),
+          time: ahoraCorta(),
+          user: texto(usuario.email || usuario.nombre, 200),
+          module: 'Conexión Área Pública',
+          action: texto(accion.accion, 120) || 'accion',
+          detail: texto(
+            (accion.detalle && (accion.detalle.boton || accion.detalle.obra || accion.detalle.nombre)) || accion.accion || '',
+            500
+          ),
+          result: 'Exitoso'
+        };
+        await almacen.upsertRecord('nexgile_audit', auditoria.id, auditoria, 'publica');
+        return responder(res, 201, { ok: true });
+      }
+
+      if (ruta === '/api/admin/login' && req.method === 'POST') return await iniciarSesionAdmin(req, res);
+      if (ruta === '/api/admin/login-oauth' && req.method === 'POST') return await iniciarSesionAdminOauth(req, res);
+      if (ruta === '/api/admin/recuperar' && req.method === 'POST') return await recuperarSesionAdmin(req, res);
+      if ((ruta === '/api/admin/logout' || ruta === '/api/admin/cerrar-sesion') && req.method === 'POST') {
+        return await cerrarSesionAdmin(req, res);
+      }
+      if (ruta === '/api/admin/sesion' && req.method === 'GET') {
+        const sesion = await exigirAdmin(req);
+        return responder(res, 200, { ok: true, usuario: sesion.usuario, rol: 'Administrador', expiraEn: sesion.expiraEn || null });
+      }
+      if (ruta === '/api/admin/acciones' && req.method === 'POST') return await accionesAdmin(req, res);
+      if (ruta === '/api/admin/estado-comunicacion' && req.method === 'GET') {
+        await exigirAdmin(req);
+        if (almacen.contarRecords) {
+          const clientes = await almacen.contarRecords('nexgile_clients');
+          const proyectos = await almacen.contarRecords('nexgile_projects');
+          const publicos = await almacen.contarRecords('nexgile_projects', 'publica');
+          return responder(res, 200, {
+            ok: true, baseDatos: almacen.tipo, version: VERSION,
+            clientes: clientes.total,
+            proyectosTotales: proyectos.total,
+            proyectosDesdePublica: publicos.total,
+            ultimaSync: publicos.ultima || ''
+          });
+        }
+        const clientes = await almacen.listRecords('nexgile_clients', 5000);
+        const proyectos = await almacen.listRecords('nexgile_projects', 5000);
+        const publicos = proyectos.filter((p) => p.origen === 'publica');
+        return responder(res, 200, {
+          ok: true, baseDatos: almacen.tipo, version: VERSION,
+          clientes: clientes.length,
+          proyectosTotales: proyectos.length,
+          proyectosDesdePublica: publicos.length,
+          ultimaSync: publicos.reduce((max, p) => (String(p.updated_at) > max ? String(p.updated_at) : max), '')
+        });
+      }
+
+      return responder(res, 404, { error: 'Ruta no encontrada: ' + req.method + ' ' + ruta });
+    } catch (e) {
+      const status = e && Number.isInteger(e.status) && e.status >= 400 && e.status <= 599 ? e.status : 500;
+      if (status >= 500) console.error(e);
+      return responder(res, status, { error: e.message || 'Error interno.' });
+    }
+  });
+  return servidor;
+}
+
+async function main() {
+  const env = process.env;
+  if (env.NODE_ENV === 'production') {
+    const faltan = [];
+    if (!env.DATABASE_URL) faltan.push('DATABASE_URL');
+    if (!env.SUPABASE_URL) faltan.push('SUPABASE_URL');
+    if (!clavePublicaSupabase(env)) faltan.push('SUPABASE_ANON_KEY');
+    if (!claveAdminEsperada(env) && !adminConfigurado(env)) faltan.push('ADMIN_PASSWORD');
+    if (faltan.length) {
+      console.error('Faltan variables de entorno en produccion: ' + faltan.join(', ') + '.');
+      process.exit(1);
+    }
+    if (!configStorage(env)) {
+      console.warn('Sin SUPABASE_SERVICE_ROLE_KEY: las fotos y PDF quedan en la base de datos. ' +
+        'Agregala en Render > Environment para guardarlos en Supabase Storage.');
+    }
+  }
+  let almacen;
+  if (env.DATABASE_URL) {
+    almacen = new AlmacenPostgres(env.DATABASE_URL, env);
+  } else if (env.NODE_ENV === 'production') {
+    console.error('Falta DATABASE_URL. En produccion los datos deben vivir en PostgreSQL, no en un archivo.');
+    process.exit(1);
+  } else {
+    almacen = new AlmacenArchivo(env.DATA_FILE || path.join(__dirname, 'datos-locales.json'));
+    console.log('Sin DATABASE_URL: usando archivo local solo para desarrollo.');
+  }
+  await almacen.init();
+  if (almacen.descripcion) {
+    console.log('Base de datos conectada: ' + almacen.descripcion.host + ':' + almacen.descripcion.puerto +
+      ' usuario ' + almacen.descripcion.usuario +
+      (almacen.descripcion.usuarioCorregido ? ' (usuario pooler corregido automaticamente)' : ''));
+  }
+  const puerto = numero(env.PORT, 3000);
+  crearServidor({ env, almacen }).listen(puerto, () => {
+    console.log('Nexgile + VIGIA escuchando en el puerto ' + puerto);
+    console.log('Publica: /   Privada: /privada   Salud: /api/salud');
+  });
+}
+
+if (require.main === module) {
+  main().catch((e) => { console.error(e); process.exit(1); });
+}
+
+module.exports = {
+  crearServidor, AlmacenArchivo, AlmacenPostgres, normalizarDatabaseUrl,
+  parseMonto, parseCoords, sincronizarPublicaAPrivada, sincronizarPrivadaAPublica,
+  firmarSesionAdmin, verificarSesionAdmin, adminConfigurado,
+  sumarUnMes, accesoCliente, crearRespaldo, datosRespaldo,
+  extraerFotosDelEstado, guardarFoto, extraerArchivosDelEstado, guardarArchivo,
+  aplicarUrlsArchivo, extraerArchivoDeDocumento, obtenerArchivo,
+  configStorage, supabaseStorageConfigurado, registrarUsuarioSupabase, VERSION,
+  mapearResultadosPhoton, conteoProtegido, reduccionProtegida
+};
