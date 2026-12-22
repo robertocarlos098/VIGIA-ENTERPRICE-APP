@@ -43,7 +43,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '3.1.5.7.0c';
+const VERSION = '3.1.5.7.0e';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -1049,6 +1049,12 @@ class AlmacenPostgres {
       CREATE INDEX IF NOT EXISTS vigia_acciones_usuario_idx ON vigia_acciones (usuario_id, creado_en DESC);
       CREATE INDEX IF NOT EXISTS vigia_fotos_obra_idx ON vigia_fotos (usuario_id, obra_id);
       CREATE INDEX IF NOT EXISTS vigia_estados_actualizado_idx ON vigia_estados (actualizado_en DESC);
+      ALTER TABLE vigia_estados ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE vigia_estados_historial ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE vigia_acciones ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE vigia_fotos ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE vigia_enlaces ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE nexgile_records ENABLE ROW LEVEL SECURITY;
       `);
     } catch (e) {
       const d = this.descripcion || {};
@@ -2101,6 +2107,7 @@ function firmarSesionAdmin(env, usuario, mantener) {
   const duracion = mantener ? 30 * 24 * 60 * 60 : 12 * 60 * 60;
   const carga = {
     tipo: 'admin',
+    rol: 'administrador',
     usuario: texto(usuario, 160),
     jti: crypto.randomBytes(16).toString('hex'),
     iat: ahoraSeg,
@@ -2126,9 +2133,9 @@ function verificarSesionAdmin(env, token) {
     const carga = JSON.parse(Buffer.from(
       partes[0].replace(/-/g, '+').replace(/_/g, '/'), 'base64'
     ).toString('utf8'));
-    if (!carga || carga.tipo !== 'admin' || !carga.usuario) return null;
+    if (!carga || carga.tipo !== 'admin' || (carga.rol && carga.rol !== 'administrador') || !carga.usuario) return null;
     if (!Number.isFinite(carga.exp) || carga.exp <= Math.floor(Date.now() / 1000)) return null;
-    return { usuario: String(carga.usuario), expiraEn: new Date(carga.exp * 1000).toISOString() };
+    return { usuario: String(carga.usuario), rol: 'administrador', expiraEn: new Date(carga.exp * 1000).toISOString() };
   } catch (e) {
     return null;
   }
@@ -2185,8 +2192,11 @@ function leerCuerpo(req) {
 async function leerJson(req) {
   const crudo = await leerCuerpo(req);
   if (!crudo.trim()) return {};
-  try { return JSON.parse(crudo); }
+  let datos;
+  try { datos = JSON.parse(crudo); }
   catch (e) { throw new ErrorHttp(400, 'El cuerpo no es JSON valido.'); }
+  if (!esObjeto(datos)) throw new ErrorHttp(400, 'El cuerpo debe ser un objeto JSON.');
+  return datos;
 }
 
 /* ===== Motores utiles de VIGIA =====
@@ -2241,7 +2251,7 @@ function responder(res, status, datos, headers) {
       'Referrer-Policy': 'strict-origin-when-cross-origin',
       'X-Frame-Options': 'SAMEORIGIN',
       'Permissions-Policy': 'geolocation=(self), camera=(self), microphone=()'
-    }, cabeceras, extra || {}));
+    }, res.__esHttps ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}, cabeceras, extra || {}));
     res.end(contenido);
   };
   /* Estado y vista del cliente comprimidos sin bloquear el servidor:
@@ -2818,7 +2828,7 @@ function paginaCliente(obra, entradas, expiraEn, volver) {
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow">' +
-    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.1.5.7.0c">' +
+    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.1.5.7.0e">' +
     '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
     '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
     'background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#111827;line-height:1.5}' +
@@ -2845,7 +2855,7 @@ function paginaCliente(obra, entradas, expiraEn, volver) {
     '.mov{display:grid;grid-template-columns:118px 1fr;gap:10px}.mov time{color:#64748b;font-size:12px;font-weight:700}' +
     '@media(max-width:560px){.caja{padding:18px 12px 42px}h1{font-size:25px}.fotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mov{grid-template-columns:1fr;gap:2px}.adj img{max-width:180px;max-height:140px}}' +
     'footer{color:#94a3b8;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.7.0c" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.7.0e" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
     '<span class="solo">SOLO LECTURA PARA EL CLIENTE</span>' +
     (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
     '<h1>' + escaparHtml(obra.name) + '</h1>' +
@@ -2953,7 +2963,7 @@ function paginaClienteTodas(obras, expiraEn, token) {
     '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
     '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
     'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.7.0c" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.7.0e" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
     '<h1>Sus obras</h1>' +
     '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
     (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
@@ -3043,11 +3053,30 @@ function crearServidor(opciones) {
     throw new ErrorHttp(401, 'Sesion de administrador no valida o vencida.');
   }
 
+  /* Registro de seguridad: entradas, salidas y accesos denegados del
+     admin y registros nuevos quedan en la auditoria que ya existe.
+     Nunca se guarda ninguna contrasena ni token. */
+  async function registrarSeguridad(accion, usuario, resultado) {
+    try {
+      const registro = {
+        id: 'S-' + crypto.randomUUID().slice(0, 8).toUpperCase(),
+        time: ahoraCorta(),
+        user: texto(usuario || '', 200),
+        module: 'Seguridad',
+        action: texto(accion, 120),
+        detail: texto(accion, 500),
+        result: resultado || 'Exitoso'
+      };
+      await almacen.upsertRecord('nexgile_audit', registro.id, registro, 'privada');
+    } catch (e) { /* el registro nunca tumba el acceso */ }
+  }
+
   async function cerrarSesionAdmin(req, res) {
     const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
     const token = String(req.headers['x-admin-session'] || '').trim() || bearer;
     const sesion = verificarSesionAdmin(env, token);
     if (sesion) {
+      await registrarSeguridad('Cierre de sesion de administrador', sesion.usuario);
       await almacen.upsertRecord('nexgile_sesiones_revocadas', hash(token), {
         usuario: sesion.usuario,
         expiraEn: sesion.expiraEn || null,
@@ -3075,7 +3104,11 @@ function crearServidor(opciones) {
     const claveOk = comparacionSegura(contrasena, claveAdminEsperada(env));
     let valido = usuarioOk && claveOk;
     if (!valido) valido = await loginAdminSupabase(env, usuario, contrasena);
-    if (!valido) throw new ErrorHttp(401, 'Usuario o contrasena incorrectos.');
+    if (!valido) {
+      await registrarSeguridad('Intento de acceso de administrador rechazado', usuario, 'Rechazado');
+      throw new ErrorHttp(401, 'Usuario o contrasena incorrectos.');
+    }
+    await registrarSeguridad('Inicio de sesion de administrador', usuario);
     const sesion = firmarSesionAdmin(env, usuario, mantener);
     return responder(res, 200, {
       ok: true, token: sesion.token, usuario, expiraEn: sesion.expiraEn
@@ -3252,6 +3285,18 @@ function crearServidor(opciones) {
   const servidor = http.createServer(async (req, res) => {
     try {
       res.__aceptaGzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+      const protoPeticion = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+      res.__esHttps = protoPeticion === 'https' || !!(req.socket && req.socket.encrypted);
+      /* Certificado SSL de Render: si llega por http detras del proxy,
+         se manda a https. En local no se toca nada. */
+      const hostPeticion = String(req.headers.host || '').trim();
+      const esHostLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(hostPeticion);
+      if (protoPeticion === 'http' && hostPeticion && !esHostLocal &&
+          (env.RENDER || String(env.VIGIA_FORZAR_HTTPS || '').toLowerCase() === 'true')) {
+        res.writeHead(308, { Location: 'https://' + hostPeticion + req.url });
+        res.end();
+        return;
+      }
       aplicarCors(req, res, env);
       if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
       const url = new URL(req.url, 'http://localhost');
@@ -3310,17 +3355,25 @@ function crearServidor(opciones) {
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
           throw new ErrorHttp(400, 'Escribe un correo completo y valido.');
         }
-        if (contrasena.length < 6) {
-          throw new ErrorHttp(400, 'La contrasena debe tener al menos 6 caracteres.');
+        if (contrasena.length < 8 || !/[A-Za-z]/.test(contrasena) || !/[0-9]/.test(contrasena)) {
+          throw new ErrorHttp(400, 'Crea una contrasena segura: al menos 8 caracteres, con letras y numeros.');
         }
         limitar(req, 'registro:' + correo, 6);
-        return responder(res, 200, await registrarUsuarioSupabase(env, correo, contrasena));
+        const cuentaNueva = await registrarUsuarioSupabase(env, correo, contrasena);
+        await registrarSeguridad('Registro de usuario nuevo', correo);
+        return responder(res, 200, cuentaNueva);
       }
       if (ruta === '/api/admin/salud' && req.method === 'GET') {
         const sesion = await exigirAdmin(req);
         return responder(res, 200, {
           ok: true, servicio: 'Nexgile + VIGIA', version: VERSION,
           usuario: sesion.usuario, rol: 'Administrador',
+          seguridad: {
+            autenticacion: true,
+            autorizacionRoles: true,
+            proteccionDatos: true,
+            https: !!res.__esHttps
+          },
           entorno: env.NODE_ENV || 'development',
           horaServidor: ahora(),
           zonaHoraria: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
@@ -3940,7 +3993,7 @@ function crearServidor(opciones) {
           }
         }
         const guardadoPrevio = await almacen.getEstado(usuario.id).catch(() => null);
-        /* Candado 1 (descargar antes de subir): la app 3.1.5.7.0c declara la
+        /* Candado 1 (descargar antes de subir): la app 3.1.5.7.0e declara la
            version base que descargo del servidor en esta sesion. Si no
            coincide con la guardada, no sube nada hasta descargar. */
         if (req.headers['x-vigia-app'] !== undefined) {

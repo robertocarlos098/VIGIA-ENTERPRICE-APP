@@ -63,3 +63,13 @@ create index if not exists vigia_estados_actualizado_idx on vigia_estados (actua
 create index if not exists nexgile_records_collection_idx on nexgile_records (collection);
 -- Bucket privado de fotos y documentos: Storage > New bucket > vigia-archivos (privado).
 -- El backend lo crea solo si SUPABASE_URL y la clave secreta estan en Render.
+
+-- Politicas de base de datos: las tablas solo las toca el backend
+-- (conexion directa y clave secreta). Sin politicas para anon ni
+-- authenticated, nadie lee estas tablas desde el navegador.
+alter table vigia_estados enable row level security;
+alter table vigia_estados_historial enable row level security;
+alter table vigia_acciones enable row level security;
+alter table vigia_fotos enable row level security;
+alter table vigia_enlaces enable row level security;
+alter table nexgile_records enable row level security;

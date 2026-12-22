@@ -280,8 +280,10 @@ async function main() {
       { accion: 'guardar-obra', detalle: { boton: 'Guardar obra' } }, sesion);
     assert.strictEqual(r.status, 201);
     const auditoria = await listar('nexgile_audit');
-    assert.strictEqual(auditoria.length, 1);
-    assert.strictEqual(auditoria[0].value.module, 'Conexión Área Pública');
+    const auditoriaPublica = auditoria.filter((a) => a.value.module === 'Conexión Área Pública');
+    assert.strictEqual(auditoriaPublica.length, 1);
+    assert.ok(auditoria.some((a) => a.value.module === 'Seguridad'),
+      'el registro de seguridad guarda los accesos del administrador');
 
     // El administrador sube el avance en la privada; la publica lo recibe.
     const editado = Object.assign({}, proyecto, { progress: 60 });

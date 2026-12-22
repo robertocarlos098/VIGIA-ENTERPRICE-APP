@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<!-- VIGIA 3.1.5.7.0c publica: tres candados de datos (descargar antes de subir, reduccion confirmada, historial restaurable) sin quitar funciones -->
+<!-- VIGIA 3.1.5.7.0e publica: tres candados de datos (descargar antes de subir, reduccion confirmada, historial restaurable) sin quitar funciones -->
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>VIGIA - Obras y Bitácora</title>
-<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0c">
-<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0c">
+<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0e">
+<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0e">
 <meta name="theme-color" content="#b91c1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -7601,8 +7601,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return usuarioPrefs ? CLAVE_AJUSTES+':'+encodeURIComponent(usuarioPrefs) : null;
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
-  var VERSION_APP='3.1.5.7.0c';
-  var NOTA_VERSION='Buscar actualizacion en Informacion del software muestra la version del servidor y el boton Actualizar ahi mismo. La campana de notificaciones se repinta sola con avisos, anuncios y actualizaciones. El logo queda solo a la izquierda y Notificaciones y Ajustes a la derecha.';
+  var VERSION_APP='3.1.5.7.0e';
+  var NOTA_VERSION='GPS sin mancha negra en tema claro: coordenadas claras de dia y oscuras solo en tema oscuro. Seguridad en tres capas: autenticacion y sesiones, roles admin y usuario separados, validacion de API, politicas de base de datos y registro de seguridad. Interfaz suave en computadora, tableta y telefono, con latido para que la app no se duerma abierta.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
     idioma:'es', hora:'24', letra:'sora', tamano:'normal', altoContraste:false, brillo:100, mantenerPantalla:false,
@@ -8584,7 +8584,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function cabecerasEstado(version){
     var h={'X-Vigia-Version':String(version),
-      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.7.0c')};
+      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.7.0e')};
     try{
       var base=(sessionStorage.getItem('vigia-base-usuario')===usuarioActivo())
         ? sessionStorage.getItem('vigia-base-version') : null;
@@ -10335,8 +10335,14 @@ body.modal-open .gps-herramientas,body.modal-open .gps-flotante,body.modal-open 
 body.modal-open .gps-sugerencias,body.modal-open .leaflet-control-container{display:none!important}
 #gps-map{cursor:crosshair}
 .gps-coords{position:absolute;left:10px;top:10px;z-index:1100;pointer-events:none;
-  background:rgba(17,24,39,.78);color:#fff;padding:6px 10px;border-radius:999px;
+  background:rgba(255,255,255,.96);color:#111827;border:1px solid #e5e7eb;
+  box-shadow:0 6px 18px rgba(15,23,42,.16);padding:6px 10px;border-radius:999px;
   font-size:12px;font-weight:700;letter-spacing:.01em}
+body.dark .gps-coords{background:rgba(30,41,59,.96);color:#e5e7eb;border-color:#334155}
+.leaflet-bar a{background:#fff;color:#111827}
+body.dark .leaflet-bar a{background:#1e293b;color:#e5e7eb;border-color:#334155}
+.leaflet-control-attribution{background:rgba(255,255,255,.88)!important;color:#475569}
+body.dark .leaflet-control-attribution{background:rgba(15,23,42,.88)!important;color:#cbd5e1}
 .gps-herramientas{position:absolute;right:10px;top:10px;z-index:1100;display:flex;flex-direction:column;gap:8px}
 .gps-herramientas button{width:42px;height:42px;border-radius:50%;border:1px solid #e5e7eb;
   background:rgba(255,255,255,.97);color:#111827;cursor:pointer;display:grid;place-items:center;
@@ -11201,6 +11207,11 @@ body.vigia-login-abierto{overflow:hidden}
     if(!dir){
       error('Escribe tu correo completo para iniciar sesión.');
       elUsuario.focus();
+      return;
+    }
+    if(modo==='registro' && (elClave.value.length<8 || !/[A-Za-z]/.test(elClave.value) || !/[0-9]/.test(elClave.value))){
+      error('Crea una contraseña segura: al menos 8 caracteres, con letras y números.');
+      elClave.focus();
       return;
     }
     error('');
@@ -13956,6 +13967,41 @@ body .pill,body .badge,body .btn.blue,body .btn.red{color:#fff}
 #vigia-campana svg{width:21px;height:21px;stroke:currentColor}
 #vigia-campana .campana-num{position:absolute;top:-4px;right:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#dc2626;color:#fff;font-size:11px;font-weight:900;line-height:19px;text-align:center;border:2px solid var(--vigia-superficie)}
 #vigia-campana .campana-num[hidden]{display:none}
+/* Cabecera como la referencia del cliente: logo solo a la izquierda;
+   a la derecha, en una fila y a la misma altura, sincronizacion como
+   texto con su punto, campana redonda con numero, Ajustes con la foto
+   redonda y Guia 1 minuto. */
+.head{align-items:center!important;gap:16px!important;flex-wrap:wrap}
+.head .marca img{width:88px;height:88px;flex:0 0 88px;border-radius:18px}
+.head>div:nth-of-type(2){gap:14px!important;flex-wrap:nowrap!important;align-items:center}
+.head .sync-pill{font-size:15px;font-weight:700;gap:9px;padding:6px 2px;border:0;background:transparent}
+.head .sync-pill i{width:11px;height:11px}
+#vigia-campana{width:58px;min-width:58px;height:58px;border:1px solid rgba(100,116,139,.4);border-radius:50%}
+#vigia-campana svg{width:27px;height:27px}
+#vigia-campana .campana-num{top:-6px;right:-6px;min-width:24px;height:24px;padding:0 6px;font-size:13px;line-height:24px}
+.head [data-act="ajustes"],#guia-ia-btn{height:58px;min-height:58px;border-radius:14px;
+  border:1px solid rgba(100,116,139,.4);padding:0 20px!important;font-size:16px;font-weight:700;
+  display:inline-flex;align-items:center;gap:12px;white-space:nowrap}
+.head .ajustes-foto-usuario{width:42px;height:42px;flex:0 0 42px;font-size:14px}
+#guia-ia-btn .ico-funcion{width:22px;height:22px;flex:0 0 22px;margin-right:0}
+@media(max-width:900px){
+ .head .marca img{width:72px;height:72px;flex-basis:72px;border-radius:16px}
+ .head .sync-pill{font-size:13.5px}
+ #vigia-campana{width:52px;min-width:52px;height:52px}
+ .head [data-act="ajustes"],#guia-ia-btn{height:52px;min-height:52px;font-size:15px;padding:0 16px!important}
+ .head .ajustes-foto-usuario{width:38px;height:38px;flex-basis:38px}
+}
+@media(max-width:640px){
+ .head{gap:10px!important}
+ .head .marca img{width:62px;height:62px;flex-basis:62px;border-radius:14px}
+ .head>div:nth-of-type(2){gap:8px!important}
+ #vigia-campana{width:48px;min-width:48px;height:48px}
+ #vigia-campana svg{width:23px;height:23px}
+ .head [data-act="ajustes"],#guia-ia-btn{height:48px;min-height:48px;font-size:13.5px;padding:0 12px!important;gap:8px;border-radius:12px}
+ .head .ajustes-foto-usuario{width:32px;height:32px;flex-basis:32px;font-size:12px}
+ #guia-ia-btn .ico-funcion{width:18px;height:18px;flex-basis:18px}
+ .head .sync-pill{font-size:13px}
+}
 #vigia-notificaciones{position:fixed;z-index:1300;top:138px;right:14px;left:auto;width:min(380px,calc(100vw - 28px));max-height:min(70dvh,560px);overflow:auto;background:var(--vigia-superficie);color:var(--vigia-texto);border:1px solid rgba(100,116,139,.35);border-radius:18px;box-shadow:0 18px 44px rgba(2,6,23,.28);padding:14px}
 #vigia-notificaciones[hidden]{display:none}
 #vigia-notificaciones h3{margin:0 34px 4px 0;font-size:17px;color:var(--vigia-texto)}
@@ -14111,6 +14157,46 @@ body .card .name{font-size:calc(15px*var(--vigia-letra))}
  aplicarLogoVigia();setTimeout(aplicarLogoVigia,400);
  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',crearCampana); else crearCampana();
  setTimeout(crearCampana,500);
+})();
+</script>
+<style id="vigia-smooth-css">
+/* Smooth UI: respuestas discretas, menus sin saltos y tablas faciles
+   de navegar en computadora, tableta y telefono. Sin animaciones
+   excesivas y respetando reducir movimiento. */
+.btn,button,input,select,textarea{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .12s ease}
+.btn:active,button:active{transform:scale(.98)}
+.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.modal.open .mbox{animation:vigia-suave .18s ease both}
+@keyframes vigia-suave{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.set-menu,.modulo-panel,.usuario-panel,#vigia-notificaciones{animation:vigia-suave .16s ease both}
+details>summary{cursor:pointer}
+table thead th{position:sticky;top:0;z-index:2}
+.bit-scroll,.tabla-scroll{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+img,video{max-width:100%}
+@media (prefers-reduced-motion:reduce){
+ .btn,button,input,select,textarea{transition:none}
+ .btn:active,button:active{transform:none}
+ .modal.open .mbox,.set-menu,.modulo-panel,.usuario-panel,#vigia-notificaciones{animation:none}
+}
+</style>
+<script id="vigia-latido">
+(function(){
+  'use strict';
+  /* Con la app abierta, un latido ligero cada 4 minutos para que el
+     servidor no se duerma y al volver se despierte de una vez.
+     No guarda datos ni toca la sesion. */
+  if(location.protocol!=='http:' && location.protocol!=='https:') return;
+  var ultimo=0;
+  function latir(){
+    if(document.hidden) return;
+    var ahora=Date.now();
+    if(ahora-ultimo<60000) return;
+    ultimo=ahora;
+    fetch('/api/salud?latido='+ahora,{cache:'no-store',credentials:'same-origin'}).catch(function(){});
+  }
+  setInterval(latir,4*60*1000);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) latir(); });
+  window.addEventListener('online',latir);
 })();
 </script>
 </body>

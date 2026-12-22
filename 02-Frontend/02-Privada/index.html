@@ -487,7 +487,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '3.1.5.7.0c';
+var VERSION_ADMIN = '3.1.5.7.0e';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],cobro:null};
 var vista = 'dashboard';
@@ -2197,6 +2197,46 @@ if(token){
   mostrarPanel();return cargar();
  }).catch(function(){cerrarSesionLocal()});
 }
+</script>
+<style id="vigia-smooth-css">
+/* Smooth UI: respuestas discretas, menus sin saltos y tablas faciles
+   de navegar en computadora, tableta y telefono. Sin animaciones
+   excesivas y respetando reducir movimiento. */
+.btn,button,input,select,textarea{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .12s ease}
+.btn:active,button:active{transform:scale(.98)}
+.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.modal.open .mbox{animation:vigia-suave .18s ease both}
+@keyframes vigia-suave{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.set-menu,.modulo-panel,.usuario-panel,#vigia-notificaciones{animation:vigia-suave .16s ease both}
+details>summary{cursor:pointer}
+table thead th{position:sticky;top:0;z-index:2}
+.bit-scroll,.tabla-scroll{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+img,video{max-width:100%}
+@media (prefers-reduced-motion:reduce){
+ .btn,button,input,select,textarea{transition:none}
+ .btn:active,button:active{transform:none}
+ .modal.open .mbox,.set-menu,.modulo-panel,.usuario-panel,#vigia-notificaciones{animation:none}
+}
+</style>
+<script id="vigia-latido">
+(function(){
+  'use strict';
+  /* Con la app abierta, un latido ligero cada 4 minutos para que el
+     servidor no se duerma y al volver se despierte de una vez.
+     No guarda datos ni toca la sesion. */
+  if(location.protocol!=='http:' && location.protocol!=='https:') return;
+  var ultimo=0;
+  function latir(){
+    if(document.hidden) return;
+    var ahora=Date.now();
+    if(ahora-ultimo<60000) return;
+    ultimo=ahora;
+    fetch('/api/salud?latido='+ahora,{cache:'no-store',credentials:'same-origin'}).catch(function(){});
+  }
+  setInterval(latir,4*60*1000);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) latir(); });
+  window.addEventListener('online',latir);
+})();
 </script>
 </body>
 </html>
