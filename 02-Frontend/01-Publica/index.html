@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<!-- VIGIA 3.1.5.7.0b publica: tres candados de datos (descargar antes de subir, reduccion confirmada, historial restaurable) sin quitar funciones -->
+<!-- VIGIA 3.1.5.7.0c publica: tres candados de datos (descargar antes de subir, reduccion confirmada, historial restaurable) sin quitar funciones -->
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>VIGIA - Obras y Bitácora</title>
-<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0b">
-<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0b">
+<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0c">
+<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0c">
 <meta name="theme-color" content="#b91c1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -7601,8 +7601,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return usuarioPrefs ? CLAVE_AJUSTES+':'+encodeURIComponent(usuarioPrefs) : null;
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
-  var VERSION_APP='3.1.5.7.0b';
-  var NOTA_VERSION='Informe diario PDF de Bitacora extrae el documento directo, sin abrir Ajustes ni Planes y pagos. Cada cliente nuevo entra sin obras y crea las suyas. Se mantienen la actualizacion que baja la version nueva y el GPS en vivo.';
+  var VERSION_APP='3.1.5.7.0c';
+  var NOTA_VERSION='Buscar actualizacion en Informacion del software muestra la version del servidor y el boton Actualizar ahi mismo. La campana de notificaciones se repinta sola con avisos, anuncios y actualizaciones. El logo queda solo a la izquierda y Notificaciones y Ajustes a la derecha.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
     idioma:'es', hora:'24', letra:'sora', tamano:'normal', altoContraste:false, brillo:100, mantenerPantalla:false,
@@ -7890,6 +7890,18 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     actualizacionNueva=nueva;
     var estado=document.getElementById('pf-actualizacion-estado');
     if(estado) estado.textContent='Actualización disponible: '+nueva;
+    try{ document.dispatchEvent(new CustomEvent('vigia-actualizacion-disponible',{detail:{version:nueva}})); }catch(e){}
+    var btnInfo=document.getElementById('pf-buscar-actualizacion');
+    if(btnInfo && !document.getElementById('pf-actualizar-ahora')){
+      var btnAhora=document.createElement('button');
+      btnAhora.type='button'; btnAhora.className='btn sm blue'; btnAhora.id='pf-actualizar-ahora';
+      btnAhora.textContent='Actualizar ahora';
+      btnAhora.addEventListener('click',function(){
+        var b=document.getElementById('vigia-actualizar-app');
+        if(b) b.click();
+      });
+      btnInfo.parentNode.insertBefore(btnAhora,btnInfo.nextSibling);
+    }
     var caja=document.getElementById('vigia-actualizacion');
     if(!caja){
       caja=document.createElement('div');
@@ -7941,13 +7953,18 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if(!manual && (revisandoActualizacion || ahoraMs-ultimaRevisionActualizacion<60000)) return;
     ultimaRevisionActualizacion=ahoraMs; revisandoActualizacion=true;
     if(manual && estado) estado.textContent='Buscando actualización...';
+    if(manual && 'serviceWorker' in navigator){
+      navigator.serviceWorker.getRegistration().then(function(reg){
+        if(reg) reg.update();
+      }).catch(function(){});
+    }
     fetch('/api/version?actual='+ahoraMs, {cache:'no-store', credentials:'same-origin'})
       .then(function(r){ return r.ok ? r.json() : Promise.reject(new Error(r.status)); })
       .then(function(j){
         revisandoActualizacion=false;
         var nueva=j && String(j.version||'');
         if(nueva && esMayor(nueva)) mostrarActualizacion(nueva);
-        else if(manual && estado) estado.textContent='Ya tienes la versión más reciente ('+VERSION_APP+').';
+        else if(manual && estado) estado.textContent='Ya tienes la versión más reciente. Tu app: '+VERSION_APP+' · Servidor: '+(nueva||VERSION_APP)+'.';
       })
       .catch(function(){
         revisandoActualizacion=false;
@@ -8567,7 +8584,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function cabecerasEstado(version){
     var h={'X-Vigia-Version':String(version),
-      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.7.0b')};
+      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.7.0c')};
     try{
       var base=(sessionStorage.getItem('vigia-base-usuario')===usuarioActivo())
         ? sessionStorage.getItem('vigia-base-version') : null;
@@ -13925,12 +13942,21 @@ body input:not([type=checkbox]):not([type=radio]):not([type=file]),body select,b
 body .btn:not(.blue):not(.red),body .close,body .fotos{color:var(--vigia-texto)}
 body .pill,body .badge,body .btn.blue,body .btn.red{color:#fff}
 .marca img{border-radius:14px;object-fit:cover}
+/* Cabecera coherente: el logo solo a la izquierda y, separados,
+   la pastilla de sincronizacion, Notificaciones y Ajustes a la derecha. */
+.head{justify-content:space-between!important}
+.head .marca{margin-right:auto}
+.head .sync-pill{order:2;margin-left:auto!important}
+.head>div:nth-of-type(2){order:3;margin-left:0!important;justify-content:flex-end}
+@media(max-width:640px){
+ .head .sync-pill{order:4;flex-basis:100%;justify-content:flex-end;margin-left:0!important}
+}
 /* Campana al lado de Ajustes */
 #vigia-campana{position:relative;width:44px;min-width:44px;height:44px;padding:0!important;display:inline-flex;align-items:center;justify-content:center;border-radius:999px}
 #vigia-campana svg{width:21px;height:21px;stroke:currentColor}
 #vigia-campana .campana-num{position:absolute;top:-4px;right:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#dc2626;color:#fff;font-size:11px;font-weight:900;line-height:19px;text-align:center;border:2px solid var(--vigia-superficie)}
 #vigia-campana .campana-num[hidden]{display:none}
-#vigia-notificaciones{position:fixed;z-index:1300;top:138px;left:14px;right:auto;width:min(380px,calc(100vw - 28px));max-height:min(70dvh,560px);overflow:auto;background:var(--vigia-superficie);color:var(--vigia-texto);border:1px solid rgba(100,116,139,.35);border-radius:18px;box-shadow:0 18px 44px rgba(2,6,23,.28);padding:14px}
+#vigia-notificaciones{position:fixed;z-index:1300;top:138px;right:14px;left:auto;width:min(380px,calc(100vw - 28px));max-height:min(70dvh,560px);overflow:auto;background:var(--vigia-superficie);color:var(--vigia-texto);border:1px solid rgba(100,116,139,.35);border-radius:18px;box-shadow:0 18px 44px rgba(2,6,23,.28);padding:14px}
 #vigia-notificaciones[hidden]{display:none}
 #vigia-notificaciones h3{margin:0 34px 4px 0;font-size:17px;color:var(--vigia-texto)}
 #vigia-notificaciones .noti-sub{margin:0 0 10px;color:var(--vigia-suave);font-size:12.5px}
@@ -14025,7 +14051,7 @@ body .card .name{font-size:calc(15px*var(--vigia-letra))}
    panel.id='vigia-notificaciones';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Notificaciones');
    panel.innerHTML='<button type="button" class="noti-cerrar" aria-label="Cerrar">×</button><h3>Notificaciones</h3><p class="noti-sub">Avisos de tus obras y anuncios de VIGIA.</p><div class="noti-lista"><div class="noti-item"><b>Sin notificaciones nuevas</b><span>Cuando haya vencimientos, obras críticas o anuncios, aparecerán aquí.</span></div></div>';
    document.body.appendChild(panel);
-   var anuncios=[];
+   var anuncios=[];var actualizacionPendiente='';
    function avisosObra(){
      var caja=document.getElementById('avisos-venc');
      if(!caja) return [];
@@ -14033,12 +14059,14 @@ body .card .name{font-size:calc(15px*var(--vigia-letra))}
    }
    function pintar(){
      var lista=panel.querySelector('.noti-lista');var items=[];
+     if(actualizacionPendiente) items.push({t:'Actualización de VIGIA disponible: '+actualizacionPendiente,d:'Ve a Ajustes, Información del software y toca Actualizar ahora.'});
      avisosObra().forEach(function(t){items.push({t:'Aviso de obra',d:t})});
      anuncios.forEach(function(a){items.push({t:a.titulo||a.title||'Anuncio de VIGIA',d:a.texto||a.descripcion||a.mensaje||''})});
      lista.innerHTML=items.length?items.map(function(x){return '<div class="noti-item"><b>'+esc(x.t)+'</b>'+(x.d?'<span>'+esc(x.d)+'</span>':'')+'</div>'}).join(''):'<div class="noti-item"><b>Sin notificaciones nuevas</b><span>Cuando haya vencimientos, obras críticas o anuncios, aparecerán aquí.</span></div>';
      var num=btn.querySelector('.campana-num');
-     var visto=false;try{visto=sessionStorage.getItem('vigia-campana-vista')==='1'}catch(e){}
-     num.hidden=!items.length||visto;num.textContent=String(Math.min(99,items.length));
+     var vistos=0;try{vistos=Number(sessionStorage.getItem('vigia-campana-vista'))||0}catch(e){}
+     panel.dataset.total=String(items.length);
+     num.hidden=items.length<=vistos;num.textContent=String(Math.min(99,items.length));
    }
    function cargarAnuncios(){
      if(location.protocol==='file:'){pintar();return}
@@ -14048,13 +14076,32 @@ body .card .name{font-size:calc(15px*var(--vigia-letra))}
    }
    btn.addEventListener('click',function(e){
      e.stopPropagation();panel.hidden=!panel.hidden;
-     if(!panel.hidden){try{sessionStorage.setItem('vigia-campana-vista','1')}catch(err){} pintar();cargarAnuncios();}
+     if(!panel.hidden){
+       var r=btn.getBoundingClientRect();
+       panel.style.top=Math.round(r.bottom+10)+'px';
+       panel.style.right=Math.max(10,Math.round(window.innerWidth-r.right))+'px';
+       pintar();cargarAnuncios();
+       try{sessionStorage.setItem('vigia-campana-vista',String(Number(panel.dataset.total)||0))}catch(err){}
+       setTimeout(pintar,60);
+     }
    });
    panel.querySelector('.noti-cerrar').addEventListener('click',function(){panel.hidden=true});
    document.addEventListener('click',function(e){if(!panel.hidden&&!panel.contains(e.target)&&e.target!==btn)panel.hidden=true});
    document.addEventListener('keydown',function(e){if(e.key==='Escape')panel.hidden=true});
    pintar();
    if('requestIdleCallback' in window) requestIdleCallback(cargarAnuncios,{timeout:2500}); else setTimeout(cargarAnuncios,1200);
+   /* Los avisos de obra se pintan despues de entrar y los anuncios
+      llegan por red: la campana se repinta sola para que el numero
+      y la lista se vean sin tocar nada. */
+   document.addEventListener('vigia-usuario',function(){setTimeout(function(){pintar();cargarAnuncios();},400)});
+   document.addEventListener('vigia-sincronizar-estado',function(){setTimeout(pintar,400)});
+   document.addEventListener('vigia-actualizacion-disponible',function(e){
+     actualizacionPendiente=(e.detail&&e.detail.version)||'';
+     try{sessionStorage.setItem('vigia-campana-vista','0')}catch(err){}
+     pintar();
+   });
+   document.addEventListener('visibilitychange',function(){if(!document.hidden){pintar();cargarAnuncios();}});
+   setInterval(pintar,20000);
  }
  function aplicarLogoVigia(){
    var origen=document.querySelector('.marca img');

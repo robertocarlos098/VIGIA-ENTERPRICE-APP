@@ -1,5 +1,5 @@
 'use strict';
-/* Anuncios solo del admin, version 3.1.5.7.0b y aviso de actualizacion.
+/* Anuncios solo del admin, version 3.1.5.7.0c y aviso de actualizacion.
    La publica solo recibe el anuncio activo; no tiene menu de anuncios. */
 const http = require('http');
 const fs = require('fs');
@@ -40,8 +40,8 @@ async function main() {
   const sw = fs.readFileSync(
     path.join(raiz, '02-Frontend', '03-Compartido', 'service-worker.js'), 'utf8');
 
-  assert.ok(publica.includes("var VERSION_APP='3.1.5.7.0b';"), 'version publica 3.1.5.7.0b');
-  assert.ok(privada.includes("var VERSION_ADMIN = '3.1.5.7.0b';"), 'version admin 3.1.5.7.0b');
+  assert.ok(publica.includes("var VERSION_APP='3.1.5.7.0c';"), 'version publica 3.1.5.7.0c');
+  assert.ok(privada.includes("var VERSION_ADMIN = '3.1.5.7.0c';"), 'version admin 3.1.5.7.0c');
   assert.ok(publica.includes('/api/version?actual='), 'publica revisa version en Render');
   assert.ok(privada.includes('/api/version?actual='), 'admin revisa version en Render');
   assert.ok(publica.includes("5*60*1000"), 'publica revisa actualizaciones con la app abierta');
@@ -49,8 +49,13 @@ async function main() {
   assert.ok(privada.includes("['anuncios','Anuncios']"), 'menu Anuncios solo en admin');
   assert.ok(!publica.includes("['anuncios','Anuncios']"), 'publica sin menu Anuncios');
   assert.ok(publica.includes('id="vigia-anuncio"'), 'publica muestra el anuncio');
-  assert.ok(sw.includes("vigia-red-primero-3.1.5.7.0b-v39"), 'cache nueva de la version 3.1.5.7.0b');
+  assert.ok(sw.includes("vigia-red-primero-3.1.5.7.0c-v40"), 'cache nueva de la version 3.1.5.7.0c');
   assert.ok(sw.includes('SKIP_WAITING'), 'service worker aplica la actualizacion');
+  assert.ok(publica.includes('pf-actualizar-ahora'), 'boton Actualizar dentro de Informacion del software');
+  assert.ok(publica.includes('vigia-actualizacion-disponible'), 'actualizacion avisa a la campana');
+  assert.ok(publica.includes('.head{justify-content:space-between!important}'), 'logo solo a la izquierda');
+  assert.ok(publica.includes('#vigia-notificaciones{position:fixed;z-index:1300;top:138px;right:14px'), 'panel de notificaciones a la derecha');
+  assert.ok(fs.readFileSync(path.join(raiz,'01-Backend','server.js'),'utf8').includes('[a-z]?)+'), 'servidor lee la version completa con letra');
   assert.ok(publica.includes('var EXTRAS=\'[data-act="pdf"],#bit-csv'), 'informe diario PDF fuera de extras');
   assert.ok(!publica.includes('var EXTRAS=\'[data-inf="abrir"]'), 'informe diario PDF no abre Ajustes ni Planes');
   assert.ok(publica.includes('function seed(){ return {esquema:2, obras:[], entradas:[], lugares:[], cuenta:{}}; }'), 'cliente nuevo entra sin obras');
@@ -88,8 +93,8 @@ async function main() {
   try {
     let r = await pedir(puerto, 'GET', '/api/version');
     assert.strictEqual(r.status, 200);
-    assert.strictEqual(r.json.version, '3.1.5.7.0b');
-    assert.strictEqual(r.json.backend, '3.1.5.7.0b');
+    assert.strictEqual(r.json.version, '3.1.5.7.0c');
+    assert.strictEqual(r.json.backend, '3.1.5.7.0c');
     assert.ok(String(r.headers['cache-control']).includes('no-store'));
 
     r = await pedir(puerto, 'GET', '/api/anuncios');
