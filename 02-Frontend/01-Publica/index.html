@@ -4043,15 +4043,34 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if(!navigator.geolocation){ msg.textContent='Este navegador no permite obtener la ubicación.'; return; }
     if(!map){ return; }
     msg.textContent='Buscando tu ubicación...';
-    navigator.geolocation.getCurrentPosition(function(pos){
+    /* Seguimiento en vivo: antes era una sola lectura y en el movil
+       el punto se quedaba fijo aunque te movieras. Ahora el marcador
+       y las coordenadas se actualizan con cada lectura del GPS. */
+    if(window.__vigiaGpsWatch!=null){
+      navigator.geolocation.clearWatch(window.__vigiaGpsWatch);
+      window.__vigiaGpsWatch=null;
+    }
+    var primeraLectura=true;
+    window.__vigiaGpsWatch=navigator.geolocation.watchPosition(function(pos){
       var ll=[pos.coords.latitude,pos.coords.longitude];
       if(miPos){ miPos.setLatLng(ll); }
       else { miPos=L.marker(ll,{icon:L.divIcon({className:'vigia-pin-wrap',html:'<span class="vigia-mi-ubicacion"><span class="vigia-pin-pulso"></span><span class="vigia-mi-punto"></span></span>',iconSize:[34,34],iconAnchor:[17,17]})}).addTo(map).bindTooltip('Tu ubicación'); }
-      if(map.flyTo) map.flyTo(ll,16,{duration:.7}); else map.setView(ll,16);
+      if(primeraLectura){
+        primeraLectura=false;
+        if(map.flyTo) map.flyTo(ll,16,{duration:.7}); else map.setView(ll,16);
+      }
       msg.textContent='Ubicación actual: '+ll[0].toFixed(5)+', '+ll[1].toFixed(5)+' (precisión de '+Math.round(pos.coords.accuracy)+' m)';
     }, function(err){
-      msg.textContent='No se pudo obtener la ubicación: '+err.message;
-    }, {enableHighAccuracy:!!ajustes.altaPrecision, timeout:10000});
+      if(err && err.code===1){
+        msg.textContent='Permiso de ubicación denegado. Actívalo para VIGIA en los ajustes del teléfono.';
+        if(window.__vigiaGpsWatch!=null){
+          navigator.geolocation.clearWatch(window.__vigiaGpsWatch);
+          window.__vigiaGpsWatch=null;
+        }
+      }else if(primeraLectura){
+        msg.textContent='Buscando tu ubicación... activa el GPS del teléfono si tarda.';
+      }
+    }, {enableHighAccuracy:!!ajustes.altaPrecision, timeout:15000, maximumAge:0});
   }
 
   document.addEventListener('click', function(e){
@@ -7878,7 +7897,21 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       document.getElementById('vigia-actualizar-app').addEventListener('click', function(){
         this.disabled=true; this.textContent='Actualizando...';
         var recargada=false;
-        var recargar=function(){ if(!recargada){ recargada=true; location.reload(); } };
+        var recargar=function(){
+          if(recargada) return; recargada=true;
+          /* Sin esto el movil recargaba la copia guardada y la
+             actualizacion nunca bajaba: se borra el cache de la app
+             y se entra de nuevo pidiendo la version del servidor. */
+          var entrar=function(){
+            location.replace(location.pathname+'?actualizado='+Date.now());
+          };
+          if(window.caches && caches.keys){
+            caches.keys().then(function(nombres){
+              return Promise.all(nombres.map(function(n){ return caches.delete(n); }));
+            }).then(entrar, entrar);
+            setTimeout(entrar, 2500);
+          }else entrar();
+        };
         if('serviceWorker' in navigator){
           navigator.serviceWorker.addEventListener('controllerchange', recargar, {once:true});
           navigator.serviceWorker.getRegistration().then(function(reg){
@@ -7916,6 +7949,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         revisandoActualizacion=false;
         if(manual && estado) estado.textContent='No se pudo revisar. Revisa la conexión.';
       });
+  }
+  if(location.search.indexOf('actualizado=')>=0 && window.history && history.replaceState){
+    try{ history.replaceState(null,'',location.pathname); }catch(e){}
   }
   var btnBuscarAct=document.getElementById('pf-buscar-actualizacion');
   if(btnBuscarAct) btnBuscarAct.addEventListener('click', function(){ revisarActualizacion(true); });
@@ -10253,6 +10289,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   'use strict';
   if(!('serviceWorker' in navigator)) return;
   if(location.protocol!=='http:' && location.protocol!=='https:') return;
+  var habiaControlador=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if(!habiaControlador) return;
+    habiaControlador=false;
+    location.replace(location.pathname+'?actualizado='+Date.now());
+  });
   window.addEventListener('load', function(){
     navigator.serviceWorker.register('/service-worker.js', {updateViaCache:'none'})
       .then(function(reg){ return reg.update(); })

@@ -25,9 +25,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(peticion.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
-  const respuestaRed = fetch(peticion);
   const esPublica = url.pathname === '/' || url.pathname === '/publica' ||
     url.pathname === '/instalar';
+  /* La portada se pide sin cache del navegador: si no, el movil
+     recargaba la copia vieja y la actualizacion no bajaba. */
+  const respuestaRed = (esPublica && peticion.mode === 'navigate')
+    ? fetch(peticion, { cache: 'no-store' })
+    : fetch(peticion);
   /* Respaldo sin conexion solo de la publica. Se renueva unicamente
      cuando cambia el ETag, o sea cuando Render sube una version nueva;
      el admin nunca se guarda como portada. */
