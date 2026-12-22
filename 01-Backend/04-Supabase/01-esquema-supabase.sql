@@ -7,6 +7,17 @@ create table if not exists vigia_estados (
   version integer not null default 1,
   actualizado_en timestamptz not null default now()
 );
+create table if not exists vigia_estados_historial (
+  id bigserial primary key,
+  usuario_id text not null,
+  email text not null default '',
+  version integer not null default 0,
+  estado jsonb not null,
+  motivo text not null default 'antes-de-guardar',
+  creado_en timestamptz not null default now()
+);
+create index if not exists vigia_estados_historial_usuario_idx
+  on vigia_estados_historial (usuario_id, id desc);
 create table if not exists vigia_acciones (
   id bigserial primary key,
   usuario_id text not null,

@@ -43,7 +43,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '3.1.1';
+const VERSION = '3.1.5.6';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -417,6 +417,73 @@ async function extraerArchivoDeDocumento(almacen, env, registro) {
   return almacen.upsertRecord('nexgile_documents', registro.id, limpio, registro.origen || 'privada');
 }
 function hoyISO() { return ahora().slice(0, 10); }
+/* Anuncios: el menu y el control viven solo en el admin. La app publica
+   recibe unicamente los anuncios activos y vigentes, ya limpios. */
+function enlaceAnuncioValido(valor) {
+  let s = texto(valor, 1000).trim();
+  if (!s) return '';
+  if (/^(www\.|[a-z0-9-]+\.[a-z]{2,}(?:\/|$))/i.test(s)) s = 'https://' + s;
+  try {
+    const u = new URL(s);
+    return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
+  } catch (e) { return ''; }
+}
+function imagenAnuncioValida(valor) {
+  const s = texto(valor, 6000000).trim();
+  if (!s) return '';
+  if (/^\/api\/(?:fotos|archivos)\/f[a-f0-9]{36}$/.test(s)) return s;
+  if (/^data:image\/(jpeg|png|webp|gif);base64,/.test(s)) return s;
+  return enlaceAnuncioValido(s);
+}
+function fechaAnuncioValida(valor) {
+  const s = texto(valor, 10).trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+}
+function limpiarAnuncio(valor, id, previo) {
+  const titulo = texto(valor && valor.titulo, 120).trim();
+  if (!titulo) throw new ErrorHttp(400, 'Escribe el titulo del anuncio.');
+  const enlaceCrudo = texto(valor && valor.enlace, 1000).trim();
+  const enlace = enlaceAnuncioValido(enlaceCrudo);
+  if (enlaceCrudo && !enlace) throw new ErrorHttp(400, 'El enlace del anuncio no es valido. Usa una direccion https://');
+  const inicio = fechaAnuncioValida(valor && valor.inicio);
+  const fin = fechaAnuncioValida(valor && valor.fin);
+  if (inicio && fin && fin < inicio) throw new ErrorHttp(400, 'La fecha final del anuncio no puede ser antes del inicio.');
+  return {
+    id,
+    titulo,
+    texto: texto(valor && valor.texto, 500).trim(),
+    enlace,
+    boton: texto(valor && valor.boton, 40).trim() || (enlace ? 'Ver mas' : ''),
+    imagen: imagenAnuncioValida(valor && valor.imagen),
+    activo: !(valor && (valor.activo === false || valor.activo === 'no' || valor.activo === 0)),
+    inicio,
+    fin,
+    orden: Math.max(-999, Math.min(999, Math.round(numero(valor && valor.orden, 0)))),
+    creadoEn: (previo && previo.value && previo.value.creadoEn) || ahora(),
+    actualizadoEn: ahora()
+  };
+}
+function anuncioPublico(registro, hoy) {
+  const v = registro && registro.value;
+  if (!esObjeto(v) || v.activo === false) return null;
+  const inicio = fechaAnuncioValida(v.inicio);
+  const fin = fechaAnuncioValida(v.fin);
+  if ((inicio && hoy < inicio) || (fin && hoy > fin)) return null;
+  const titulo = texto(v.titulo, 120).trim();
+  if (!titulo) return null;
+  const enlace = enlaceAnuncioValido(v.enlace);
+  return {
+    id: String(registro.id || v.id || ''),
+    titulo,
+    texto: texto(v.texto, 500).trim(),
+    enlace,
+    boton: texto(v.boton, 40).trim() || (enlace ? 'Ver mas' : ''),
+    imagen: imagenAnuncioValida(v.imagen).startsWith('data:') ? '' : imagenAnuncioValida(v.imagen),
+    orden: numero(v.orden, 0),
+    actualizadoEn: registro.updated_at || v.actualizadoEn || ''
+  };
+}
+
 /* Un mes calendario despues: 19 dic -> 19 ene; 31 ene -> 28/29 feb. */
 function sumarUnMes(fechaISO) {
   const f = new Date(String(fechaISO || hoyISO()).slice(0, 10) + 'T12:00:00Z');
@@ -565,7 +632,7 @@ class AlmacenArchivo {
   constructor(ruta) {
     this.ruta = ruta;
     this.tipo = 'archivo-local';
-    this.datos = { estados: {}, acciones: [], records: {}, fotos: {}, enlaces: {} };
+    this.datos = { estados: {}, acciones: [], records: {}, fotos: {}, enlaces: {}, historialEstados: [] };
     this.guardadoPendiente = null;
     this.cola = Promise.resolve();
   }
@@ -579,6 +646,7 @@ class AlmacenArchivo {
       if (!esObjeto(this.datos.records)) this.datos.records = {};
       if (!esObjeto(this.datos.estados)) this.datos.estados = {};
       if (!Array.isArray(this.datos.acciones)) this.datos.acciones = [];
+      if (!Array.isArray(this.datos.historialEstados)) this.datos.historialEstados = [];
     } catch (e) { /* primera vez: arranca vacio */ }
   }
   guardarAhora() {
@@ -606,6 +674,60 @@ class AlmacenArchivo {
     return tarea;
   }
   async getEstado(usuarioId) { return this.datos.estados[usuarioId] || null; }
+  /* Candado 3: antes de pisar un estado, el anterior queda en el
+     historial del cliente (ultimas 20 versiones) para poder restaurarlo. */
+  archivarEstado(actual, motivo) {
+    if (!actual || !actual.estado) return;
+    if (!Array.isArray(this.datos.historialEstados)) this.datos.historialEstados = [];
+    this.datos.historialEstados.push({
+      id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      usuarioId: actual.usuarioId, email: actual.email || '',
+      version: actual.version,
+      estado: JSON.parse(JSON.stringify(actual.estado)),
+      motivo: motivo || 'antes-de-guardar', creadoEn: ahora()
+    });
+    const delUsuario = this.datos.historialEstados
+      .filter((h) => h.usuarioId === actual.usuarioId);
+    if (delUsuario.length > MAX_HISTORIAL_ESTADO) {
+      const sobran = new Set(delUsuario
+        .slice(0, delUsuario.length - MAX_HISTORIAL_ESTADO).map((h) => h.id));
+      this.datos.historialEstados = this.datos.historialEstados
+        .filter((h) => !sobran.has(h.id));
+    }
+  }
+  async listHistorialEstados(usuarioId, limite) {
+    return (this.datos.historialEstados || [])
+      .filter((h) => h.usuarioId === usuarioId)
+      .slice().reverse().slice(0, limite || MAX_HISTORIAL_ESTADO);
+  }
+  async listHistorialPorEmail(email, limite) {
+    const e = String(email || '').trim().toLowerCase();
+    return (this.datos.historialEstados || [])
+      .filter((h) => String(h.email || '').toLowerCase() === e)
+      .slice().reverse().slice(0, limite || MAX_HISTORIAL_ESTADO);
+  }
+  async buscarEstadoPorEmail(email) {
+    const e = String(email || '').trim().toLowerCase();
+    return Object.values(this.datos.estados)
+      .find((x) => String(x.email || '').toLowerCase() === e) || null;
+  }
+  async restaurarHistorialEstado(usuarioId, historialId) {
+    return this.enSerie(() => {
+      const hist = (this.datos.historialEstados || [])
+        .find((h) => h.usuarioId === usuarioId && String(h.id) === String(historialId));
+      if (!hist) return null;
+      const actual = this.datos.estados[usuarioId];
+      if (actual) this.archivarEstado(actual, 'antes-de-restaurar');
+      const version = (actual ? actual.version : 0) + 1;
+      const estado = JSON.parse(JSON.stringify(hist.estado));
+      this.datos.estados[usuarioId] = {
+        usuarioId, email: hist.email || (actual && actual.email) || '',
+        estado, version, actualizadoEn: ahora()
+      };
+      this.guardar();
+      return { version, estado, email: this.datos.estados[usuarioId].email };
+    });
+  }
   async putEnlace(enlace) {
     return this.enSerie(() => { this.datos.enlaces[enlace.id] = enlace; this.guardar(); return enlace; });
   }
@@ -634,6 +756,7 @@ class AlmacenArchivo {
       if (actual && versionEsperada !== actual.version) {
         throw new ErrorHttp(409, 'La obra se actualizo en otro dispositivo. Recarga para ver la version mas reciente antes de guardar.');
       }
+      if (actual) this.archivarEstado(actual, 'antes-de-guardar');
       const version = (actual ? actual.version : 0) + 1;
       this.datos.estados[usuario.id] = {
         usuarioId: usuario.id, email: usuario.email || '', estado, version, actualizadoEn: ahora()
@@ -648,6 +771,7 @@ class AlmacenArchivo {
       if (!actual) return null;
       const estado = JSON.parse(JSON.stringify(actual.estado));
       if (mutador(estado) === false) return null;
+      this.archivarEstado(actual, 'antes-de-ajuste-servidor');
       actual.estado = estado;
       actual.version += 1;
       actual.actualizadoEn = ahora();
@@ -869,6 +993,17 @@ class AlmacenPostgres {
         version INTEGER NOT NULL DEFAULT 1,
         actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
       );
+      CREATE TABLE IF NOT EXISTS vigia_estados_historial (
+        id BIGSERIAL PRIMARY KEY,
+        usuario_id TEXT NOT NULL,
+        email TEXT NOT NULL DEFAULT '',
+        version INTEGER NOT NULL DEFAULT 0,
+        estado JSONB NOT NULL,
+        motivo TEXT NOT NULL DEFAULT 'antes-de-guardar',
+        creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS vigia_estados_historial_usuario_idx
+        ON vigia_estados_historial (usuario_id, id DESC);
       CREATE TABLE IF NOT EXISTS vigia_acciones (
         id BIGSERIAL PRIMARY KEY,
         usuario_id TEXT NOT NULL,
@@ -976,11 +1111,12 @@ class AlmacenPostgres {
     const cliente = await this.pool.connect();
     try {
       await cliente.query('BEGIN');
-      const r = await cliente.query('SELECT version FROM vigia_estados WHERE usuario_id = $1 FOR UPDATE', [usuario.id]);
+      const r = await cliente.query('SELECT * FROM vigia_estados WHERE usuario_id = $1 FOR UPDATE', [usuario.id]);
       const actual = r.rows[0];
       if (actual && versionEsperada !== actual.version) {
         throw new ErrorHttp(409, 'La obra se actualizo en otro dispositivo. Recarga para ver la version mas reciente antes de guardar.');
       }
+      if (actual) await this.archivarEstadoTx(cliente, actual, 'antes-de-guardar');
       const version = (actual ? actual.version : 0) + 1;
       await cliente.query(
         `INSERT INTO vigia_estados (usuario_id, email, estado, version, actualizado_en)
@@ -1006,6 +1142,9 @@ class AlmacenPostgres {
       if (!actual) { await cliente.query('ROLLBACK'); return null; }
       const estado = JSON.parse(JSON.stringify(actual.estado));
       if (mutador(estado) === false) { await cliente.query('ROLLBACK'); return null; }
+      await this.archivarEstadoTx(cliente,
+        { usuario_id: usuarioId, email: actual.email, version: actual.version, estado: actual.estado },
+        'antes-de-ajuste-servidor');
       const version = actual.version + 1;
       await cliente.query(
         'UPDATE vigia_estados SET estado = $2::jsonb, version = $3, actualizado_en = now() WHERE usuario_id = $1',
@@ -1013,6 +1152,81 @@ class AlmacenPostgres {
       );
       await cliente.query('COMMIT');
       return { version };
+    } catch (e) {
+      await cliente.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally { cliente.release(); }
+  }
+  /* Candado 3 en PostgreSQL: copia del estado anterior dentro de la
+     misma transaccion que lo reemplaza; se conservan 20 por cliente. */
+  async archivarEstadoTx(cliente, fila, motivo) {
+    await cliente.query(
+      `INSERT INTO vigia_estados_historial
+         (usuario_id, email, version, estado, motivo)
+       VALUES ($1, $2, $3, $4::jsonb, $5)`,
+      [fila.usuario_id, fila.email || '', fila.version || 0,
+       JSON.stringify(fila.estado), motivo || 'antes-de-guardar']
+    );
+    await cliente.query(
+      `DELETE FROM vigia_estados_historial
+        WHERE usuario_id = $1 AND id NOT IN (
+          SELECT id FROM vigia_estados_historial
+           WHERE usuario_id = $1 ORDER BY id DESC LIMIT $2)`,
+      [fila.usuario_id, MAX_HISTORIAL_ESTADO]
+    );
+  }
+  filaHistorial(f) {
+    return f ? {
+      id: String(f.id), usuarioId: f.usuario_id, email: f.email,
+      version: f.version, estado: f.estado, motivo: f.motivo,
+      creadoEn: f.creado_en instanceof Date ? f.creado_en.toISOString() : f.creado_en
+    } : null;
+  }
+  async listHistorialEstados(usuarioId, limite) {
+    const r = await this.pool.query(
+      `SELECT * FROM vigia_estados_historial WHERE usuario_id = $1
+        ORDER BY id DESC LIMIT $2`,
+      [usuarioId, limite || MAX_HISTORIAL_ESTADO]);
+    return r.rows.map((f) => this.filaHistorial(f));
+  }
+  async listHistorialPorEmail(email, limite) {
+    const r = await this.pool.query(
+      `SELECT * FROM vigia_estados_historial WHERE lower(email) = $1
+        ORDER BY id DESC LIMIT $2`,
+      [String(email || '').trim().toLowerCase(), limite || MAX_HISTORIAL_ESTADO]);
+    return r.rows.map((f) => this.filaHistorial(f));
+  }
+  async buscarEstadoPorEmail(email) {
+    const r = await this.pool.query(
+      'SELECT * FROM vigia_estados WHERE lower(email) = $1 LIMIT 1',
+      [String(email || '').trim().toLowerCase()]);
+    return this.filaEstado(r.rows[0]);
+  }
+  async restaurarHistorialEstado(usuarioId, historialId) {
+    const cliente = await this.pool.connect();
+    try {
+      await cliente.query('BEGIN');
+      const rh = await cliente.query(
+        'SELECT * FROM vigia_estados_historial WHERE id = $1 AND usuario_id = $2',
+        [historialId, usuarioId]);
+      const hist = this.filaHistorial(rh.rows[0]);
+      if (!hist) { await cliente.query('ROLLBACK'); return null; }
+      const ra = await cliente.query(
+        'SELECT * FROM vigia_estados WHERE usuario_id = $1 FOR UPDATE', [usuarioId]);
+      const actual = ra.rows[0];
+      if (actual) await this.archivarEstadoTx(cliente, actual, 'antes-de-restaurar');
+      const version = (actual ? actual.version : 0) + 1;
+      const email = hist.email || (actual && actual.email) || '';
+      await cliente.query(
+        `INSERT INTO vigia_estados (usuario_id, email, estado, version, actualizado_en)
+         VALUES ($1, $2, $3::jsonb, $4, now())
+         ON CONFLICT (usuario_id) DO UPDATE
+           SET email = EXCLUDED.email, estado = EXCLUDED.estado,
+               version = EXCLUDED.version, actualizado_en = now()`,
+        [usuarioId, email, JSON.stringify(hist.estado), version]
+      );
+      await cliente.query('COMMIT');
+      return { version, estado: hist.estado, email };
     } catch (e) {
       await cliente.query('ROLLBACK').catch(() => {});
       throw e;
@@ -2067,6 +2281,14 @@ function leerHtml(ruta) {
   cacheHtml[ruta] = { mtime: stat.mtimeMs, html };
   return html;
 }
+/* Version servida de la app publica: sale del mismo VERSION_APP que ve
+   el cliente. Asi /api/version avisa la actualizacion real de Render. */
+function versionAppServida() {
+  try {
+    const m = leerHtml(RUTA_PUBLICA).match(/VERSION_APP='([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)'/);
+    return m ? m[1] : VERSION;
+  } catch (e) { return VERSION; }
+}
 const cacheArchivos = {};
 function leerArchivoCache(ruta) {
   const stat = fs.statSync(ruta);
@@ -2147,6 +2369,38 @@ function contarUsoEstado(estado) {
     fotos
   };
 }
+
+/* Conteo protegido (candado 2): obras totales (incluidas archivadas),
+   entradas, lugares y fotos/adjuntos. Si el estado nuevo trae menos que
+   el guardado, es una reduccion y solo pasa confirmada desde la app
+   (borrado hecho por el usuario) o con borrado total confirmado. */
+function conteoProtegido(estado) {
+  const obras = Array.isArray(estado && estado.obras) ? estado.obras : [];
+  let fotos = 0;
+  for (const obra of obras) {
+    if (!esObjeto(obra)) continue;
+    fotos += (Array.isArray(obra.fotos) ? obra.fotos : []).length;
+    fotos += (Array.isArray(obra.incidencias) ? obra.incidencias : [])
+      .filter((x) => esObjeto(x) && esObjeto(x.foto)).length;
+    fotos += (Array.isArray(obra.evidencias) ? obra.evidencias : [])
+      .filter((x) => esObjeto(x) && esObjeto(x.adjunto)).length;
+    fotos += (Array.isArray(obra.seguridad) ? obra.seguridad : [])
+      .filter((x) => esObjeto(x) && esObjeto(x.adjunto)).length;
+  }
+  fotos += (Array.isArray(estado && estado.entradas) ? estado.entradas : [])
+    .filter((x) => esObjeto(x) && esObjeto(x.adjunto)).length;
+  return {
+    obras: obras.length,
+    entradas: Array.isArray(estado && estado.entradas) ? estado.entradas.length : 0,
+    lugares: Array.isArray(estado && estado.lugares) ? estado.lugares.length : 0,
+    fotos
+  };
+}
+function reduccionProtegida(antes, despues) {
+  return ['obras', 'entradas', 'lugares', 'fotos']
+    .some((k) => (despues[k] || 0) < (antes[k] || 0));
+}
+const MAX_HISTORIAL_ESTADO = 20;
 function mensajeLimite(acceso, uso) {
   const lim = acceso.limites;
   if (uso.obras > lim.obras) {
@@ -2465,9 +2719,18 @@ function fechaCliente(v) {
   if (isNaN(d.getTime())) return '-';
   return d.toLocaleDateString('es-DO', { day: 'numeric', month: 'long', year: 'numeric' });
 }
+function fechaHoraCliente(v) {
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return '-';
+  return d.toLocaleString('es-DO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
 function paginaCliente(obra, entradas, expiraEn, volver) {
   const avance = Math.max(0, Math.min(100, numero(obra.avance, 0)));
   const lista = (v) => (Array.isArray(v) ? v : []);
+  const campo = (x, nombres) => {
+    for (const n of nombres) if (x && x[n] !== undefined && x[n] !== null && String(x[n]).trim() !== '') return x[n];
+    return '';
+  };
   const adjuntoUrl = (a) => {
     const u = typeof a === 'string' ? a : ((a && (a.url || a.datos || a.src)) || '');
     return /^\/api\/(fotos|archivos)\//.test(u) ? u : '';
@@ -2483,6 +2746,19 @@ function paginaCliente(obra, entradas, expiraEn, volver) {
   const bitacora = lista(entradas)
     .filter((x) => x && String(x.obra || '') === String(obra.id))
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 100);
+  const evidencias = lista(obra.evidencias).slice(-30).reverse();
+  const seguridad = lista(obra.seguridad).slice(-30).reverse();
+  const ensayos = lista(obra.ensayos).slice(-20).reverse();
+  const incidencias = lista(obra.incidencias).slice(-30).reverse();
+  const visitas = lista(obra.visitas).slice(-30).reverse();
+  const planos = lista(obra.planos).slice(-30).reverse();
+  const asistencia = lista(obra.asistencia).slice(-21).reverse();
+  const vencimientos = lista(obra.vencimientos).filter((v) => v && v.fecha)
+    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).slice(0, 12);
+  const equipos = lista(obra.equipos);
+  const herramientas = lista(obra.herramientas);
+  const almacen = lista(obra.almacen);
+  const notas = lista(obra.notas).slice(-20).reverse();
   const seccion = (titulo, cuerpo) => cuerpo
     ? '<section><h2>' + titulo + '</h2>' + cuerpo + '</section>' : '';
   const adjuntoHtml = (a) => {
@@ -2494,58 +2770,83 @@ function paginaCliente(obra, entradas, expiraEn, volver) {
         'Ver documento: ' + escaparHtml(nombre) + '</a></div>';
     }
     return '<div class="adj"><a href="' + escaparHtml(u) + '" target="_blank" rel="noopener">' +
-      '<img src="' + escaparHtml(u) + '" alt="Foto adjunta" loading="lazy"></a></div>';
+      '<img src="' + escaparHtml(u) + '" alt="Foto adjunta" loading="lazy" decoding="async"></a></div>';
+  };
+  const firmaHtml = (x) => {
+    const img = String((x && x.firmaImagen) || '');
+    const segura = /^\/api\/(fotos|archivos)\//.test(img) || /^data:image\/(png|jpeg|jpg|webp);base64,/.test(img);
+    const quien = campo(x, ['firmadoPor', 'resp', 'responsable']);
+    if (!segura && !quien) return '';
+    return '<div class="firma">' + (segura ? '<img src="' + escaparHtml(img) + '" alt="Firma" loading="lazy">' : '') +
+      '<span>' + (quien ? 'Firmado por ' + escaparHtml(quien) : 'Firmado') +
+      (x.hash ? ' · Firma ' + escaparHtml(String(x.hash).slice(0, 12)) : '') + '</span></div>';
   };
   const item = (titulo, meta, cuerpo, adj) =>
     '<div class="item">' + (titulo ? '<b>' + escaparHtml(titulo) + '</b> ' : '') +
     (meta ? '<span class="muted">' + escaparHtml(meta) + '</span>' : '') +
-    (cuerpo ? '<div>' + escaparHtml(cuerpo) + '</div>' : '') + adjuntoHtml(adj) + '</div>';
+    (cuerpo ? '<div class="texto">' + escaparHtml(cuerpo) + '</div>' : '') + adjuntoHtml(adj) + '</div>';
   const penalidad = !obra.penalidadTipo ? ''
     : (obra.penalidadTipo === 'monto'
         ? 'RD$ ' + numero(obra.penalidadValor, 0).toLocaleString('es-DO') + ' por día de atraso'
         : numero(obra.penalidadValor, 0) + '% del monto por día de atraso')
       + (obra.penalidadTope !== '' && obra.penalidadTope != null
           ? ', tope ' + obra.penalidadTope + '% del monto' : '');
+  const diasRestantes = (() => {
+    if (!obra.cronoEntrega) return '';
+    const fin = new Date(obra.cronoEntrega); const hoy = new Date();
+    if (isNaN(fin.getTime())) return '';
+    const dias = Math.ceil((fin.setHours(23,59,59,999) - hoy.getTime()) / 86400000);
+    return dias < 0 ? Math.abs(dias) + ' días de atraso' : dias === 0 ? 'Entrega hoy' : dias + ' días restantes';
+  })();
   const datos = [
     ['Estado', obra.estado], ['Código', obra.code], ['Zona', obra.zone],
     ['Lugar', obra.lugar], ['Responsable', obra.resp],
     ['Inicio', obra.cronoInicio ? fechaCliente(obra.cronoInicio) : ''],
     ['Entrega estimada', obra.cronoEntrega ? fechaCliente(obra.cronoEntrega) : ''],
-    ['Penalidad por atraso', penalidad]
+    ['Tiempo', diasRestantes], ['Penalidad por atraso', penalidad]
   ].filter((d) => d[1]);
-  const evidencias = lista(obra.evidencias).slice(-30).reverse();
-  const seguridad = lista(obra.seguridad).slice(-30).reverse();
-  const ensayos = lista(obra.ensayos).slice(-20).reverse();
-  const vencimientos = lista(obra.vencimientos).filter((v) => v && v.fecha)
-    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).slice(0, 10);
-  const equipos = lista(obra.equipos);
-  const herramientas = lista(obra.herramientas);
-  const almacen = lista(obra.almacen);
-  const notas = lista(obra.notas).slice(-20).reverse();
+  const movimientos = []
+    .concat(bitacora.map((x) => ({ fecha: x.fecha, tipo: x.tipo || 'Bitácora', texto: x.act, quien: x.resp })))
+    .concat(evidencias.map((x) => ({ fecha: x.fecha, tipo: 'Evidencia', texto: campo(x, ['texto','descripcion']) || x.estado, quien: x.resp })))
+    .concat(seguridad.map((x) => ({ fecha: x.fecha, tipo: 'Seguridad', texto: campo(x, ['descripcion','texto']) || x.tipo, quien: x.resp })))
+    .concat(ensayos.map((x) => ({ fecha: x.fecha, tipo: 'Ensayo', texto: (x.tipo || '') + (x.cumple ? ' · Cumple' : ' · No cumple'), quien: x.resp })))
+    .concat(incidencias.map((x) => ({ fecha: campo(x, ['fecha','creadaEn']), tipo: 'Incidencia', texto: campo(x, ['titulo','descripcion','texto']), quien: x.resp })))
+    .concat(visitas.map((x) => ({ fecha: x.fecha, tipo: 'Visita', texto: campo(x, ['observacion','texto','descripcion']), quien: campo(x, ['visitante','resp','responsable']) })))
+    .concat(fotos.map((f) => ({ fecha: f.fecha, tipo: 'Foto', texto: campo(f, ['descripcion','desc','nota','name']), quien: f.resp })))
+    .filter((x) => x.fecha || x.texto)
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 40);
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow">' +
+    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.1.5.6">' +
     '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
     '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
-    'background:#f4f5f7;color:#111827;line-height:1.5}' +
-    '.caja{max-width:760px;margin:0 auto;padding:28px 18px 48px}' +
-    '.marca{font-size:12px;letter-spacing:.18em;font-weight:800;color:#b91c1c}' +
-    'h1{font-size:28px;margin:6px 0 2px}.zona{color:#4b5563;margin:0 0 18px}' +
-    '.tarjeta{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:18px;margin:0 0 14px}' +
-    '.barra{height:10px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin:10px 0 6px}' +
-    '.barra i{display:block;height:100%;background:#15803d;border-radius:99px}' +
+    'background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#111827;line-height:1.5}' +
+    '.caja{max-width:820px;margin:0 auto;padding:24px 16px 48px}' +
+    '.marca{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.16em;font-weight:900;color:#b91c1c}' +
+    '.marca img{width:46px;height:46px;border-radius:12px;object-fit:cover;border:1px solid #e5e7eb;background:#fff}' +
+    '.solo{display:inline-block;margin-top:12px;background:#111827;color:#fff;border-radius:99px;padding:4px 10px;font-size:11px;font-weight:800;letter-spacing:.06em}' +
+    'h1{font-size:30px;line-height:1.12;margin:8px 0 2px}.zona{color:#475569;margin:0 0 16px}' +
+    '.tarjeta{background:#fff;border:1px solid #e5e7eb;border-radius:18px;padding:18px;margin:0 0 14px;box-shadow:0 8px 24px rgba(15,23,42,.06)}' +
+    '.barra{height:11px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin:10px 0 6px}' +
+    '.barra i{display:block;height:100%;background:linear-gradient(90deg,#15803d,#22c55e);border-radius:99px}' +
     '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
-    '.datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 18px;margin-top:12px}' +
-    '.datos span{color:#6b7280;font-size:13px;display:block}' +
-    '.muted{color:#6b7280;font-size:13px}section{margin:22px 0}h2{font-size:16px;margin:0 0 10px}' +
-    '.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}' +
-    '.fotos figure{margin:0}.fotos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;display:block}' +
-    '.fotos figcaption{font-size:12px;color:#6b7280;margin-top:4px}' +
-    '.item{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;margin:0 0 8px}' +
-    '.adj img{width:100%;max-height:320px;object-fit:cover;border-radius:10px;display:block;margin-top:8px}' +
-    '.pill{display:inline-block;font-size:11px;font-weight:700;color:#fff;border-radius:99px;padding:2px 9px}' +
-    'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca">VIGIA · AVANCE DE OBRA</div>' +
+    '.datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px 18px;margin-top:14px}' +
+    '.datos span{color:#64748b;font-size:12px;display:block;text-transform:uppercase;letter-spacing:.05em;font-weight:800}' +
+    '.datos b{color:#0f172a}.muted{color:#64748b;font-size:13px}section{margin:24px 0}h2{font-size:17px;margin:0 0 10px;color:#0f172a}' +
+    '.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}' +
+    '.fotos figure{margin:0;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:6px}.fotos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block}' +
+    '.fotos figcaption{font-size:11.5px;color:#475569;margin-top:5px;line-height:1.35}' +
+    '.item{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:12px 14px;margin:0 0 8px;box-shadow:0 2px 10px rgba(15,23,42,.04)}' +
+    '.item .texto{margin-top:4px;white-space:pre-wrap}.meta{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}' +
+    '.adj img{width:auto;max-width:min(230px,100%);max-height:170px;object-fit:cover;border-radius:11px;display:block;margin-top:8px}' +
+    '.pill{display:inline-block;font-size:11px;font-weight:800;color:#fff;border-radius:99px;padding:2px 9px}' +
+    '.firma{display:flex;align-items:center;gap:9px;margin-top:9px;color:#334155;font-size:12.5px}.firma img{height:42px;max-width:150px;object-fit:contain;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:3px}' +
+    '.mov{display:grid;grid-template-columns:118px 1fr;gap:10px}.mov time{color:#64748b;font-size:12px;font-weight:700}' +
+    '@media(max-width:560px){.caja{padding:18px 12px 42px}h1{font-size:25px}.fotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mov{grid-template-columns:1fr;gap:2px}.adj img{max-width:180px;max-height:140px}}' +
+    'footer{color:#94a3b8;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.6" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
+    '<span class="solo">SOLO LECTURA PARA EL CLIENTE</span>' +
     (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
     '<h1>' + escaparHtml(obra.name) + '</h1>' +
     '<p class="zona">' + escaparHtml(obra.zone || '') +
@@ -2555,34 +2856,58 @@ function paginaCliente(obra, entradas, expiraEn, volver) {
     (datos.length ? '<div class="datos">' + datos.map((d) =>
       '<div><span>' + escaparHtml(d[0]) + '</span><b>' + escaparHtml(d[1]) + '</b></div>').join('') +
       '</div>' : '') + '</div>' +
+    seccion('Movimientos y acciones recientes', movimientos.length ? movimientos.map((x) =>
+      '<div class="item mov"><time>' + fechaHoraCliente(x.fecha) + '</time><div><b>' + escaparHtml(x.tipo) + '</b>' +
+      (x.quien ? ' <span class="muted">· ' + escaparHtml(x.quien) + '</span>' : '') +
+      (x.texto ? '<div class="texto">' + escaparHtml(x.texto) + '</div>' : '') + '</div></div>').join('') : '') +
     seccion('Fotos de la obra (' + fotos.length + ')', fotos.length
       ? '<div class="fotos">' + fotos.map((f) =>
           '<figure><a href="' + escaparHtml(f.src) + '" target="_blank" rel="noopener">' +
           '<img src="' + escaparHtml(f.src) + '" alt="' + escaparHtml(f.name || 'Foto de obra') +
-          '" loading="lazy"></a><figcaption>' + escaparHtml(f.name || '') +
-          (f.fecha ? ' · ' + fechaCliente(f.fecha) : '') + '</figcaption></figure>').join('') +
+          '" loading="lazy" decoding="async"></a><figcaption>' +
+          escaparHtml(campo(f, ['descripcion','desc','nota','name'])) +
+          (f.fecha ? '<br>' + fechaHoraCliente(f.fecha) : '') +
+          (f.ubicacion ? '<br>' + escaparHtml(f.ubicacion) : '') + '</figcaption></figure>').join('') +
         '</div>' : '') +
     seccion('Bitácora de obra (' + bitacora.length + ')', bitacora.length ? bitacora.map((x) => {
       const color = x.estado === 'Aprobado' ? '#15803d' : (x.estado === 'Crítica' ? '#b91c1c' : '#b45309');
-      return '<div class="item"><span class="pill" style="background:' + color + '">' +
-        escaparHtml(x.estado || '') + '</span> <span class="muted">' + fechaCliente(x.fecha) +
+      const detalle = [campo(x, ['detalle','observacion','descripcion']), campo(x, ['accion','acciones']), campo(x, ['requerimiento','requerimientos']), x.clima ? 'Clima: ' + x.clima : ''].filter(Boolean).join('\n');
+      return '<div class="item"><div class="meta"><span class="pill" style="background:' + color + '">' +
+        escaparHtml(x.estado || 'Registrado') + '</span><span class="muted">' + fechaHoraCliente(x.fecha) +
         ' · ' + escaparHtml(x.tipo || '') + (x.clase ? ' · ' + escaparHtml(x.clase) : '') +
-        (x.resp ? ' · ' + escaparHtml(x.resp) : '') + '</span><div>' +
-        escaparHtml(x.act) + '</div>' + adjuntoHtml(x.adjunto) + '</div>';
+        (x.resp ? ' · ' + escaparHtml(x.resp) : '') + '</span></div><div class="texto">' +
+        escaparHtml(x.act) + '</div>' + (detalle ? '<div class="texto muted">' + escaparHtml(detalle) + '</div>' : '') +
+        adjuntoHtml(x.adjunto) + firmaHtml(x) + '</div>';
     }).join('') : '') +
+    seccion('Cronograma y próximas fechas', vencimientos.length ? vencimientos.map((v) =>
+      item(v.tipo, fechaHoraCliente(v.fecha), v.nombre)).join('') : '') +
+    seccion('Incidencias', incidencias.length ? incidencias.map((x) =>
+      item(campo(x, ['titulo','tipo']) || 'Incidencia',
+        [x.severidad, x.estado, campo(x, ['fecha','creadaEn']) ? fechaHoraCliente(campo(x, ['fecha','creadaEn'])) : ''].filter(Boolean).join(' · '),
+        [campo(x, ['descripcion','texto']), x.cierre ? 'Cierre: ' + campo(x.cierre, ['nota','texto']) : ''].filter(Boolean).join('\n'),
+        x.adjunto || x.foto)).join('') : '') +
+    seccion('Visitas de supervisión', visitas.length ? visitas.map((x) =>
+      item(campo(x, ['visitante','resp','responsable']) || 'Visita',
+        [x.estado, x.fecha ? fechaHoraCliente(x.fecha) : ''].filter(Boolean).join(' · '),
+        campo(x, ['observacion','texto','descripcion','respuesta']), x.adjunto || x.foto)).join('') : '') +
+    seccion('Planos y revisión vigente', planos.length ? planos.map((x) =>
+      item(campo(x, ['nombre','titulo','tipo']) || 'Plano',
+        [x.revision ? 'Revisión ' + x.revision : '', x.estado, x.fecha ? fechaCliente(x.fecha) : ''].filter(Boolean).join(' · '),
+        campo(x, ['descripcion','nota']), x.adjunto || x.foto)).join('') : '') +
+    seccion('Asistencia del personal', asistencia.length ? asistencia.map((x) =>
+      item(campo(x, ['persona','nombre']) || 'Personal',
+        [x.fecha ? fechaCliente(x.fecha) : '', x.cuadrilla, x.entrada ? 'Entrada ' + x.entrada : '', x.salida ? 'Salida ' + x.salida : ''].filter(Boolean).join(' · '), '')).join('') : '') +
     seccion('Evidencias de estado', evidencias.length ? evidencias.map((x) =>
-      item(x.estado || 'Evidencia', x.fecha ? fechaCliente(x.fecha) : '', x.texto, x.adjunto || x.foto)).join('') : '') +
+      item(x.estado || 'Evidencia', x.fecha ? fechaHoraCliente(x.fecha) : '', campo(x, ['texto','descripcion']), x.adjunto || x.foto)).join('') : '') +
     seccion('Seguridad y cierres', seguridad.length ? seguridad.map((x) =>
       item(x.tipo || 'Seguridad',
-        [x.estado, x.calle, x.fecha ? fechaCliente(x.fecha) : ''].filter(Boolean).join(' · '),
-        x.descripcion, x.adjunto || x.foto)).join('') : '') +
+        [x.estado, x.calle, x.fecha ? fechaHoraCliente(x.fecha) : ''].filter(Boolean).join(' · '),
+        campo(x, ['descripcion','texto']), x.adjunto || x.foto)).join('') : '') +
     seccion('Ensayos de calidad', ensayos.length ? ensayos.map((x) =>
       '<div class="item"><span class="pill" style="background:' + (x.cumple ? '#15803d' : '#b91c1c') +
       '">' + (x.cumple ? 'Cumple' : 'No cumple') + '</span> <b>' + escaparHtml(x.tipo) + '</b>' +
-      '<div class="muted">Muestra ' + escaparHtml(x.muestra) + ' · ' + fechaCliente(x.fecha) +
+      '<div class="muted">Muestra ' + escaparHtml(x.muestra) + ' · ' + fechaHoraCliente(x.fecha) +
       ' · obtenido ' + escaparHtml(x.valor) + '</div></div>').join('') : '') +
-    seccion('Próximas fechas', vencimientos.length ? vencimientos.map((v) =>
-      item(v.tipo, fechaCliente(v.fecha), v.nombre)).join('') : '') +
     seccion('Equipo de trabajo', equipos.length ? equipos.map((x) =>
       item(x.nombre, [x.rol, x.turno].filter(Boolean).join(' · '), '')).join('') : '') +
     seccion('Herramientas', herramientas.length ? herramientas.map((x) =>
@@ -2590,7 +2915,7 @@ function paginaCliente(obra, entradas, expiraEn, volver) {
     seccion('Almacén', almacen.length ? almacen.map((x) =>
       item(x.material, 'Cantidad: ' + (x.cant != null ? x.cant : '') + ' ' + (x.unidad || ''), '')).join('') : '') +
     seccion('Notas', notas.length ? notas.map((x) =>
-      item('', x.fecha ? fechaCliente(x.fecha) : '', x.texto)).join('') : '') +
+      item('', x.fecha ? fechaHoraCliente(x.fecha) : '', x.texto)).join('') : '') +
     '<footer>Vista de solo lectura generada por VIGIA. Este enlace vence el ' +
     fechaCliente(expiraEn) + '.</footer></div></body></html>';
 }
@@ -2628,7 +2953,7 @@ function paginaClienteTodas(obras, expiraEn, token) {
     '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
     '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
     'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca">VIGIA · AVANCE DE OBRA</div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.6" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
     '<h1>Sus obras</h1>' +
     '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
     (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
@@ -2844,6 +3169,7 @@ function crearServidor(opciones) {
       if (!id) id = COLECCIONES_SINGLETON.has(coleccion) ? 'main' : 'rec-' + crypto.randomUUID();
       valor = Object.assign({}, valor, { id });
       const previo = await almacen.getRecord(coleccion, id);
+      if (coleccion === 'nexgile_anuncios') valor = limpiarAnuncio(valor, id, previo);
       let registro;
       if (coleccion === 'nexgile_documents' && esArchivoEnEstado(valor.src)) {
         if (!(valor.vigia && valor.vigia.usuarioId) && valor.project) {
@@ -2857,6 +3183,13 @@ function crearServidor(opciones) {
           id, value: valor, origen: (previo && previo.origen) || 'privada'
         });
         valor = registro.value;
+      } else if (coleccion === 'nexgile_anuncios' && esArchivoSoportado(valor.imagen)) {
+        const guardada = await guardarArchivo(almacen, env, { id: 'admin' }, {
+          clave: 'anuncio:' + id + ':' + hash(valor.imagen).slice(0, 16),
+          obraId: '', nombre: valor.titulo || 'Anuncio', datos: valor.imagen
+        });
+        valor = Object.assign({}, valor, { imagen: guardada.url });
+        registro = await almacen.upsertRecord(coleccion, id, valor, 'privada');
       } else {
         registro = await almacen.upsertRecord(coleccion, id, valor, 'privada');
       }
@@ -2867,7 +3200,7 @@ function crearServidor(opciones) {
         const auditId = 'AUD-' + crypto.randomUUID();
         await almacen.upsertRecord('nexgile_audit', auditId, {
           id: auditId, action: (previo ? 'Editar ' : 'Crear ') + coleccion.replace('nexgile_', ''),
-          module: 'VIGIA ADMIN', detail: texto(valor.name || valor.title || valor.email || id, 200),
+          module: 'VIGIA ADMIN', detail: texto(valor.name || valor.title || valor.titulo || valor.email || id, 200),
           by: texto(sesionAdmin.usuario || 'admin', 160), time: ahora()
         }, 'privada').catch(() => {});
       }
@@ -2930,6 +3263,16 @@ function crearServidor(opciones) {
         return responder(res, 200, {
           ok: true, servicio: 'Nexgile + VIGIA', version: VERSION, hora: ahora()
         });
+      }
+      if (ruta === '/api/version' && req.method === 'GET') {
+        /* Ligera y sin cache: la publica y el admin la revisan al abrir,
+           al volver a la app y cada pocos minutos. Al subir una version
+           nueva a Render, aparece el aviso para actualizar sin borrar
+           sesion ni datos. */
+        return responder(res, 200, {
+          ok: true, version: versionAppServida(), backend: VERSION,
+          actualizacion: 'automatica', hora: ahora()
+        }, { 'Cache-Control': 'no-store' });
       }
       if ((ruta === '/api/motor/presupuesto'
           || ruta === '/api/motor/cubicacion'
@@ -3062,6 +3405,67 @@ function crearServidor(opciones) {
           alquiler: { plan: pago.plan, estado: 'Activo', vencimiento: nuevoVencimiento }
         });
       }
+      if (ruta === '/api/admin/historial' && req.method === 'GET') {
+        await exigirAdmin(req);
+        const email = texto(url.searchParams.get('email'), 200).trim().toLowerCase();
+        let usuarioId = texto(url.searchParams.get('usuarioId'), 200).trim();
+        let actual = null;
+        if (!usuarioId && email && almacen.buscarEstadoPorEmail) {
+          actual = await almacen.buscarEstadoPorEmail(email).catch(() => null);
+          if (actual) usuarioId = actual.usuarioId;
+        }
+        let historial = usuarioId && almacen.listHistorialEstados
+          ? await almacen.listHistorialEstados(usuarioId, MAX_HISTORIAL_ESTADO)
+          : [];
+        if (!historial.length && email && almacen.listHistorialPorEmail) {
+          historial = await almacen.listHistorialPorEmail(email, MAX_HISTORIAL_ESTADO);
+          if (!usuarioId && historial.length) usuarioId = historial[0].usuarioId;
+        }
+        if (usuarioId && !actual) {
+          actual = await almacen.getEstado(usuarioId).catch(() => null);
+        }
+        return responder(res, 200, {
+          ok: true, usuarioId: usuarioId || '',
+          email: (actual && actual.email) || email,
+          actual: actual ? {
+            version: actual.version, actualizadoEn: actual.actualizadoEn,
+            conteo: conteoProtegido(actual.estado)
+          } : null,
+          historial: historial.map((h) => ({
+            id: String(h.id), version: h.version, motivo: h.motivo,
+            creadoEn: h.creadoEn, conteo: conteoProtegido(h.estado)
+          }))
+        });
+      }
+      if (ruta === '/api/admin/historial/restaurar' && req.method === 'POST') {
+        await exigirAdmin(req);
+        const cuerpo = await leerJson(req);
+        const email = texto(cuerpo && cuerpo.email, 200).trim().toLowerCase();
+        let usuarioId = texto(cuerpo && cuerpo.usuarioId, 200).trim();
+        const historialId = texto(cuerpo && cuerpo.id, 120).trim();
+        if (!historialId) throw new ErrorHttp(400, 'Falta la version del historial a restaurar.');
+        if (!usuarioId && email && almacen.buscarEstadoPorEmail) {
+          const encontrado = await almacen.buscarEstadoPorEmail(email).catch(() => null);
+          if (encontrado) usuarioId = encontrado.usuarioId;
+        }
+        if (!usuarioId && email && almacen.listHistorialPorEmail) {
+          const lista = await almacen.listHistorialPorEmail(email, MAX_HISTORIAL_ESTADO);
+          const elegido = lista.find((h) => String(h.id) === historialId);
+          if (elegido) usuarioId = elegido.usuarioId;
+        }
+        if (!usuarioId || !almacen.restaurarHistorialEstado) {
+          throw new ErrorHttp(404, 'No se encontro ese cliente en el historial.');
+        }
+        const restaurado = await almacen.restaurarHistorialEstado(usuarioId, historialId);
+        if (!restaurado) throw new ErrorHttp(404, 'Esa version ya no esta en el historial.');
+        await sincronizarPublicaAPrivada(almacen,
+          { id: usuarioId, email: restaurado.email || email }, restaurado.estado)
+          .catch((e) => console.error('sync tras restaurar historial:', e.message));
+        return responder(res, 200, {
+          ok: true, usuarioId, version: restaurado.version,
+          conteo: conteoProtegido(restaurado.estado)
+        });
+      }
       if (ruta === '/api/admin/respaldo' && req.method === 'GET') {
         await exigirAdmin(req);
         const { datos } = await datosRespaldo(almacen);
@@ -3115,12 +3519,12 @@ function crearServidor(opciones) {
           ruta.endsWith('/03-Compartido/manifest.webmanifest')) {
         return responder(res, 200,
           leerArchivoCache(path.join(RAIZ, '02-Frontend', '03-Compartido', 'manifest.webmanifest')),
-          { 'Content-Type': 'application/manifest+json; charset=utf-8' });
+          { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-store' });
       }
       if (ruta === '/service-worker.js') {
         return responder(res, 200,
           leerArchivoCache(path.join(RAIZ, '02-Frontend', '03-Compartido', 'service-worker.js')),
-          { 'Content-Type': 'application/javascript; charset=utf-8', 'Service-Worker-Allowed': '/' });
+          { 'Content-Type': 'application/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', 'Cache-Control': 'no-store' });
       }
       if (ruta === '/03-Compartido/icon-192.png' || ruta === '/03-Compartido/icon-512.png' ||
           ruta === '/03-Compartido/icon-maskable-512.png' ||
@@ -3398,6 +3802,18 @@ function crearServidor(opciones) {
           'Cache-Control': 'private, max-age=31536000, immutable'
         });
       }
+      if (ruta === '/api/anuncios' && req.method === 'GET') {
+        limitar(req, 'anuncios', 240);
+        const hoy = hoyISO();
+        const anuncios = (await almacen.listRecords('nexgile_anuncios', 500))
+          .map((registro) => anuncioPublico(registro, hoy))
+          .filter(Boolean)
+          .sort((a, b) => (a.orden - b.orden) ||
+            String(b.actualizadoEn).localeCompare(String(a.actualizadoEn)))
+          .slice(0, 10);
+        return responder(res, 200, { ok: true, anuncios },
+          { 'Cache-Control': 'public, max-age=30' });
+      }
       if (ruta === '/api/enlaces' && req.method === 'POST') {
         const usuario = await usuarioPublico(req);
         limitar(req, 'enlace:' + usuario.id, 60);
@@ -3523,18 +3939,48 @@ function crearServidor(opciones) {
             throw new ErrorHttp(402, mensajeLimite(acceso, usoNuevo));
           }
         }
+        const guardadoPrevio = await almacen.getEstado(usuario.id).catch(() => null);
+        /* Candado 1 (descargar antes de subir): la app 3.1.5.6 declara la
+           version base que descargo del servidor en esta sesion. Si no
+           coincide con la guardada, no sube nada hasta descargar. */
+        if (req.headers['x-vigia-app'] !== undefined) {
+          const baseDeclarada = numero(req.headers['x-vigia-base'], -1);
+          const versionGuardada = guardadoPrevio ? guardadoPrevio.version : 0;
+          if (baseDeclarada !== versionGuardada) {
+            throw new ErrorHttp(409, 'Proteccion de datos: antes de subir hay que ' +
+              'descargar la version del servidor (base ' + baseDeclarada +
+              ', servidor ' + versionGuardada + '). No se guardo nada.');
+          }
+        }
         /* Proteccion contra el vacio: un cliente que abre sin datos
            (servidor despertando, sesion nueva, carga fallida) no puede
            pisar las obras guardadas con un estado vacio. Solo pasa si el
            usuario elimino su ultima obra y lo confirmo en la app. */
         if (estado.obras.length === 0 &&
             String(req.headers['x-vigia-borrado-total'] || '') !== 'confirmado') {
-          const guardado = await almacen.getEstado(usuario.id).catch(() => null);
-          const obrasGuardadas = guardado && guardado.estado &&
-            Array.isArray(guardado.estado.obras) ? guardado.estado.obras.length : 0;
+          const obrasGuardadas = guardadoPrevio && guardadoPrevio.estado &&
+            Array.isArray(guardadoPrevio.estado.obras) ? guardadoPrevio.estado.obras.length : 0;
           if (obrasGuardadas > 0) {
             throw new ErrorHttp(409, 'Proteccion de datos: el servidor conserva ' +
               obrasGuardadas + ' obra(s) y no acepto guardar un estado vacio encima.');
+          }
+        }
+        /* Candado 2 (reduccion confirmada): si el estado nuevo trae menos
+           obras, entradas, lugares o fotos que el guardado, solo pasa si
+           la app confirma que el usuario borro en este equipo. Una carga
+           incompleta o un equipo desactualizado no puede encoger la nube. */
+        if (guardadoPrevio && guardadoPrevio.estado &&
+            String(req.headers['x-vigia-reduccion'] || '') !== 'confirmada' &&
+            String(req.headers['x-vigia-borrado-total'] || '') !== 'confirmado') {
+          const antes = conteoProtegido(guardadoPrevio.estado);
+          const despues = conteoProtegido(estado);
+          if (reduccionProtegida(antes, despues)) {
+            throw new ErrorHttp(409, 'Proteccion de datos: el guardado traia menos ' +
+              'datos que el servidor (obras ' + antes.obras + '->' + despues.obras +
+              ', entradas ' + antes.entradas + '->' + despues.entradas +
+              ', lugares ' + antes.lugares + '->' + despues.lugares +
+              ', fotos ' + antes.fotos + '->' + despues.fotos +
+              ') y no se acepto sin confirmacion de borrado.');
           }
         }
         const mapaArchivos = {};
@@ -3673,5 +4119,5 @@ module.exports = {
   extraerFotosDelEstado, guardarFoto, extraerArchivosDelEstado, guardarArchivo,
   aplicarUrlsArchivo, extraerArchivoDeDocumento, obtenerArchivo,
   configStorage, supabaseStorageConfigurado, registrarUsuarioSupabase, VERSION,
-  mapearResultadosPhoton
+  mapearResultadosPhoton, conteoProtegido, reduccionProtegida
 };

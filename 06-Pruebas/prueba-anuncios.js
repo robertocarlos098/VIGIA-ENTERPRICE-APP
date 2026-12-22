@@ -1,0 +1,146 @@
+'use strict';
+/* Anuncios solo del admin, version 3.1.5.6 y aviso de actualizacion.
+   La publica solo recibe el anuncio activo; no tiene menu de anuncios. */
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+const { crearServidor, AlmacenArchivo } = require('../01-Backend/server.js');
+
+function pedir(puerto, metodo, ruta, cuerpo, headers) {
+  return new Promise((resolve, reject) => {
+    const datos = cuerpo == null ? null : JSON.stringify(cuerpo);
+    const req = http.request({
+      host: '127.0.0.1', port: puerto, path: ruta, method: metodo,
+      headers: Object.assign({ 'Content-Type': 'application/json',
+        'Content-Length': datos ? Buffer.byteLength(datos) : 0 }, headers || {})
+    }, (res) => {
+      const partes = [];
+      res.on('data', (c) => partes.push(c));
+      res.on('end', () => {
+        const texto = Buffer.concat(partes).toString('utf8');
+        let json = null;
+        try { json = JSON.parse(texto); } catch (e) { /* no es json */ }
+        resolve({ status: res.statusCode, headers: res.headers, json, texto });
+      });
+    });
+    req.on('error', reject);
+    if (datos) req.write(datos);
+    req.end();
+  });
+}
+
+async function main() {
+  const raiz = path.join(__dirname, '..');
+  const publica = fs.readFileSync(
+    path.join(raiz, '02-Frontend', '01-Publica', 'index.html'), 'utf8');
+  const privada = fs.readFileSync(
+    path.join(raiz, '02-Frontend', '02-Privada', 'index.html'), 'utf8');
+  const sw = fs.readFileSync(
+    path.join(raiz, '02-Frontend', '03-Compartido', 'service-worker.js'), 'utf8');
+
+  assert.ok(publica.includes("var VERSION_APP='3.1.5.6';"), 'version publica 3.1.5.6');
+  assert.ok(privada.includes("var VERSION_ADMIN = '3.1.5.6';"), 'version admin 3.1.5.6');
+  assert.ok(publica.includes('/api/version?actual='), 'publica revisa version en Render');
+  assert.ok(privada.includes('/api/version?actual='), 'admin revisa version en Render');
+  assert.ok(publica.includes("5*60*1000"), 'publica revisa actualizaciones con la app abierta');
+  assert.ok(privada.includes("5*60*1000"), 'admin revisa actualizaciones con la app abierta');
+  assert.ok(privada.includes("['anuncios','Anuncios']"), 'menu Anuncios solo en admin');
+  assert.ok(!publica.includes("['anuncios','Anuncios']"), 'publica sin menu Anuncios');
+  assert.ok(publica.includes('id="vigia-anuncio"'), 'publica muestra el anuncio');
+  assert.ok(sw.includes("vigia-red-primero-3.1.5.6-v37"), 'cache nueva de la version 3.1.5.6');
+  assert.ok(sw.includes('SKIP_WAITING'), 'service worker aplica la actualizacion');
+  assert.ok(!publica.includes('Perfil como las apps de hoy'), 'Perfil sin comentario');
+  assert.ok(publica.includes('<h3>Perfil</h3></div></div>'), 'Perfil solo con titulo');
+  assert.ok(publica.includes('Pantalla y brillo'), 'seccion Pantalla y brillo');
+  assert.ok(publica.includes('id="pf-brillo"'), 'control de brillo');
+  assert.ok(publica.includes('id="pf-pantalla-encendida"'), 'mantener pantalla encendida');
+  assert.ok(publica.includes("navigator.wakeLock.request('screen')"), 'Wake Lock real');
+  assert.ok(publica.includes('Privacidad y seguridad'), 'Privacidad y seguridad');
+  assert.ok(publica.includes('Información del software'), 'Informacion del software');
+  assert.ok(publica.includes('id="pf-version-app"'), 'version dentro de Informacion');
+  assert.ok(publica.includes("['Preferencias',['Apariencia','Pantalla','Tipo de letra','Idiomas','Mapa']]"), 'Pantalla en Preferencias');
+  assert.ok(publica.includes("['Sistema',['Almacenamiento','Privacidad','Información']]"), 'Sistema cierra en orden');
+  assert.ok(publica.includes("['Cuenta',['IA de VIGIA','Notificaciones','Link de mi cliente']]"), 'Link de mi cliente en Cuenta');
+
+  const temporal = fs.mkdtempSync(path.join(os.tmpdir(), 'vigia-anuncios-'));
+  const almacen = new AlmacenArchivo(path.join(temporal, 'datos.json'));
+  await almacen.init();
+  const servidor = crearServidor({
+    env: {
+      ADMIN_USER: 'admin', ADMIN_PASSWORD: 'clave-admin-prueba',
+      ADMIN_SESSION_SECRET: 'secreto-sesion-prueba',
+      SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon',
+      RESPALDO_AUTOMATICO: 'false'
+    },
+    almacen,
+    validarToken: async () => {
+      const e = new Error('sin sesion'); e.status = 401; throw e;
+    }
+  });
+  await new Promise((r) => servidor.listen(0, '127.0.0.1', r));
+  const puerto = servidor.address().port;
+  try {
+    let r = await pedir(puerto, 'GET', '/api/version');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.json.version, '3.1.5.6');
+    assert.strictEqual(r.json.backend, '3.1.5.6');
+    assert.ok(String(r.headers['cache-control']).includes('no-store'));
+
+    r = await pedir(puerto, 'GET', '/api/anuncios');
+    assert.strictEqual(r.status, 200);
+    assert.deepStrictEqual(r.json.anuncios, []);
+
+    r = await pedir(puerto, 'POST', '/api/admin/acciones', {
+      action: 'records.create', collection: 'nexgile_anuncios',
+      value: { id: 'AN-1', titulo: 'No debe crear' }
+    });
+    assert.strictEqual(r.status, 401, 'sin sesion admin no se crea anuncio');
+
+    r = await pedir(puerto, 'POST', '/api/admin/login',
+      { usuario: 'admin', contrasena: 'clave-admin-prueba' });
+    assert.strictEqual(r.status, 200, r.texto);
+    const admin = {
+      Authorization: 'Bearer ' + r.json.token,
+      'X-Admin-Session': r.json.token
+    };
+
+    r = await pedir(puerto, 'POST', '/api/admin/acciones', {
+      action: 'records.create', collection: 'nexgile_anuncios',
+      value: {
+        id: 'AN-1', titulo: 'Nueva funcion', texto: 'Ya disponible',
+        enlace: 'example.com/vigia', boton: 'Ver', activo: true, orden: 2
+      }
+    }, admin);
+    assert.strictEqual(r.status, 201, r.texto);
+    assert.strictEqual(r.json.value.enlace, 'https://example.com/vigia');
+
+    r = await pedir(puerto, 'POST', '/api/admin/acciones', {
+      action: 'records.create', collection: 'nexgile_anuncios',
+      value: { id: 'AN-2', titulo: 'Pausado', activo: false, orden: 1 }
+    }, admin);
+    assert.strictEqual(r.status, 201, r.texto);
+
+    r = await pedir(puerto, 'GET', '/api/anuncios');
+    assert.strictEqual(r.json.anuncios.length, 1);
+    assert.strictEqual(r.json.anuncios[0].titulo, 'Nueva funcion');
+    assert.ok(!('activo' in r.json.anuncios[0]), 'no salen datos internos');
+
+    r = await pedir(puerto, 'POST', '/api/admin/acciones', {
+      action: 'records.replace', collection: 'nexgile_anuncios', id: 'AN-1',
+      value: { id: 'AN-1', titulo: 'Nueva funcion', activo: false }
+    }, admin);
+    assert.strictEqual(r.status, 200, r.texto);
+
+    r = await pedir(puerto, 'GET', '/api/anuncios');
+    assert.deepStrictEqual(r.json.anuncios, [], 'pausado no sale en la publica');
+
+    console.log('prueba-anuncios: OK');
+  } finally {
+    servidor.close();
+    fs.rmSync(temporal, { recursive: true, force: true });
+  }
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

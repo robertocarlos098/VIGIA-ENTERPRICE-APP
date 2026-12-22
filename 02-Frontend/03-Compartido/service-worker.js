@@ -1,10 +1,14 @@
 /* VIGIA: red primero para no quedarse con una version vieja.
    La portada solo se guarda una vez como respaldo sin conexion;
    reescribirla en cada visita frizaba la carga. */
-const CACHE = 'vigia-red-primero-v34';
+const CACHE = 'vigia-red-primero-3.1.5.6-v37';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -21,22 +25,30 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(peticion.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
-  event.respondWith((async () => {
+  const respuestaRed = fetch(peticion);
+  const esPublica = url.pathname === '/' || url.pathname === '/publica' ||
+    url.pathname === '/instalar';
+  /* Respaldo sin conexion solo de la publica. Se renueva unicamente
+     cuando cambia el ETag, o sea cuando Render sube una version nueva;
+     el admin nunca se guarda como portada. */
+  event.waitUntil(respuestaRed.then(async (respuesta) => {
+    if (!esPublica || peticion.mode !== 'navigate' || !respuesta.ok) return;
+    const copia = respuesta.clone();
     try {
-      const respuesta = await fetch(peticion);
-      if (peticion.mode === 'navigate' && respuesta.ok) {
-        const cache = await caches.open(CACHE);
-        if (!(await cache.match('/'))) {
-          await cache.put('/', respuesta.clone());
-        }
+      const cache = await caches.open(CACHE);
+      const anterior = await cache.match('/');
+      const etagNuevo = respuesta.headers.get('etag');
+      const etagViejo = anterior && anterior.headers.get('etag');
+      if (!anterior || !etagNuevo || etagNuevo !== etagViejo) {
+        await cache.put('/', copia);
       }
-      return respuesta;
-    } catch (error) {
-      if (peticion.mode === 'navigate') {
-        const respaldo = await caches.match('/');
-        if (respaldo) return respaldo;
-      }
-      throw error;
+    } catch (error) { /* el respaldo es opcional */ }
+  }).catch(() => {}));
+  event.respondWith(respuestaRed.catch(async (error) => {
+    if (esPublica && peticion.mode === 'navigate') {
+      const respaldo = await caches.match('/');
+      if (respaldo) return respaldo;
     }
-  })());
+    throw error;
+  }));
 });

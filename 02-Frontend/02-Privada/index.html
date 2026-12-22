@@ -140,11 +140,6 @@ tr.clic{cursor:pointer}tr.clic:hover td{background:#fafbfc}
 .btn:hover{border-color:var(--rojo);color:var(--rojo)}
 .btn.primario{background:var(--rojo);border-color:var(--rojo);color:#fff}
 .vacio{color:var(--gris);text-align:center;padding:34px 10px;font-size:15px}
-.galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-top:14px}
-.galeria figure{border:1px solid var(--borde);border-radius:12px;overflow:hidden;background:#fff}
-.galeria img{width:100%;height:130px;object-fit:cover;display:block;cursor:pointer}
-.galeria figcaption{padding:9px 11px;font-size:12px;color:#4b5563}
-.galeria figcaption b{display:block;color:var(--texto);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .medicion{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}
 .medicion .dato{background:#f8f9fb;border:1px solid var(--borde);border-radius:12px;padding:14px}
 .medicion .dato span{color:var(--gris);font-size:12px;text-transform:uppercase;letter-spacing:.4px}
@@ -254,7 +249,6 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
 <style id="vigia-rendimiento-admin">
 /* Rendimiento: no pintar filas/fotos fuera de pantalla. */
 .actividad{content-visibility:auto;contain-intrinsic-size:auto 64px}
-.galeria figure{content-visibility:auto;contain-intrinsic-size:auto 190px}
 
 .adm-perfil{display:flex;align-items:center;gap:14px;margin-bottom:16px}
 .adm-perfil-avatar{width:56px;height:56px;flex:0 0 56px;border-radius:50%;background:linear-gradient(145deg,#0f2a4a,#1e3a5f);color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;background-size:cover;background-position:center}
@@ -268,6 +262,130 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
 .cab .cab-txt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cab .cab-txt span{margin-left:0;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:640px){.adm-perfil{flex-wrap:wrap}.adm-perfil-acciones{width:100%;justify-content:flex-start}}
+</style>
+
+<style id="vigia-admin-minimalista">
+/* Admin minimalista 3.1.2: una sola barra util, sin fotos de clientes. */
+#panel{zoom:var(--escala-admin,1)}
+.barra{flex-wrap:wrap;gap:10px;padding:8px 16px}
+.admin-herramientas{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.admin-herramientas select,.admin-herramientas input[type=date],.admin-herramientas input[type=search]{
+ border:1px solid #d7dde6;background:#fff;color:var(--texto);border-radius:9px;height:34px;
+ padding:0 8px;font-size:12.5px;font-weight:600;outline:none}
+.admin-herramientas select:focus,.admin-herramientas input:focus{border-color:var(--rojo)}
+.admin-herramientas input[type=date]{width:132px}
+.admin-herramientas input[type=search]{width:168px}
+.herr-btn{height:34px;min-width:34px;border:1px solid #d7dde6;background:#fff;color:var(--texto);
+ border-radius:9px;padding:0 9px;font-size:13px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.herr-btn:hover{border-color:var(--rojo);color:var(--rojo)}
+.herr-btn.primario{background:var(--rojo);border-color:var(--rojo);color:#fff}
+.herr-btn.primario:hover{color:#fff;filter:brightness(1.06)}
+#menu-nuevo{width:190px}
+#menu-nuevo button{display:flex;width:100%;background:none;border:0;padding:11px 15px;font-size:13.5px;text-align:left}
+#menu-nuevo button:hover{background:#f8f9fb;color:var(--rojo)}
+#resultados-busqueda{width:min(360px,88vw);max-height:380px;overflow-y:auto}
+#resultados-busqueda button{display:block;width:100%;background:none;border:0;border-bottom:1px solid #f0f1f4;
+ padding:11px 14px;text-align:left}
+#resultados-busqueda button:hover{background:#f8f9fb}
+#resultados-busqueda b{display:block;font-size:13.5px}
+#resultados-busqueda span{font-size:12px;color:var(--gris)}
+.resumen-fotos{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0 4px}
+.resumen-fotos .dato{background:#f8f9fb;border:1px solid var(--borde);border-radius:12px;padding:14px}
+.resumen-fotos .dato span{color:var(--gris);font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+.resumen-fotos .dato b{display:block;font-size:22px;margin-top:4px}
+.nota-privacidad{font-size:12.5px;color:var(--gris);margin-top:10px}
+body.tema-oscuro{--fondo:#10131a;--borde:#2a3040;--texto:#eef1f6;--gris:#9aa6b8;background:var(--fondo);color:var(--texto)}
+body.tema-oscuro .barra,body.tema-oscuro .caja,body.tema-oscuro .tarjeta,body.tema-oscuro .accion,
+body.tema-oscuro .sistema,body.tema-oscuro .menu-flotante{background:#171c26;color:var(--texto)}
+body.tema-oscuro .encabezado p,body.tema-oscuro .tarjeta .eti,body.tema-oscuro .fecha{color:#b7c0cf}
+body.tema-oscuro .actividad,body.tema-oscuro td{border-color:#242b3a}
+body.tema-oscuro tr.clic:hover td{background:#1c2230}
+body.tema-oscuro .btn,body.tema-oscuro .herr-btn,body.tema-oscuro .admin-herramientas select,
+body.tema-oscuro .admin-herramientas input,body.tema-oscuro .formulario input,
+body.tema-oscuro .formulario select,body.tema-oscuro .formulario textarea,
+body.tema-oscuro .editar input,body.tema-oscuro .editar select,body.tema-oscuro .buscar,
+body.tema-oscuro .cliente-control select,body.tema-oscuro .cliente-control input,
+body.tema-oscuro select.estado{background:#111722;color:var(--texto);border-color:#30394c}
+body.tema-oscuro .formulario label{color:#cbd5e1}
+body.tema-oscuro .dato,body.tema-oscuro .medicion .dato,body.tema-oscuro .resumen-fotos .dato{background:#111722;border-color:#2a3040}
+body.tema-oscuro #menu-nuevo button:hover,body.tema-oscuro #resultados-busqueda button:hover,
+body.tema-oscuro #menu-usuario button:hover,body.tema-oscuro .notificacion:hover{background:#1c2230}
+body.tema-oscuro .llave{border-color:#2a3040}
+@media(max-width:1180px){.admin-herramientas input[type=search]{width:132px}.admin-herramientas input[type=date]{width:124px}}
+@media(max-width:860px){
+ .barra{padding:8px 10px}.admin-herramientas{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px}
+ .admin-herramientas>*{flex:none}.barra .derecha{gap:12px}.resumen-fotos{grid-template-columns:1fr}
+}
+</style>
+<style id="vigia-admin-cobros-fondo">
+/* Cobros y auditorias aparte + controles de fondo. Solo contraste y orden. */
+#menu button span{line-height:1.15}
+.adm-perfil-caja{margin-bottom:16px}
+.adm-perfil-caja .adm-perfil{margin-bottom:0}
+.adm-fondo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--borde);margin-top:14px;padding-top:14px}
+.adm-fondo>b{font-size:13px}
+.adm-fondo .mini{margin-left:auto}
+.fondo-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--borde);background:transparent;color:var(--texto);border-radius:999px;padding:7px 13px;font-weight:700;font-size:13px}
+.fondo-btn .muestra{width:18px;height:18px;border-radius:50%;border:1px solid var(--borde);flex:none}
+.fondo-btn .muestra.claro{background:#ffffff}
+.fondo-btn .muestra.negro{background:#05070b}
+.fondo-btn.activo{border-color:var(--rojo);box-shadow:0 0 0 2px rgba(227,6,19,.16)}
+.sistema-grupo{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--gris);margin:16px 0 8px}
+.sistema{display:block}
+.sistema .sistema-grid{margin-top:0;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.sistema .llaves-grid{grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}
+body.tema-oscuro .usuario,body.tema-oscuro .campana,body.tema-oscuro .hamb{color:var(--texto)}
+body.tema-oscuro .badge.verde{color:#166534}
+body.tema-oscuro .badge.rojo{color:#991b1b}
+body.tema-oscuro .badge.ambar{color:#92400e}
+@media(max-width:640px){.sistema .sistema-grid{grid-template-columns:1fr 1fr}}
+.cobro-card{margin-bottom:16px}
+/* Fondo claro: letras oscuras */
+body:not(.tema-oscuro){--fondo:#f4f5f7;--texto:#151922;--gris:#4b5563;background:var(--fondo);color:var(--texto)}
+body:not(.tema-oscuro) .barra,body:not(.tema-oscuro) .caja,body:not(.tema-oscuro) .tarjeta,
+body:not(.tema-oscuro) .accion,body:not(.tema-oscuro) .sistema,body:not(.tema-oscuro) .menu-flotante{color:var(--texto)}
+body:not(.tema-oscuro) .cobro-card{background:linear-gradient(180deg,#ffffff,#fff7f7);border-color:#fecdd3;color:#151922}
+body:not(.tema-oscuro) .btn,body:not(.tema-oscuro) .herr-btn{color:var(--texto)}
+body:not(.tema-oscuro) .btn.primario,body:not(.tema-oscuro) .herr-btn.primario{color:#fff}
+body:not(.tema-oscuro) .formulario label{color:#26303d}
+body:not(.tema-oscuro) .formulario input,body:not(.tema-oscuro) .formulario select,
+body:not(.tema-oscuro) .formulario textarea,body:not(.tema-oscuro) .inp{color:#151922;background:#fff}
+body:not(.tema-oscuro) .actividad span,body:not(.tema-oscuro) .mini,
+body:not(.tema-oscuro) .encabezado p,body:not(.tema-oscuro) .fecha{color:#4b5563}
+/* Fondo negro: letras claras */
+body.tema-oscuro{--fondo:#0b0e14;--borde:#2a3040;--texto:#f3f6fb;--gris:#b6c0d1;background:var(--fondo);color:var(--texto)}
+body.tema-oscuro .barra,body.tema-oscuro .caja,body.tema-oscuro .tarjeta,body.tema-oscuro .accion,
+body.tema-oscuro .sistema,body.tema-oscuro .menu-flotante,body.tema-oscuro .cobro-card{background:#151a24;color:var(--texto);border-color:var(--borde)}
+body.tema-oscuro .encabezado p,body.tema-oscuro .fecha,body.tema-oscuro .actividad span,
+body.tema-oscuro .mini,body.tema-oscuro .sistema .ultima,body.tema-oscuro .tarjeta .eti{color:#b6c0d1}
+body.tema-oscuro .formulario label{color:#dbe4f0}
+body.tema-oscuro .btn,body.tema-oscuro .herr-btn,body.tema-oscuro .admin-herramientas select,
+body.tema-oscuro .admin-herramientas input,body.tema-oscuro .formulario input,
+body.tema-oscuro .formulario select,body.tema-oscuro .formulario textarea,body.tema-oscuro .inp,
+body.tema-oscuro .editar input,body.tema-oscuro .editar select,body.tema-oscuro .buscar,
+body.tema-oscuro .cliente-control select,body.tema-oscuro .cliente-control input,
+body.tema-oscuro select.estado{background:#0f141f;color:#f3f6fb;border-color:#30394c}
+body.tema-oscuro .btn.primario,body.tema-oscuro .herr-btn.primario{background:var(--rojo);border-color:var(--rojo);color:#fff}
+body.tema-oscuro .dato,body.tema-oscuro .medicion .dato,body.tema-oscuro .resumen-fotos .dato{background:#0f141f;border-color:#2a3040;color:var(--texto)}
+body.tema-oscuro .dato span{color:#aeb9ca}
+body.tema-oscuro .actividad,body.tema-oscuro td,body.tema-oscuro .llaves{border-color:#242b3a}
+body.tema-oscuro a{color:#fda4af}
+body.tema-oscuro .fondo-btn{color:var(--texto)}
+@media(max-width:640px){.adm-fondo .mini{margin-left:0;width:100%}}
+/* Tema oscuro: menus flotantes y textos que quedaban oscuros */
+body.tema-oscuro{color-scheme:dark}
+body.tema-oscuro #menu-usuario button,body.tema-oscuro #menu-nuevo button,
+body.tema-oscuro #resultados-busqueda button,body.tema-oscuro .notificacion{color:var(--texto)}
+body.tema-oscuro #menu-usuario button:hover,body.tema-oscuro #resultados-busqueda button:hover,
+body.tema-oscuro .notificacion:hover{color:var(--texto)}
+body.tema-oscuro #menu-nuevo button:hover{color:#ff8a94}
+body.tema-oscuro #menu-usuario .cab,body.tema-oscuro #panel-notificaciones .cab,
+body.tema-oscuro .notificacion,body.tema-oscuro #resultados-busqueda button{border-color:#242b3a}
+body.tema-oscuro .tarjeta .icono{color:#cbd5e1}
+body.tema-oscuro .btn.peligro{color:#fda4af;border-color:#7f1d2d}
+body.tema-oscuro .btn.peligro:hover{background:#3b1220;color:#fecdd3}
+body.tema-oscuro .progreso{background:#242b3a}
+body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color:#8b98ad;opacity:1}
 </style>
 <script src="../03-Compartido/01-configuracion.js"></script>
 </head>
@@ -317,6 +435,36 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
   <main>
     <div class="barra">
       <button class="hamb" id="btn-actualizar" title="Actualizar datos" aria-label="Actualizar datos"></button>
+      <div class="admin-herramientas" aria-label="Herramientas">
+        <select id="rango-preset" title="Rango de fechas" aria-label="Rango de fechas">
+          <option value="todo">Todo</option><option value="anio">Este año</option>
+          <option value="mes">Este mes</option><option value="30">Últimos 30 días</option>
+          <option value="personalizado">Personalizado</option>
+        </select>
+        <input type="date" id="rango-desde" title="Desde" aria-label="Desde">
+        <input type="date" id="rango-hasta" title="Hasta" aria-label="Hasta">
+        <button class="herr-btn" id="letra-menos" type="button" title="Letra más pequeña">A−</button>
+        <button class="herr-btn" id="letra-mas" type="button" title="Letra más grande">A+</button>
+        <select id="idioma-admin" title="Idioma" aria-label="Idioma">
+          <option value="es">ES</option><option value="en">EN</option>
+        </select>
+        <button class="herr-btn" id="tema-admin" type="button" title="Tema claro u oscuro" aria-label="Tema claro u oscuro">☾</button>
+        <div class="desplegable">
+          <input type="search" id="buscador-admin" placeholder="Buscar…" autocomplete="off" aria-label="Buscar">
+          <div class="menu-flotante" id="resultados-busqueda"></div>
+        </div>
+        <button class="herr-btn" id="pantalla-completa" type="button" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
+        <div class="desplegable">
+          <button class="herr-btn primario" id="btn-nuevo" type="button">+ Nuevo</button>
+          <div class="menu-flotante" id="menu-nuevo">
+            <button type="button" data-nuevo="proyectos|np-nombre">Proyecto</button>
+            <button type="button" data-nuevo="bitacora|nb-titulo">Entrada de bitácora</button>
+            <button type="button" data-nuevo="inventario|ni-nombre">Inventario</button>
+            <button type="button" data-nuevo="equipos|ne-nombre">Equipo</button>
+            <button type="button" data-nuevo="personal|nc-nombre">Cliente</button>
+          </div>
+        </div>
+      </div>
       <div class="derecha">
         <div class="desplegable">
           <button class="campana" id="campana" title="Notificaciones" aria-label="Notificaciones"><span id="campana-icono"></span><b id="campana-num" style="display:none">0</b></button>
@@ -339,8 +487,9 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
 <script>
 'use strict';
 var API = '';
+var VERSION_ADMIN = '3.1.5.6';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
-var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],cobro:null};
+var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],cobro:null};
 var vista = 'dashboard';
 var proyectoAbierto = null;
 var salud = null, comunicacion = null, ultimaCarga = null;
@@ -350,6 +499,15 @@ var indices = {proyectoPorValorId:Object.create(null),documentosPorProyecto:Obje
  fotosPorProyecto:Object.create(null),documentosPorTipo:Object.create(null),gpsPorProyecto:Object.create(null)};
 var versionDatos = 0, cacheNotificaciones = null, versionNotificacionesPintadas = -1;
 var firmaUsuarioPintada = '', cargando = null, cargaPendiente = false, tCarga = null, ultimaSistema = 0;
+var idiomaAdmin='es', temaAdmin='claro', escalaAdmin=1;
+var rangoAdmin={preset:'todo',desde:'',hasta:''};
+try{
+ idiomaAdmin=localStorage.getItem('vigia_admin_idioma')==='en'?'en':'es';
+ temaAdmin=localStorage.getItem('vigia_admin_tema')==='oscuro'?'oscuro':'claro';
+ escalaAdmin=Math.min(1.2,Math.max(.85,Number(localStorage.getItem('vigia_admin_escala'))||1));
+ var rangoGuardado=JSON.parse(localStorage.getItem('vigia_admin_rango')||'null');
+ if(rangoGuardado&&rangoGuardado.preset)rangoAdmin=rangoGuardado;
+}catch(e){}
 
 var ICONOS = {
  dashboard:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>',
@@ -359,13 +517,15 @@ var ICONOS = {
  equipos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16a8 8 0 0 1 6-7.7V5h4v3.3A8 8 0 0 1 20 16"/><path d="M2 19h20"/></svg>',
  personal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5M16 5.2a3.5 3.5 0 0 1 0 6.3M18.5 15.4c1.6.7 2.7 2.2 3.1 4.6"/></svg>',
  reportes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 17v-4M13 17V9M17 17v-6"/></svg>',
+ anuncios:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11v3l4 1 2 6h3l-2-6 9 4V5L7 10H3z"/><path d="M19 9a4 4 0 0 1 0 6"/></svg>',
+ cobros:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>',
  configuracion:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>',
  salir:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>'
 };
 var MENU = [
  ['dashboard','Dashboard'],['proyectos','Proyectos'],['bitacora','Bitácora'],
  ['inventario','Inventario'],['equipos','Equipos'],['personal','Personal'],
- ['reportes','Reportes'],['configuracion','Ajustes']
+ ['reportes','Reportes'],['anuncios','Anuncios'],['cobros','Cobros y auditorías'],['configuracion','Ajustes']
 ];
 
 var ICONO={
@@ -377,12 +537,324 @@ var ICONO={
  actualizar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v4h-4"/></svg>',
  campana:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>'
 };
+
+var TRADUCCION_ADMIN={
+'Área Administrativa':'Admin Area','Control y gestión de tu plataforma VIGIA':'Control and management of your VIGIA platform',
+'Dashboard':'Dashboard','Proyectos':'Projects','Bitácora':'Logbook','Inventario':'Inventory','Equipos':'Equipment','Anuncios':'Ads','Hay una actualización de VIGIA':'A VIGIA update is available','Actualizar la app':'Update the app','Actualizando...':'Updating...',
+'Personal':'People','Reportes':'Reports','Cobros y auditorías':'Billing and audits','Ajustes':'Settings','Perfil':'Profile','Cerrar Sesión':'Log Out','Fondo':'Background','Claro':'Light','Negro':'Black','Cuenta':'Account','Servidor':'Server','Recibir pagos · Tarjeta y PayPal':'Receive payments · Card and PayPal','Pagos recibidos':'Payments received','Auditoría reciente':'Recent audit',
+'Ingeniería en Control':'Engineering in Control','Actualizar datos':'Refresh data','Notificaciones':'Notifications',
+'Herramientas':'Tools','Todo':'All','Este año':'This year','Este mes':'This month','Últimos 30 días':'Last 30 days',
+'Personalizado':'Custom','Rango de fechas':'Date range','Desde':'From','Hasta':'To','Letra más pequeña':'Smaller text',
+'Letra más grande':'Larger text','Idioma':'Language','Tema claro u oscuro':'Light or dark theme','Buscar…':'Search…','Buscar':'Search',
+'Pantalla completa':'Full screen','+ Nuevo':'+ New','Proyecto':'Project','Entrada de bitácora':'Logbook entry','Equipo':'Equipment',
+'Cliente':'Client','Administrador':'Administrator','Proyectos Activos':'Active Projects','Inventario Total':'Total Inventory',
+'Equipos en Uso':'Equipment in Use','Miembros del Equipo':'Team Members','Actividad Reciente':'Recent Activity','Ver Todo →':'View All →',
+'Acciones Rápidas':'Quick Actions','Gestionar':'Manage','Ver Inventario':'View Inventory','Equipos de Trabajo':'Work Teams',
+'Generar Reporte':'Generate Report','Sistema en línea':'System online','Sistema sin conexión':'System offline',
+'Todo funciona correctamente':'Everything is working correctly','Revisa la conexión con el servidor':'Check the server connection',
+'Todavía no llega actividad de la app pública.':'No activity from the public app yet.','Proyecto recibido':'Project received',
+'Foto recibida':'Photo received','Equipo registrado':'Equipment registered','Herramienta registrada':'Tool registered',
+'Inventario actualizado':'Inventory updated','Incidencia reportada':'Incident reported','Bitácora actualizada':'Logbook updated',
+'Nota de obra':'Project note','Documento recibido':'Document received','Cliente conectado':'Client connected',
+'Medición y control de cada obra recibida de la app pública':'Measurement and control of every project received from the public app',
+'Nuevo proyecto':'New project','Nombre':'Name','Zona':'Area','Responsable':'Manager','Presupuesto RD$':'Budget RD$','Avance %':'Progress %',
+'Crear proyecto':'Create project','Nombre de la obra':'Project name','Ciudad / zona':'City / area','Ingeniero responsable':'Responsible engineer',
+'Se guarda en la base real por API. Las obras creadas por clientes en la pública llegan solas a esta lista.':'Saved to the real database through the API. Projects created by clients in the public app appear here automatically.',
+'Buscar proyecto, cliente o zona…':'Search project, client or area…','Presupuesto':'Budget','Gastado':'Spent','Avance':'Progress',
+'Fotos':'Photos','Estado':'Status','Todavía no llegan proyectos de la app pública.':'No projects from the public app yet.',
+'Cerrar ✕':'Close ✕','Restante':'Remaining','Avance de obra':'Project progress','Fecha de entrega':'Delivery date','Sin fecha':'No date',
+'Penalidad acumulada':'Accumulated penalty','Sin penalidad':'No penalty','Monto por día de atraso':'Amount per day late',
+'% del monto por día':'% of amount per day','Valor de la penalidad':'Penalty value','Tope de penalidad (% del monto)':'Penalty cap (% of amount)',
+'Gastado RD$':'Spent RD$','Activo':'Active','En riesgo':'At risk','Atrasado':'Delayed','Completado':'Completed','Guardar control':'Save control',
+'Borrar proyecto':'Delete project','Subir documento PDF':'Upload PDF document','Tipo':'Type','Documento':'Document','Evidencia':'Evidence',
+'Seguridad':'Safety','Informe':'Report','Nota':'Note','Incidencia':'Incident','Pendiente':'Pending','En Revisión':'Under Review',
+'Aprobado':'Approved','Recibida':'Received','Programado':'Scheduled','Retirado':'Removed','Descripción breve':'Short description',
+'Subir a la obra':'Upload to project','Fotos recibidas':'Photos received','Documentos':'Documents','Última foto':'Latest photo',
+'Sin fotos':'No photos','Por privacidad, en el admin solo se muestra la cantidad. Las fotos de los clientes no se abren aquí.':'For privacy, the admin only shows the count. Client photos are not opened here.',
+'Documentos y control':'Documents and control','Formato / Tamaño':'Format / Size','Subido por':'Uploaded by','Fecha':'Date','Ver':'View',
+'Borrar':'Delete','Sin documentos todavía.':'No documents yet.','Foto':'Photo','Herramienta':'Tool','Almacén':'Warehouse',
+'Entradas, evidencias, notas e incidencias de todas las obras':'Entries, evidence, notes and incidents from every project',
+'Nueva entrada de bitácora':'New logbook entry','Entrada':'Entry','Qué se hizo / se revisó':'What was done / reviewed',
+'Guardar entrada':'Save entry','Si el proyecto vino de la pública, la entrada también llega a la bitácora del cliente.':'If the project came from the public app, the entry also reaches the client logbook.',
+'Todavía no llegan entradas de bitácora.':'No logbook entries yet.','Materiales de almacén y herramientas por obra':'Warehouse materials and tools by project',
+'Nuevo registro de inventario':'New inventory record','Material / herramienta':'Material / tool','Ej. Cemento x50 fundas':'E.g. Cement x50 bags',
+'Recibido':'Received','Buena':'Good','Alta':'High','Media':'Medium','Baja':'Low','Guardar registro':'Save record',
+'Equipos de trabajo y herramientas en uso':'Work equipment and tools in use','Nuevo equipo / herramienta':'New equipment / tool',
+'Equipo / herramienta':'Equipment / tool','Ej. Cuadrilla A · Estructura':'E.g. Crew A · Structure','Guardar equipo':'Save equipment',
+'Todavía no llegan equipos.':'No equipment yet.','Clientes conectados y equipos de trabajo':'Connected clients and work teams',
+'Nuevo cliente':'New client','Correo':'Email','Plan':'Plan','Básico':'Basic','Profesional':'Professional','Empresa':'Company',
+'Suspendido':'Suspended','Vence':'Expires','Crear cliente':'Create client','Nombre del cliente':'Client name',
+'Los clientes que se registran en la app pública aparecen aquí solos. Este formulario es para clientes que das de alta tú.':'Clients who register in the public app appear here automatically. This form is for clients you add yourself.',
+'Guardar':'Save','Todavía no se conecta ningún cliente.':'No clients connected yet.','Prueba gratuita':'Free trial','Vencido':'Expired',
+'Medición general de todas las obras':'General measurement of every project','Presupuesto total':'Total budget','Gastado total':'Total spent',
+'Restante total':'Total remaining','Descargar reporte CSV':'Download CSV report','Imprimir / PDF':'Print / PDF',
+'Sin proyectos todavía.':'No projects yet.','Datos actualizados.':'Data refreshed.','Guardando…':'Saving…','Creando…':'Creating…',
+'Subiendo…':'Uploading…','Borrando…':'Deleting…','Aprobando…':'Approving…','Rechazando…':'Rejecting…','Preparando…':'Preparing…',
+'Creando copia…':'Creating copy…','Registro guardado en la base real.':'Record saved in the real database.',
+'Registro borrado.':'Record deleted.','Proyecto creado en la base real.':'Project created in the real database.',
+'Entrada guardada y enviada a la pública.':'Entry saved and sent to the public app.','Inventario guardado en la base real.':'Inventory saved in the real database.',
+'Equipo guardado en la base real.':'Equipment saved in the real database.','Cliente creado en la base real.':'Client created in the real database.',
+'Cliente actualizado.':'Client updated.','Archivo subido a la obra.':'File uploaded to the project.','Estado actualizado.':'Status updated.',
+'Control guardado. La app pública recibe el avance.':'Control saved. The public app receives the progress.',
+'Escribe el nombre del proyecto.':'Enter the project name.','Primero crea o recibe un proyecto.':'First create or receive a project.',
+'Escribe la entrada de bitácora.':'Enter the logbook entry.','Escribe el material o herramienta.':'Enter the material or tool.',
+'Escribe el equipo o herramienta.':'Enter the equipment or tool.','Escribe nombre o correo del cliente.':'Enter the client name or email.',
+'Elige un PDF primero.':'Choose a PDF first.','En el admin no se suben fotos. Solo se cuenta la cantidad que sube el cliente.':'Photos are not uploaded in the admin. Only the client photo count is shown.',
+'¿Borrar este registro de la base real?':'Delete this record from the real database?',
+'¿Ya viste el deposito en tu banco? Al aprobar, el plan del cliente se activa.':'Have you seen the deposit in your bank? Approving activates the client plan.',
+'¿Rechazar esta transferencia? El cliente no recibira el plan por este pago.':'Reject this transfer? The client will not receive the plan for this payment.',
+'Transferencia aprobada. El plan del cliente quedo activo.':'Transfer approved. The client plan is active.',
+'Transferencia rechazada.':'Transfer rejected.','Respaldo descargado.':'Backup downloaded.','Copia de respaldo creada en el servidor.':'Backup copy created on the server.',
+'No se pudo descargar el respaldo.':'The backup could not be downloaded.','Descargar':'Download','Cerrar':'Close',
+'Sin notificaciones. Cuando un cliente suba algo, aparece aquí.':'No notifications. When a client uploads something, it appears here.',
+'App pública':'Public app','Administrador · sesión activa':'Administrator · active session','Foto de perfil guardada.':'Profile photo saved.',
+'Foto de perfil quitada.':'Profile photo removed.','Foto guardada en este equipo.':'Photo saved on this device.',
+'No se pudo usar esa foto.':'That photo could not be used.','Cambiar foto':'Change photo','Agregar foto':'Add photo','Quitar foto':'Remove photo',
+'Penalidad':'Penalty','Alquiler':'Rental','Ahora':'Now','Usuario nuevo':'New user','Entró a la app pública':'Joined the public app','Activar avisos':'Enable alerts','Avisos activados':'Alerts enabled','Avisos bloqueados en el navegador':'Alerts blocked in the browser','Un usuario nuevo entró a VIGIA':'A new user joined VIGIA','Sin resultados.':'No results.','Usuarios activos y no activos':'Active and inactive users','Activos':'Active','No activos':'Inactive','No activo':'Inactive','Usuario':'User','Obras':'Projects','Sin usuarios todavía.':'No users yet.'
+};
+function textoAdmin(t){
+ var texto=String(t==null?'':t);
+ if(idiomaAdmin!=='en')return texto;
+ if(TRADUCCION_ADMIN[texto])return TRADUCCION_ADMIN[texto];
+ var salida=texto;
+ salida=salida.replace(/Clientes \((\d+)\)/g,'Clients ($1)').replace(/Equipos \((\d+)\)/g,'Equipment ($1)')
+  .replace(/Documentos y control \((\d+)\)/g,'Documents and control ($1)')
+  .replace(/Inventario Total: (\d+) registro\(s\)/g,'Total Inventory: $1 record(s)')
+  .replace(/⛑️ Equipos en Uso: (\d+)/g,'⛑️ Equipment in Use: $1')
+  .replace(/(\d+) foto\(s\)/g,'$1 photo(s)').replace(/(\d+) obra\(s\)/g,'$1 project(s)')
+  .replace(/(\d+) reciente\(s\)/g,'$1 recent').replace(/(\d+) día\(s\) de atraso/g,'$1 day(s) late')
+  .replace(/(\d+)% ejecutado/g,'$1% executed')
+  .replace('Mes gratis hasta ','Free month until ').replace('Responsable: ','Manager: ')
+  .replace('Ver GPS en el mapa','View GPS on map').replace('Última actualización: ','Last update: ')
+  .replace('proyecto(s) desde la app pública','project(s) from the public app')
+  .replace('Administrador · sesión activa hasta ','Administrator · active session until ')
+  .replace('Incidencia: ','Incident: ').replace('Pendiente: ','Pending: ')
+  .replace('Cliente conectado: ','Client connected: ').replace('Usuario nuevo: ','New user: ').replace(/Activos: (\d+) · No activos: (\d+)/g,'Active: $1 · Inactive: $2');
+ return salida;
+}
+function traducirAdmin(raiz){
+ raiz=raiz||document.getElementById('panel');
+ if(!raiz)return;
+ var walker=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT);
+ var nodos=[];while(walker.nextNode())nodos.push(walker.currentNode);
+ nodos.forEach(function(n){
+  if(n.parentNode&&/SCRIPT|STYLE/.test(n.parentNode.tagName))return;
+  if(n._vigiaEs==null)n._vigiaEs=n.nodeValue;
+  var original=n._vigiaEs,limpio=original.trim();
+  if(!limpio)return;
+  n.nodeValue=idiomaAdmin==='en'?original.replace(limpio,textoAdmin(limpio)):original;
+ });
+ raiz.querySelectorAll('[placeholder],[title],[aria-label]').forEach(function(el){
+  ['placeholder','title','aria-label'].forEach(function(attr){
+   if(!el.hasAttribute(attr))return;
+   var clave='_vigia_'+attr.replace('-','_');
+   if(el[clave]==null)el[clave]=el.getAttribute(attr);
+   el.setAttribute(attr,idiomaAdmin==='en'?textoAdmin(el[clave]):el[clave]);
+  });
+ });
+ document.documentElement.lang=idiomaAdmin;
+}
+function fechaEnRangoAdmin(fecha){
+ if(!rangoAdmin.desde&&!rangoAdmin.hasta)return true;
+ if(!fecha)return true;
+ var f=String(fecha).slice(0,10);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(f)){
+  var d=new Date(fecha);if(isNaN(d))return true;f=d.toISOString().slice(0,10);
+ }
+ if(rangoAdmin.desde&&f<rangoAdmin.desde)return false;
+ if(rangoAdmin.hasta&&f>rangoAdmin.hasta)return false;
+ return true;
+}
+function documentosEnRangoAdmin(){
+ return datos.documentos.filter(function(d){return fechaEnRangoAdmin((d.value&&d.value.date)||d.updated_at)});
+}
+function tareasEnRangoAdmin(){
+ return datos.tareas.filter(function(t){var v=t.value||{};return fechaEnRangoAdmin(v.date||v.start||t.updated_at)});
+}
+function proyectosEnRangoAdmin(){
+ return datos.proyectos.filter(function(r){var p=r.value||{};return fechaEnRangoAdmin(p.start||p.date||r.updated_at)});
+}
+function clientesEnRangoAdmin(){
+ return datos.clientes.filter(function(c){return fechaEnRangoAdmin(c.updated_at)});
+}
+function aplicarRangoAdmin(){
+ try{localStorage.setItem('vigia_admin_rango',JSON.stringify(rangoAdmin))}catch(e){}
+ cacheNotificaciones=null;versionNotificacionesPintadas=-1;
+ reconstruirIndices();pintar();
+}
+function aplicarPreferenciasAdmin(){
+ document.body.classList.toggle('tema-oscuro',temaAdmin==='oscuro');
+ document.documentElement.style.setProperty('--escala-admin',escalaAdmin);
+ var tema=document.getElementById('tema-admin');
+ if(tema)tema.textContent=temaAdmin==='oscuro'?'☀':'☾';
+ var idioma=document.getElementById('idioma-admin');
+ if(idioma)idioma.value=idiomaAdmin;
+ document.querySelectorAll('[data-fondo-admin]').forEach(function(b){
+  var activo=b.dataset.fondoAdmin===temaAdmin;
+  b.classList.toggle('activo',activo);b.setAttribute('aria-pressed',activo?'true':'false');
+ });
+}
+function cerrarBuscadorAdmin(){
+ var r=document.getElementById('resultados-busqueda');
+ if(r)r.classList.remove('abierto');
+}
+function buscarAdmin(q){
+ q=String(q||'').trim().toLowerCase();
+ var caja=document.getElementById('resultados-busqueda');
+ if(!caja)return;
+ if(q.length<2){caja.innerHTML='';caja.classList.remove('abierto');return}
+ var resultados=[];
+ datos.proyectos.forEach(function(r){var p=r.value||{};
+  if((p.name+' '+(p.client||'')+' '+(p.region||p.location||'')).toLowerCase().indexOf(q)>=0)
+   resultados.push({titulo:p.name,detalle:(p.client||'Cliente')+' · '+(indices.fotosPorProyecto[p.id]||0)+' foto(s)',proyecto:r.id});
+ });
+ datos.clientes.forEach(function(c){var v=c.value||{};
+  if(((v.name||'')+' '+(v.email||'')).toLowerCase().indexOf(q)>=0)
+   resultados.push({titulo:v.name||v.email,detalle:'Cliente · '+(v.plan||''),vista:'personal'});
+ });
+ if(q.indexOf('foto')>=0||q.indexOf('photo')>=0){
+  datos.proyectos.forEach(function(r){var p=r.value||{},n=indices.fotosPorProyecto[p.id]||0;
+   if(n)resultados.push({titulo:'Fotos recibidas: '+n,detalle:p.name,proyecto:r.id});});
+ }
+ documentosEnRangoAdmin().forEach(function(d){var v=d.value||{};
+  if(v.type==='Foto')return;
+  if(((v.name||'')+' '+(v.type||'')+' '+nombreProyecto(v.project)).toLowerCase().indexOf(q)>=0)
+   resultados.push({titulo:v.name,detalle:(v.type||'Documento')+' · '+nombreProyecto(v.project),vista:'bitacora'});
+ });
+ resultados=resultados.slice(0,8);
+ caja.innerHTML=resultados.length?resultados.map(function(r,i){
+  return '<button type="button" data-resultado-busqueda="'+i+'"><b>'+esc(r.titulo)+'</b><span>'+esc(r.detalle)+'</span></button>';
+ }).join(''):'<p class="vacio">Sin resultados.</p>';
+ caja.classList.add('abierto');traducirAdmin(caja);
+ caja.querySelectorAll('[data-resultado-busqueda]').forEach(function(b){
+  b.onclick=function(){
+   var r=resultados[Number(b.dataset.resultadoBusqueda)];cerrarFlotantes();
+   if(r.proyecto){vista='proyectos';proyectoAbierto=r.proyecto}
+   else vista=r.vista||'dashboard';
+   pintar();
+  };
+ });
+}
+function iniciarBarraAdmin(){
+ aplicarPreferenciasAdmin();
+ var preset=document.getElementById('rango-preset'),desde=document.getElementById('rango-desde'),hasta=document.getElementById('rango-hasta');
+ if(!preset)return;
+ preset.value=rangoAdmin.preset||'todo';desde.value=rangoAdmin.desde||'';hasta.value=rangoAdmin.hasta||'';
+ preset.onchange=function(){
+  var hoy=new Date(),iso=function(d){return d.toISOString().slice(0,10)};
+  rangoAdmin.preset=preset.value;
+  if(preset.value==='todo'){rangoAdmin.desde='';rangoAdmin.hasta=''}
+  else if(preset.value==='anio'){rangoAdmin.desde=hoy.getFullYear()+'-01-01';rangoAdmin.hasta=hoy.getFullYear()+'-12-31'}
+  else if(preset.value==='mes'){rangoAdmin.desde=iso(new Date(hoy.getFullYear(),hoy.getMonth(),1));rangoAdmin.hasta=iso(new Date(hoy.getFullYear(),hoy.getMonth()+1,0))}
+  else if(preset.value==='30'){var d=new Date(hoy);d.setDate(d.getDate()-29);rangoAdmin.desde=iso(d);rangoAdmin.hasta=iso(hoy)}
+  desde.value=rangoAdmin.desde;hasta.value=rangoAdmin.hasta;aplicarRangoAdmin();
+ };
+ function cambioFecha(){
+  rangoAdmin.preset='personalizado';preset.value='personalizado';
+  rangoAdmin.desde=desde.value;rangoAdmin.hasta=hasta.value;aplicarRangoAdmin();
+ }
+ desde.onchange=cambioFecha;hasta.onchange=cambioFecha;
+ document.getElementById('letra-menos').onclick=function(){
+  escalaAdmin=Math.max(.85,Math.round((escalaAdmin-.05)*100)/100);
+  try{localStorage.setItem('vigia_admin_escala',escalaAdmin)}catch(e){}aplicarPreferenciasAdmin();};
+ document.getElementById('letra-mas').onclick=function(){
+  escalaAdmin=Math.min(1.2,Math.round((escalaAdmin+.05)*100)/100);
+  try{localStorage.setItem('vigia_admin_escala',escalaAdmin)}catch(e){}aplicarPreferenciasAdmin();};
+ document.getElementById('idioma-admin').onchange=function(){
+  idiomaAdmin=this.value==='en'?'en':'es';
+  try{localStorage.setItem('vigia_admin_idioma',idiomaAdmin)}catch(e){}
+  firmaUsuarioPintada='';versionNotificacionesPintadas=-1;aplicarPreferenciasAdmin();pintar();traducirAdmin(document.getElementById('panel'));};
+ document.getElementById('tema-admin').onclick=function(){
+  temaAdmin=temaAdmin==='oscuro'?'claro':'oscuro';
+  try{localStorage.setItem('vigia_admin_tema',temaAdmin)}catch(e){}aplicarPreferenciasAdmin();};
+ document.getElementById('pantalla-completa').onclick=function(){
+  try{
+   if(document.fullscreenElement)document.exitFullscreen();
+   else document.documentElement.requestFullscreen();
+  }catch(e){aviso('Pantalla completa no disponible.')}
+ };
+ var buscador=document.getElementById('buscador-admin');
+ buscador.oninput=function(){buscarAdmin(buscador.value)};
+ buscador.onfocus=function(){if(buscador.value)buscarAdmin(buscador.value)};
+ var btnNuevo=document.getElementById('btn-nuevo'),menuNuevo=document.getElementById('menu-nuevo');
+ btnNuevo.onclick=function(ev){
+  ev.stopPropagation();var abrir=!menuNuevo.classList.contains('abierto');
+  cerrarFlotantes();if(abrir)menuNuevo.classList.add('abierto');};
+ menuNuevo.querySelectorAll('[data-nuevo]').forEach(function(b){
+  b.onclick=function(){
+   var partes=b.dataset.nuevo.split('|');cerrarFlotantes();
+   vista=partes[0];proyectoAbierto=null;pintar();
+   setTimeout(function(){var campo=document.getElementById(partes[1]);if(campo)campo.focus()},60);
+  };
+ });
+ traducirAdmin(document.getElementById('panel'));
+}
+
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function dinero(n){return 'RD$ '+Number(n||0).toLocaleString('es-DO',{maximumFractionDigits:0})}
-function aviso(t){var a=document.getElementById('aviso');a.textContent=t;a.style.display='block';setTimeout(function(){a.style.display='none'},3400)}
+function dinero(n){return 'RD$ '+Number(n||0).toLocaleString(idiomaAdmin==='en'?'en-US':'es-DO',{maximumFractionDigits:0})}
+function aviso(t){var a=document.getElementById('aviso');a.textContent=textoAdmin(t);a.style.display='block';setTimeout(function(){a.style.display='none'},3400)}
+/* Actualizacion del sistema: si Render ya sirve una version mayor que
+   la abierta, aparece el aviso. Actualizar recarga el admin sin cerrar
+   la sesion ni tocar los datos. */
+var actualizacionAdminNueva='', ultimaRevisionVersionAdmin=0, revisandoVersionAdmin=false;
+function versionAdminMayor(nueva){
+ var a=String(nueva).split('.').map(Number), b=VERSION_ADMIN.split('.').map(Number);
+ for(var i=0;i<Math.max(a.length,b.length);i++){
+  if((a[i]||0)!==(b[i]||0))return (a[i]||0)>(b[i]||0);
+ }
+ return false;
+}
+function mostrarActualizacionAdmin(nueva){
+ if(actualizacionAdminNueva===nueva&&document.getElementById('vigia-actualizacion-admin'))return;
+ actualizacionAdminNueva=nueva;
+ var caja=document.getElementById('vigia-actualizacion-admin');
+ if(!caja){
+  caja=document.createElement('div');caja.id='vigia-actualizacion-admin';caja.setAttribute('role','alert');
+  caja.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:3000;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:10px 12px;border-radius:16px;background:#111827;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:12.5px;font-weight:700';
+  caja.innerHTML='<span></span><button type="button" class="btn primario" id="vigia-actualizar-admin"></button>';
+  document.body.appendChild(caja);
+  var boton=document.getElementById('vigia-actualizar-admin');
+  boton.textContent=textoAdmin('Actualizar la app');
+  boton.onclick=function(){
+   boton.disabled=true;boton.textContent=textoAdmin('Actualizando...');
+   var recargada=false,recargar=function(){if(!recargada){recargada=true;location.reload()}};
+   if('serviceWorker' in navigator){
+    navigator.serviceWorker.addEventListener('controllerchange',recargar,{once:true});
+    navigator.serviceWorker.getRegistration().then(function(reg){
+     if(!reg)return null;
+     if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});
+     return reg.update().then(function(){
+      if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});
+     });
+    }).then(function(){setTimeout(recargar,900)},recargar);
+    setTimeout(recargar,3000);
+   }else recargar();
+  };
+ }
+ caja.querySelector('span').textContent=textoAdmin('Hay una actualización de VIGIA')+': '+nueva;
+}
+function revisarVersionAdmin(){
+ if(location.protocol!=='http:'&&location.protocol!=='https:')return;
+ var ahoraMs=Date.now();
+ if(revisandoVersionAdmin||ahoraMs-ultimaRevisionVersionAdmin<60000)return;
+ ultimaRevisionVersionAdmin=ahoraMs;revisandoVersionAdmin=true;
+ fetch(API+'/api/version?actual='+ahoraMs,{cache:'no-store',credentials:'same-origin'})
+  .then(function(r){return r.ok?r.json():Promise.reject(new Error(r.status))})
+  .then(function(j){
+   revisandoVersionAdmin=false;
+   var nueva=j&&String(j.version||'');
+   if(nueva&&versionAdminMayor(nueva))mostrarActualizacionAdmin(nueva);
+  })
+  .catch(function(){revisandoVersionAdmin=false});
+}
+setTimeout(revisarVersionAdmin,3000);
+setInterval(function(){if(!document.hidden)revisarVersionAdmin()},5*60*1000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)revisarVersionAdmin()});
+window.addEventListener('focus',revisarVersionAdmin);
+window.addEventListener('online',revisarVersionAdmin);
 function fechaHora(){
  var f=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Santo_Domingo'}));
- var meses=['Ene.','Feb.','Mar.','Abr.','May.','Jun.','Jul.','Ago.','Sep.','Oct.','Nov.','Dic.'];
+ var meses=idiomaAdmin==='en'?['Jan.','Feb.','Mar.','Apr.','May','Jun.','Jul.','Aug.','Sep.','Oct.','Nov.','Dec.']:['Ene.','Feb.','Mar.','Abr.','May.','Jun.','Jul.','Ago.','Sep.','Oct.','Nov.','Dic.'];
  var h=f.getHours(),ap=h>=12?'PM':'AM';h=h%12||12;
  return {fecha:f.getDate()+' '+meses[f.getMonth()]+' '+f.getFullYear(),
          hora:String(h).padStart(2,'0')+':'+String(f.getMinutes()).padStart(2,'0')+' '+ap};
@@ -391,9 +863,9 @@ function hace(fecha){
  if(!fecha)return'';
  var d=new Date(String(fecha).replace(' ','T'));if(isNaN(d))return esc(fecha);
  var min=Math.floor((Date.now()-d.getTime())/60000);
- if(min<2)return'Ahora';if(min<60)return'Hace '+min+' min';
- var h=Math.floor(min/60);if(h<24)return'Hace '+h+' h';
- var dias=Math.floor(h/24);return dias===1?'Hace 1 día':'Hace '+dias+' días';
+ if(min<2)return idiomaAdmin==='en'?'Now':'Ahora';if(min<60)return idiomaAdmin==='en'?min+' min ago':'Hace '+min+' min';
+ var h=Math.floor(min/60);if(h<24)return idiomaAdmin==='en'?h+' h ago':'Hace '+h+' h';
+ var dias=Math.floor(h/24);return idiomaAdmin==='en'?(dias===1?'1 day ago':dias+' days ago'):(dias===1?'Hace 1 día':'Hace '+dias+' días');
 }
 async function pedir(ruta,opciones){
  opciones=opciones||{};opciones.headers=Object.assign({'Content-Type':'application/json'},opciones.headers||{});
@@ -439,9 +911,9 @@ function programarCarga(btn){
  },350);
 }
 async function ejecutar(btn,texto,fn,mensaje){
- if(btn){btn.disabled=true;btn.dataset.texto=btn.textContent;btn.textContent=texto}
+ if(btn){btn.disabled=true;btn.dataset.texto=btn.textContent;btn.textContent=textoAdmin(texto)}
  try{await fn();aviso(mensaje);programarCarga(btn)}
- catch(e){aviso(e.message);if(btn){btn.disabled=false;btn.textContent=btn.dataset.texto||'Guardar'}}
+ catch(e){aviso(e.message);if(btn){btn.disabled=false;btn.textContent=btn.dataset.texto||textoAdmin('Guardar')}}
 }
 function leerArchivo(file){
  return new Promise(function(resolve,reject){
@@ -481,7 +953,7 @@ function reconstruirIndices(){
  var proyectoPorValorId=Object.create(null),documentosPorProyecto=Object.create(null);
  var fotosPorProyecto=Object.create(null),documentosPorTipo=Object.create(null),gpsPorProyecto=Object.create(null);
  datos.proyectos.forEach(function(r){if(r.value&&r.value.id!=null)proyectoPorValorId[r.value.id]=r});
- datos.documentos.forEach(function(d){
+ documentosEnRangoAdmin().forEach(function(d){
   var v=d.value||{};
   if(v.project!=null){
    (documentosPorProyecto[v.project]=documentosPorProyecto[v.project]||[]).push(d);
@@ -506,16 +978,17 @@ async function cargar(){
    var r=await Promise.all([
     listar('nexgile_projects'),listar('nexgile_documents'),listar('nexgile_tasks'),
     listar('nexgile_clients'),listar('nexgile_gps'),listar('nexgile_audit',200),
-    listar('nexgile_payments',500),listar('nexgile_payment_method',5),
+    listar('nexgile_payments',500),listar('nexgile_payment_method',5),listar('nexgile_anuncios',500),
     sistemaReciente?Promise.resolve(salud):pedir('/api/admin/salud').catch(function(){return null}),
     sistemaReciente?Promise.resolve(comunicacion):pedir('/api/admin/estado-comunicacion').catch(function(){return null})
    ]);
    datos={proyectos:r[0],documentos:r[1],tareas:r[2],clientes:r[3],gps:r[4],auditoria:r[5],
-    pagos:r[6],cobro:(r[7][0]&&r[7][0].value)||null};
-   salud=r[8];comunicacion=r[9];ultimaCarga=new Date();
+    pagos:r[6],cobro:(r[7][0]&&r[7][0].value)||null,anuncios:r[8]};
+   salud=r[9];comunicacion=r[10];ultimaCarga=new Date();
    if(!sistemaReciente)ultimaSistema=Date.now();
    if(salud&&salud.hora)desfaseServidor=Date.parse(salud.hora)-Date.now();
    reconstruirIndices();
+   detectarUsuariosNuevos();
    pintar();
   }while(cargaPendiente);
  })();
@@ -532,7 +1005,7 @@ function nombreProyecto(id){
  return p?p.value.name:(id||'—');
 }
 function pendientes(){
- return datos.documentos.filter(function(d){
+ return documentosEnRangoAdmin().filter(function(d){
   return d.value.type==='Incidencia'||/pendiente/i.test(d.value.status||'');
  }).length;
 }
@@ -545,24 +1018,41 @@ function encabezado(titulo,sub){
 function notificaciones(){
  if(cacheNotificaciones&&cacheNotificaciones.version===versionDatos)return cacheNotificaciones.items;
  var items=[];
- datos.documentos.forEach(function(d){var v=d.value;
+ documentosEnRangoAdmin().forEach(function(d){var v=d.value;
   if(v.type==='Incidencia')items.push({icono:'!',color:'#e30613',titulo:'Incidencia: '+v.name,
    detalle:nombreProyecto(v.project),fecha:d.updated_at||v.date,proyecto:v.project});
   else if(/pendiente/i.test(v.status||''))items.push({icono:'P',color:'#f59e0b',titulo:'Pendiente: '+v.name,
    detalle:nombreProyecto(v.project)+' · '+v.type,fecha:d.updated_at||v.date,proyecto:v.project});
-  else if(v.type==='Foto')items.push({icono:'F',color:'#0ea5e9',titulo:'Foto nueva: '+v.name,
+  else if(v.type==='Foto')items.push({icono:'F',color:'#0ea5e9',titulo:'Foto recibida',
    detalle:nombreProyecto(v.project),fecha:d.updated_at||v.date,proyecto:v.project});
  });
- datos.clientes.forEach(function(c){items.push({icono:'C',color:'#8b5cf6',
-  titulo:'Cliente conectado: '+(c.value.name||c.value.email),detalle:'App pública',fecha:c.updated_at,proyecto:null})});
+ datos.clientes.forEach(function(c){items.push({icono:'★',color:'#16a34a',
+  titulo:'Usuario nuevo: '+(c.value.name||c.value.email),detalle:'Entró a la app pública',fecha:c.updated_at,proyecto:null,tipo:'usuario-nuevo'})});
  items=items.sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''))}).slice(0,12);
  cacheNotificaciones={version:versionDatos,items:items};
  return items;
 }
+function detectarUsuariosNuevos(){
+ try{
+  var guardado=localStorage.getItem('vigia_admin_clientes_conocidos');
+  var ids=datos.clientes.map(function(c){return String(c.id)});
+  if(guardado==null){localStorage.setItem('vigia_admin_clientes_conocidos',JSON.stringify(ids));return}
+  var conocidos=JSON.parse(guardado)||[];
+  var nuevos=datos.clientes.filter(function(c){return conocidos.indexOf(String(c.id))<0});
+  localStorage.setItem('vigia_admin_clientes_conocidos',JSON.stringify(ids));
+  if(!nuevos.length)return;
+  var primero=nuevos[0].value||{};
+  var nombre=primero.name||primero.email||'Usuario nuevo';
+  aviso(nuevos.length>1?nuevos.length+' usuarios nuevos entraron a VIGIA':'Usuario nuevo: '+nombre);
+  if(window.Notification&&Notification.permission==='granted'){
+   try{new Notification(textoAdmin('Un usuario nuevo entró a VIGIA'),{body:nombre})}catch(e){}
+  }
+ }catch(e){}
+}
 function notificacionesSinVer(){
  var vistas=localStorage.getItem('vigia_notif_vistas')||'';
  return notificaciones().filter(function(n){
-  return (n.titulo.indexOf('Incidencia')===0||n.titulo.indexOf('Pendiente')===0) &&
+  return (n.tipo==='usuario-nuevo'||n.titulo.indexOf('Incidencia')===0||n.titulo.indexOf('Pendiente')===0) &&
    String(n.fecha||'')>vistas;
  }).length;
 }
@@ -571,12 +1061,21 @@ function pintarNotificaciones(){
  if(versionNotificacionesPintadas===versionDatos&&panel.innerHTML)return;
  var lista=notificaciones();
  document.getElementById('panel-notificaciones').innerHTML=
-  '<div class="cab"><b>Notificaciones</b><span>'+lista.length+' reciente(s)</span></div>'+
+  '<div class="cab"><b>Notificaciones</b><span>'+lista.length+' reciente(s)</span>'+(window.Notification&&Notification.permission!=='granted'?'<button class="btn" id="activar-avisos" type="button" style="margin-left:10px;padding:6px 10px">Activar avisos</button>':'')+'</div>'+
   (lista.length?lista.map(function(n,i){
    return '<button class="notificacion" data-notificacion="'+i+'"><div class="circulo" style="background:'+n.color+'">'+
    n.icono+'</div><div><b>'+esc(n.titulo)+'</b><span>'+esc(n.detalle)+'</span></div><time>'+hace(n.fecha)+'</time></button>';
   }).join(''):'<p class="vacio">Sin notificaciones. Cuando un cliente suba algo, aparece aquí.</p>');
  versionNotificacionesPintadas=versionDatos;
+ var btnAvisos=document.getElementById('activar-avisos');
+ if(btnAvisos)btnAvisos.onclick=function(ev){
+  ev.stopPropagation();
+  if(!window.Notification){aviso('Avisos bloqueados en el navegador');return}
+  Notification.requestPermission().then(function(p){
+   aviso(p==='granted'?'Avisos activados':'Avisos bloqueados en el navegador');
+   versionNotificacionesPintadas=-1;pintarNotificaciones();traducirAdmin(document.getElementById('panel'));
+  }).catch(function(){aviso('Avisos bloqueados en el navegador')});
+ };
  document.querySelectorAll('[data-notificacion]').forEach(function(b){
   b.onclick=function(){
    var n=notificaciones()[Number(b.dataset.notificacion)];
@@ -710,33 +1209,34 @@ function pintarMenu(){
 function pintar(){
  pintarMenu();pintarNotificaciones();pintarMenuUsuario();
  var v={dashboard:vDashboard,proyectos:vProyectos,bitacora:vBitacora,inventario:vInventario,
-        equipos:vEquipos,personal:vPersonal,reportes:vReportes,configuracion:vConfiguracion}[vista];
+        equipos:vEquipos,personal:vPersonal,reportes:vReportes,anuncios:vAnuncios,cobros:vCobrosAuditorias,configuracion:vConfiguracion}[vista];
  document.getElementById('contenido').innerHTML=v();
  enlazar();
+ traducirAdmin(document.getElementById('panel'));
 }
 function actividadReciente(){
  var items=[];
- datos.proyectos.forEach(function(p){items.push({icono:'P',color:'#2563eb',titulo:'Proyecto recibido',
+ proyectosEnRangoAdmin().forEach(function(p){items.push({icono:'P',color:'#2563eb',titulo:'Proyecto recibido',
   detalle:p.value.name,fecha:p.updated_at||p.value.date})});
- datos.documentos.forEach(function(d){var v=d.value;
-  var mapa={Foto:['F','#0ea5e9','Foto recibida'],Equipo:['E','#16a34a','Equipo registrado'],
+ documentosEnRangoAdmin().forEach(function(d){var v=d.value;
+   var mapa={Foto:['F','#0ea5e9','Foto recibida'],Equipo:['E','#16a34a','Equipo registrado'],
    Herramienta:['H','#16a34a','Herramienta registrada'],'Almacén':['A','#f59e0b','Inventario actualizado'],
    Incidencia:['!','#e30613','Incidencia reportada'],Evidencia:['B','#f97316','Bitácora actualizada'],
    Nota:['N','#8b5cf6','Nota de obra']};
   var m=mapa[v.type]||['D','#64748b','Documento recibido'];
-  items.push({icono:m[0],color:m[1],titulo:m[2],detalle:v.name+' · '+nombreProyecto(v.project),fecha:d.updated_at||v.date});
+  items.push({icono:m[0],color:m[1],titulo:m[2],detalle:v.type==='Foto'?nombreProyecto(v.project):v.name+' · '+nombreProyecto(v.project),fecha:d.updated_at||v.date});
  });
- datos.tareas.forEach(function(t){items.push({icono:'B',color:'#f97316',titulo:'Bitácora actualizada',
+ tareasEnRangoAdmin().forEach(function(t){items.push({icono:'B',color:'#f97316',titulo:'Bitácora actualizada',
   detalle:t.value.title||'Entrada de bitácora',fecha:t.updated_at||t.value.date})});
- datos.clientes.forEach(function(c){items.push({icono:'C',color:'#8b5cf6',titulo:'Cliente conectado',
+ clientesEnRangoAdmin().forEach(function(c){items.push({icono:'C',color:'#8b5cf6',titulo:'Cliente conectado',
   detalle:c.value.name||c.value.email,fecha:c.updated_at})});
  return items.sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''))}).slice(0,5);
 }
 function vDashboard(){
- var activos=datos.proyectos.filter(function(p){return p.value.published!==false}).length;
+ var activos=proyectosEnRangoAdmin().filter(function(p){return p.value.published!==false}).length;
  var inventario=docsDe(['Almacén','Herramienta']).length;
  var equipos=docsDe(['Equipo']).length;
- var miembros=datos.clientes.length+equipos;
+ var miembros=clientesEnRangoAdmin().length+equipos;
  var max=Math.max(activos,inventario,equipos,miembros,1);
  function tarjeta(icono,num,eti,roja){
   return '<div class="tarjeta"><div class="fila"><div class="icono">'+icono+'</div><div>'+
@@ -794,7 +1294,7 @@ function badgeEstado(e){
  return '<span class="badge '+clase+'">'+esc(t||'—')+'</span>';
 }
 function vProyectos(){
- var filas=datos.proyectos.map(function(r){var p=r.value,m=medicion(p);
+ var filas=proyectosEnRangoAdmin().map(function(r){var p=r.value,m=medicion(p);
   var fotos=indices.fotosPorProyecto[p.id]||0;
   return '<tr class="clic" data-proyecto="'+esc(r.id)+'"><td><b>'+esc(p.name)+'</b><br><span style="color:var(--gris)">'+
   esc(p.region||p.location||'')+'</span></td><td>'+esc(p.client||'—')+'</td><td>'+dinero(m.pres)+'</td>'+
@@ -826,8 +1326,9 @@ function vProyectos(){
 function detalleProyecto(r){
  var p=r.value,m=medicion(p);
  var docs=indices.documentosPorProyecto[p.id]||[];
- var fotos=docs.filter(function(d){return d.value.type==='Foto'&&d.value.src&&d.value.formato!=='PDF'&&d.value.mime!=='application/pdf'});
- var otros=docs.filter(function(d){return !(d.value.type==='Foto'&&d.value.src&&d.value.formato!=='PDF'&&d.value.mime!=='application/pdf')});
+ var fotos=docs.filter(function(d){return d.value.type==='Foto'&&d.value.formato!=='PDF'&&d.value.mime!=='application/pdf'});
+ var otros=docs.filter(function(d){return !(d.value.type==='Foto'&&d.value.formato!=='PDF'&&d.value.mime!=='application/pdf')});
+ var ultimaFoto=fotos.map(function(d){return d.value.date||String(d.updated_at||'').slice(0,10)}).filter(Boolean).sort().pop()||'';
  var gps=indices.gpsPorProyecto[p.id];
  return '<div class="caja" style="margin-top:20px"><h3>'+esc(p.name)+
  '<button class="ver-todo" id="cerrar-detalle">Cerrar ✕</button></h3>'+
@@ -864,16 +1365,16 @@ function detalleProyecto(r){
  '</select></label></div><button class="btn primario" id="guardar-proyecto">Guardar control</button>'+
  '<button class="btn peligro" data-borrar="nexgile_projects|'+esc(r.id)+'">Borrar proyecto</button></div>'+
  '<div class="formulario" style="border-top:1px solid var(--borde);padding-top:14px">'+
- '<label>Subir foto o documento<input type="file" id="subir-archivo" accept="image/*,.heic,.heif,.pdf"></label>'+
- '<label>Tipo<select id="subir-tipo"><option>Foto</option><option>Documento</option><option>Evidencia</option><option>Seguridad</option><option>Informe</option><option>Nota</option><option>Incidencia</option></select></label>'+
+ '<label>Subir documento PDF<input type="file" id="subir-archivo" accept=".pdf,application/pdf"></label>'+
+ '<label>Tipo<select id="subir-tipo"><option>Documento</option><option>Evidencia</option><option>Seguridad</option><option>Informe</option><option>Nota</option><option>Incidencia</option></select></label>'+
  '<label>Estado<select id="subir-estado"><option>Pendiente</option><option>En Revisión</option><option>Aprobado</option><option>Recibida</option><option>Activo</option><option>Programado</option><option>Retirado</option></select></label>'+
  '<label>Nota<input id="subir-nota" placeholder="Descripción breve"></label>'+
  '<button class="btn primario" id="subir-documento">Subir a la obra</button></div>'+
- '<h3 style="margin-top:22px">Fotos de la obra ('+fotos.length+')</h3>'+
- (fotos.length?'<div class="galeria">'+fotos.map(function(d){var v=d.value;
-   return '<figure><img loading="lazy" decoding="async" src="'+v.src+'" alt="'+esc(v.name)+'" data-foto="'+esc(d.id)+'"><figcaption><b>'+esc(v.name)+
-   '</b>'+esc(v.formato||'JPG')+' · '+esc(v.size||'')+' · '+esc(v.date||'')+'</figcaption></figure>'}).join('')+'</div>'
-  :'<p class="vacio">Esta obra todavía no tiene fotos.</p>')+
+ '<div class="resumen-fotos">'+
+ '<div class="dato"><span>Fotos recibidas</span><b>'+fotos.length+'</b></div>'+
+ '<div class="dato"><span>Documentos</span><b>'+otros.length+'</b></div>'+
+ '<div class="dato"><span>Última foto</span><b style="font-size:16px">'+(ultimaFoto?esc(String(ultimaFoto).slice(0,10).split('-').reverse().join('/')):'Sin fotos')+'</b></div></div>'+
+ '<p class="nota-privacidad">Por privacidad, en el admin solo se muestra la cantidad. Las fotos de los clientes no se abren aquí.</p>'+
  '<h3 style="margin-top:26px">Documentos y control ('+otros.length+')</h3>'+
  tablaDocumentos(otros)+'</div>';
 }
@@ -893,17 +1394,19 @@ function tablaDocumentos(lista){
  return '<div style="overflow-x:auto"><table><thead><tr><th>Nombre</th><th>Proyecto</th><th>Tipo</th>'+
  '<th>Formato / Tamaño</th><th>Subido por</th><th>Fecha</th><th>Estado</th><th></th></tr></thead><tbody>'+
  lista.map(function(d){var v=d.value;
-  return '<tr><td><b>'+esc(v.name)+'</b>'+(v.type==='Seguridad'&&v.notes?'<br><small>'+esc(v.notes)+'</small>':'')+'</td><td>'+esc(nombreProyecto(v.project))+'</td><td>'+esc(v.type)+'</td>'+
+  var esPdfDoc=v.formato==='PDF'||v.mime==='application/pdf'||/^data:application\/pdf/.test(v.src||'');
+  var nombreDoc=v.type==='Foto'?'Foto recibida':v.name;
+  return '<tr><td><b>'+esc(nombreDoc)+'</b>'+(v.type==='Seguridad'&&v.notes?'<br><small>'+esc(v.notes)+'</small>':'')+'</td><td>'+esc(nombreProyecto(v.project))+'</td><td>'+esc(v.type)+'</td>'+
   '<td>'+esc([v.formato,v.size].filter(Boolean).join(' · ')||'—')+'</td><td>'+esc(v.by||'—')+'</td>'+
   '<td>'+esc(v.date||'—')+'</td><td><select class="estado" data-doc-estado="'+esc(d.id)+'">'+
   opcionesEstado(v.status)+'</select></td>'+
-  '<td><div style="display:flex;gap:6px">'+(v.src?'<button class="btn" data-foto="'+esc(d.id)+'">Ver</button>':'')+
+  '<td><div style="display:flex;gap:6px">'+(v.src&&esPdfDoc?'<button class="btn" data-foto="'+esc(d.id)+'">Ver</button>':'')+
   '<button class="btn peligro" data-borrar="nexgile_documents|'+esc(d.id)+'">Borrar</button></div></td></tr>';
  }).join('')+'</tbody></table></div>';
 }
 function vBitacora(){
  var items=[];
- datos.tareas.forEach(function(t){items.push({fecha:t.value.date||t.updated_at,titulo:t.value.title||'Entrada',
+ tareasEnRangoAdmin().forEach(function(t){items.push({fecha:t.value.date||t.updated_at,titulo:t.value.title||'Entrada',
   detalle:nombreProyecto(t.value.project),estado:t.value.status||(t.value.progress>=100?'Aprobado':'Pendiente'),tipo:'Bitácora',coleccion:'nexgile_tasks',id:t.id})});
  docsDe(['Evidencia','Nota','Incidencia','Seguridad']).forEach(function(d){items.push({fecha:d.value.date||d.updated_at,
   titulo:d.value.name,detalle:nombreProyecto(d.value.project)+' · '+d.value.type,estado:d.value.status,tipo:d.value.type,coleccion:'nexgile_documents',id:d.id})});
@@ -951,7 +1454,27 @@ function vEquipos(){
 }
 function vPersonal(){
  var equipos=docsDe(['Equipo']);
- return encabezado('Personal','Clientes conectados y equipos de trabajo')+
+ var clientes=clientesEnRangoAdmin();
+ var hoyActivos=hoyISO();
+ function usuarioActivo(v){
+  return v.status!=='Suspendido'&&v.status!=='Pendiente'&&
+   !(v.expiry&&String(v.expiry).slice(0,10)<hoyActivos);
+ }
+ var listaActivos=clientes.filter(function(c){return usuarioActivo(c.value||{})});
+ var listaNoActivos=clientes.filter(function(c){return !usuarioActivo(c.value||{})});
+ var filasActivos=listaActivos.concat(listaNoActivos).map(function(c){
+  var v=c.value||{},activo=usuarioActivo(v);
+  return '<tr><td><b>'+esc(v.name||v.email||'—')+'</b><br><span style="color:var(--gris)">'+esc(v.email||'')+'</span></td>'+
+   '<td>'+esc(v.plan||'—')+'</td><td>'+(v.vigia?v.vigia.obras:0)+'</td>'+
+   '<td>'+(v.expiry?esc(String(v.expiry).slice(0,10).split('-').reverse().join('/')):'—')+'</td>'+
+   '<td><span class="badge '+(activo?'verde':'rojo')+'">'+(activo?'Activo':'No activo')+'</span></td></tr>';
+ }).join('');
+ var tablaActivos='<div class="caja" style="margin-bottom:16px"><h3>Usuarios activos y no activos</h3>'+
+  '<p class="mini" style="margin:6px 0 12px">Activos: '+listaActivos.length+' · No activos: '+listaNoActivos.length+'</p>'+
+  '<div style="overflow-x:auto"><table><thead><tr><th>Usuario</th><th>Plan</th><th>Obras</th><th>Vence</th><th>Estado</th></tr></thead><tbody>'+
+  (filasActivos||'<tr><td colspan="5" class="vacio">Sin usuarios todavía.</td></tr>')+
+  '</tbody></table></div></div>';
+ return encabezado('Personal','Clientes conectados y equipos de trabajo')+tablaActivos+
  '<div class="caja" style="margin-bottom:16px"><h3>Nuevo cliente</h3><div class="formulario">'+
  '<label>Nombre<input id="nc-nombre" placeholder="Nombre del cliente"></label>'+
  '<label>Correo<input id="nc-email" type="email" placeholder="correo@ejemplo.com"></label>'+
@@ -960,8 +1483,8 @@ function vPersonal(){
  '<label>Vence<input id="nc-vence" type="date"></label>'+
  '<button class="btn primario" id="crear-cliente">Crear cliente</button></div>'+
  '<p class="mini">Los clientes que se registran en la app pública aparecen aquí solos. Este formulario es para clientes que das de alta tú.</p></div>'+
- '<div class="columnas"><div class="caja"><h3>Clientes ('+datos.clientes.length+')</h3>'+
- (datos.clientes.length?datos.clientes.map(function(c){var v=c.value;
+ '<div class="columnas"><div class="caja"><h3>Clientes ('+clientes.length+')</h3>'+
+ (clientes.length?clientes.map(function(c){var v=c.value;
   return '<div class="actividad" style="align-items:flex-start"><div class="circulo" style="background:#8b5cf6">'+esc(String(c.value.name||c.value.email||'C').charAt(0).toUpperCase())+'</div><div style="flex:1"><b>'+
   esc(v.name||v.email)+'</b><span>'+esc(v.email||'')+' · '+(v.vigia?v.vigia.obras:0)+' obra(s)'+
   (v.expiry?' · '+(v.plan==='Prueba gratuita'?'Mes gratis hasta ':'Vence ')+esc(String(v.expiry).slice(0,10)):'')+'</span>'+
@@ -982,7 +1505,7 @@ function vPersonal(){
 }
 function vReportes(){
  var tot={pres:0,gast:0};
- var filas=datos.proyectos.map(function(r){var p=r.value,m=medicion(p);tot.pres+=m.pres;tot.gast+=m.gast;
+ var filas=proyectosEnRangoAdmin().map(function(r){var p=r.value,m=medicion(p);tot.pres+=m.pres;tot.gast+=m.gast;
   var docs=(indices.documentosPorProyecto[p.id]||[]).length;
   return '<tr><td><b>'+esc(p.name)+'</b></td><td>'+esc(p.client||'—')+'</td><td>'+dinero(m.pres)+'</td>'+
   '<td>'+dinero(m.gast)+'</td><td>'+dinero(m.rest)+'</td><td>'+m.avance+'%</td><td>'+docs+'</td></tr>'}).join('');
@@ -999,7 +1522,7 @@ function vReportes(){
  (filas||'<tr><td colspan="7" class="vacio">Sin proyectos todavía.</td></tr>')+'</tbody></table></div></div>';
 }
 function horaServidorTexto(){
- return new Date(Date.now()+desfaseServidor).toLocaleString('es-DO',
+ return new Date(Date.now()+desfaseServidor).toLocaleString(idiomaAdmin==='en'?'en-US':'es-DO',
   {timeZone:'America/Santo_Domingo',day:'2-digit',month:'short',year:'numeric',
    hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});
 }
@@ -1011,153 +1534,44 @@ function llaveApi(nombre,ok){
   badgeEstado(ok?'Configurada':'Falta')+'</div>';
 }
 
-var migrandoFotos=false;
-function configSupabaseMigracion(){
- var c=window.VIGIA_CONFIG||{};
- return {url:String(c.supabaseUrl||'').replace(/\/+$/,''),
-  anon:String(c.supabaseAnonKey||c.supabasePublishableKey||'')};
+var anuncioEditando=null;
+function vAnuncios(){
+ var editando=anuncioEditando?datos.anuncios.find(function(r){return r.id===anuncioEditando}):null;
+ var v=editando?editando.value:{};
+ var lista=datos.anuncios.slice().sort(function(a,b){
+  return (Number(a.value.orden||0)-Number(b.value.orden||0))||String(b.updated_at||'').localeCompare(String(a.updated_at||''));
+ });
+ var filas=lista.length?lista.map(function(r){var a=r.value;
+  var vigencia=[a.inicio?'Desde '+a.inicio:'',a.fin?'Hasta '+a.fin:''].filter(Boolean).join(' · ')||'Sin fecha limite';
+  return '<div class="actividad" style="align-items:flex-start;flex-wrap:wrap">'+
+   (a.imagen?'<img src="'+esc(a.imagen)+'" alt="" style="width:86px;height:58px;object-fit:cover;border-radius:9px;border:1px solid var(--borde)">':'')+
+   '<div style="flex:1 1 260px;min-width:0"><b>'+esc(a.titulo||'Anuncio')+'</b><span>'+esc(a.texto||'Sin texto')+'<br>'+esc(vigencia)+' · Orden '+esc(a.orden||0)+
+   (a.enlace?'<br><a href="'+esc(a.enlace)+'" target="_blank" rel="noopener">'+esc(a.enlace)+'</a>':'')+'</span></div>'+
+   '<div>'+badgeEstado(a.activo===false?'Pausado':'Activo')+'</div>'+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto">'+
+   '<button class="btn" data-anuncio-editar="'+esc(r.id)+'">Editar</button>'+
+   '<button class="btn" data-anuncio-estado="'+esc(r.id)+'">'+(a.activo===false?'Activar':'Pausar')+'</button>'+
+   '<button class="btn peligro" data-anuncio-borrar="'+esc(r.id)+'">Borrar</button></div></div>';
+ }).join(''):'<p class="vacio">Todavia no hay anuncios. Crea el primero arriba.</p>';
+ return encabezado('Anuncios','Menu solo del admin · la app publica no tiene este menu, solo muestra el anuncio activo')+
+ '<div class="caja" style="margin-bottom:16px"><h3>'+(editando?'Editar anuncio':'Nuevo anuncio')+'</h3><div class="formulario">'+
+ '<label>Titulo<input id="an-titulo" maxlength="120" placeholder="Ej. Nueva funcion de VIGIA" value="'+esc(v.titulo||'')+'"></label>'+
+ '<label style="grid-column:span 2">Texto<textarea id="an-texto" rows="2" maxlength="500" placeholder="Texto corto que vera el cliente">'+esc(v.texto||'')+'</textarea></label>'+
+ '<label>Enlace<input id="an-enlace" placeholder="https://..." value="'+esc(v.enlace||'')+'"></label>'+
+ '<label>Texto del boton<input id="an-boton" maxlength="40" placeholder="Ver mas" value="'+esc(v.boton||'')+'"></label>'+
+ '<label>Imagen del anuncio<input id="an-imagen" type="file" accept="image/*"></label>'+
+ '<label>Estado<select id="an-activo"><option value="si"'+(v.activo===false?'':' selected')+'>Activo</option><option value="no"'+(v.activo===false?' selected':'')+'>Pausado</option></select></label>'+
+ '<label>Desde<input id="an-inicio" type="date" value="'+esc(v.inicio||'')+'"></label>'+
+ '<label>Hasta<input id="an-fin" type="date" value="'+esc(v.fin||'')+'"></label>'+
+ '<label>Orden<input id="an-orden" type="number" min="-999" max="999" value="'+esc(v.orden||0)+'"></label>'+
+ (v.imagen?'<label>Imagen actual<select id="an-quitar-imagen"><option value="no">Conservar imagen</option><option value="si">Quitar imagen</option></select></label>':'')+
+ '<button class="btn primario" id="guardar-anuncio">'+(editando?'Guardar cambios':'Publicar anuncio')+'</button>'+
+ (editando?'<button class="btn" id="cancelar-anuncio">Cancelar edicion</button>':'')+
+ '</div><p class="mini">Al publicarlo aqui, sale solo en la app publica. El cliente no puede crear, editar ni pausar anuncios.</p></div>'+
+ '<div class="caja"><h3>Anuncios creados</h3>'+filas+'</div>';
 }
-function olvidarTokenSupabaseMigracion(){
- try{
-  sessionStorage.removeItem('vigia_supabase_token');
-  sessionStorage.removeItem('vigia_supabase_token_vence');
- }catch(e){}
-}
-function tokenSupabaseMigracion(){
- try{
-  var t=sessionStorage.getItem('vigia_supabase_token')||'';
-  var vence=Number(sessionStorage.getItem('vigia_supabase_token_vence')||0);
-  if(t&&vence>Date.now()+30000)return t;
- }catch(e){}
- olvidarTokenSupabaseMigracion();
- return '';
-}
-function guardarTokenSupabaseMigracion(t,segundos){
- try{
-  var seg=Math.max(60,Number(segundos||3600));
-  sessionStorage.setItem('vigia_supabase_token',t);
-  sessionStorage.setItem('vigia_supabase_token_vence',String(Date.now()+seg*1000));
- }catch(e){}
-}
-function estadoMigracionFotos(texto){
- var el=document.getElementById('estado-migracion-fotos');
- if(el)el.textContent=texto;
-}
-async function rpcSupabaseMigracion(nombre,cuerpo){
- var cfg=configSupabaseMigracion(),t=tokenSupabaseMigracion();
- if(!cfg.url||!cfg.anon)throw new Error('Falta la configuración de Supabase.');
- if(!t)throw new Error('Falta la sesión de Google para migrar.');
- var r=await fetch(cfg.url+'/rest/v1/rpc/'+nombre,{method:'POST',
-  headers:{apikey:cfg.anon,Authorization:'Bearer '+t,'Content-Type':'application/json'},
-  body:JSON.stringify(cuerpo||{})});
- var j=await r.json().catch(function(){return{}});
- if(r.status===401){
-  olvidarTokenSupabaseMigracion();
-  throw new Error('La sesión de Google venció. Toca Migrar otra vez.');
- }
- if(!r.ok)throw new Error(j.message||j.error||j.details||('Error de Supabase '+r.status));
- return j;
-}
-function segmentoRutaMigracion(valor,respaldo){
- var x=String(valor||'').trim().replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'');
- return x||respaldo;
-}
-function extensionFotoMigracion(f){
- var mime=String(f.mime||'').toLowerCase();
- var mapa={'image/jpeg':'jpg','image/jpg':'jpg','image/png':'png','image/webp':'webp',
-  'image/heic':'heic','image/heif':'heif','image/gif':'gif','application/pdf':'pdf'};
- if(mapa[mime])return mapa[mime];
- var m=String(f.nombre||'').match(/\.([A-Za-z0-9]{2,5})$/);
- return m?m[1].toLowerCase():'jpg';
-}
-function blobBase64Migracion(base64,mime){
- var bin=atob(String(base64||'')),partes=[];
- for(var i=0;i<bin.length;i+=32768){
-  var trozo=bin.slice(i,i+32768),bytes=new Uint8Array(trozo.length);
-  for(var j=0;j<trozo.length;j++)bytes[j]=trozo.charCodeAt(j);
-  partes.push(bytes);
- }
- return new Blob(partes,{type:mime||'application/octet-stream'});
-}
-async function subirFotoStorageMigracion(ruta,blob,mime){
- var cfg=configSupabaseMigracion(),t=tokenSupabaseMigracion();
- var destino=cfg.url+'/storage/v1/object/vigia-archivos/'+
-  ruta.split('/').map(function(x){return encodeURIComponent(x)}).join('/');
- var r=await fetch(destino,{method:'POST',
-  headers:{apikey:cfg.anon,Authorization:'Bearer '+t,
-   'Content-Type':mime||'application/octet-stream','x-upsert':'false'},
-  body:blob});
- if(r.ok)return;
- var j=await r.json().catch(function(){return{}});
- var msg=String(j.message||j.error||j.statusCode||'');
- if(r.status===409||/duplicate|already exists/i.test(msg))return;
- if(r.status===401){
-  olvidarTokenSupabaseMigracion();
-  throw new Error('La sesión de Google venció. Toca Migrar otra vez.');
- }
- throw new Error(msg||('No se pudo subir a Storage ('+r.status+').'));
-}
-async function migrarFotosViejas(btn,yaConfirmado){
- if(migrandoFotos)return;
- var cfg=configSupabaseMigracion();
- if(!cfg.url||!cfg.anon){
-  estadoMigracionFotos('Falta la configuración de Supabase en 03-Compartido.');
-  aviso('Falta la configuración de Supabase.');
-  return;
- }
- if(!tokenSupabaseMigracion()){
-  try{sessionStorage.setItem('vigia_migrar_fotos_tras_google','1')}catch(e){}
-  estadoMigracionFotos('Confirmando tu cuenta Google admin para migrar…');
-  aviso('Confirma tu cuenta Google admin y la migración continúa sola.');
-  if(window.vigiaEntrarConGoogle)window.vigiaEntrarConGoogle();
-  else estadoMigracionFotos('Cierra sesión y entra con Google, luego toca Migrar otra vez.');
-  return;
- }
- if(!yaConfirmado&&!confirm('¿Migrar las fotos viejas a Storage? Va una por una y no limpia la tabla hasta confirmar cada archivo.'))return;
- migrandoFotos=true;
- var textoBtn=btn?btn.textContent:'';
- if(btn){btn.disabled=true;btn.textContent='Migrando…';}
- var hechas=0;
- try{
-  estadoMigracionFotos('Revisando tu perfil admin…');
-  var perfil=await rpcSupabaseMigracion('vigia_mi_perfil',{});
-  var p=Array.isArray(perfil)?perfil[0]:perfil;
-  if(p&&p.rol&&p.rol!=='admin')throw new Error('Esta cuenta Google no es admin en Supabase.');
-  estadoMigracionFotos('Revisando fotos pendientes…');
-  while(hechas<200){
-   var filas=await rpcSupabaseMigracion('vigia_foto_pendiente_para_migrar',{});
-   if(!filas||!filas.length)break;
-   var f=filas[0];
-   if(!f.datos_base64)throw new Error('Una foto pendiente vino sin contenido.');
-   var usuario=String(f.usuario_id||'').trim();
-   if(!/^[A-Za-z0-9-]+$/.test(usuario))throw new Error('Una foto pendiente no tiene usuario válido.');
-   var ruta=usuario+'/'+segmentoRutaMigracion(f.obra_id,'sin-obra')+'/'+
-    segmentoRutaMigracion(f.id,'foto')+'.'+extensionFotoMigracion(f);
-   estadoMigracionFotos('Migrando '+(hechas+1)+': '+(f.nombre||f.id||'foto'));
-   var blob=blobBase64Migracion(f.datos_base64,f.mime);
-   await subirFotoStorageMigracion(ruta,blob,f.mime);
-   var marca=await rpcSupabaseMigracion('vigia_marcar_foto_migrada',
-    {p_id:f.id,p_bucket:'vigia-archivos',p_storage_path:ruta});
-   if(!marca||marca.ok!==true)throw new Error('No se pudo marcar migrada: '+((marca&&marca.error)||'error desconocido'));
-   hechas++;
-   estadoMigracionFotos('Migradas: '+hechas+'. Revisando si quedan…');
-  }
-  estadoMigracionFotos(hechas?
-   ('Migración terminada: '+hechas+' foto(s) movida(s) a Storage. Ya no quedan pendientes.') :
-   'No quedan fotos viejas pendientes para esta cuenta Google.');
-  aviso(hechas?('Migración terminada: '+hechas+' foto(s).'):'No quedan fotos viejas pendientes.');
- }catch(e){
-  estadoMigracionFotos('Se detuvo: '+e.message+' Las ya migradas quedan migradas; toca Migrar otra vez para continuar.');
-  aviso(e.message);
- }finally{
-  migrandoFotos=false;
-  var b=document.getElementById('btn-migrar-fotos');
-  if(b){b.disabled=false;b.textContent=textoBtn||'Migrar fotos viejas';}
- }
-}
-function vConfiguracion(){
- var enLinea=!!(salud&&salud.ok);
 
+function tarjetaCobroAdmin(){
  var cobro=datos.cobro||{activo:true,modo:'sandbox',moneda:'USD',correoReceptor:'',bancos:[],
   planes:{basico:{precio:0,precioVisibleRD:0,dias:30},
    profesional:{precio:0,precioVisibleRD:0,dias:30},
@@ -1173,7 +1587,7 @@ function vConfiguracion(){
    '<label>'+nombre+' · Días del plan<input id="pp-dias-'+id+'" type="number" min="1" max="3650" value="'+
    esc(pl.dias||30)+'"></label>';
  }
- var tarjetaCobro='<div class="caja" style="margin-bottom:16px;border-color:#fecdd3;background:linear-gradient(180deg,#ffffff,#fff7f7)"><h3>Recibir pagos · Tarjeta y PayPal</h3>'+
+ var tarjetaCobro='<div class="caja cobro-card"><h3>Recibir pagos · Tarjeta y PayPal</h3>'+
  '<div class="actividad"><div><b>Recibir pagos</b><span>'+
  (salud&&salud.paypalConfigurado?'PayPal conectado · modo '+esc(salud.paypalModo||cobro.modo||'sandbox')
   :'Listo para conectar: faltan PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET en Render')+
@@ -1213,34 +1627,52 @@ function vConfiguracion(){
    :'<time>'+hace(x.updated_at||v.completadoEn||v.fecha)+'</time>')+
   '</div>'}).join('')
   :'<p class="vacio">Todavía no hay pagos de alquiler registrados.</p>')+'</div>';
+ return tarjetaCobro;
+}
+function tarjetaAuditoriaAdmin(){
+ return '<div class="caja"><h3>Auditoría reciente</h3>'+
+ (datos.auditoria.length?datos.auditoria.slice(0,8).map(function(a){var v=a.value;
+  return '<div class="actividad"><div><b>'+esc(v.action||v.accion||'Actividad')+'</b><span>'+
+  esc([v.module,v.detail||v.detalle,v.by].filter(Boolean).join(' · '))+'</span></div><time>'+hace(a.updated_at||v.time)+'</time></div>'}).join('')
+  :'<p class="vacio">Sin actividad registrada todavía.</p>')+'</div>';
+}
+function vCobrosAuditorias(){
+ return encabezado('Cobros y auditorías','Recibir pagos, pagos recibidos y auditoría reciente · VIGIA '+VERSION_ADMIN)+tarjetaCobroAdmin()+tarjetaAuditoriaAdmin();
+}
+function vConfiguracion(){
+ var enLinea=!!(salud&&salud.ok);
+
  var tarjetaRespaldo='<div class="caja"><h3>Respaldo de datos</h3>'+
  '<div class="actividad"><div><b>Copia automática</b><span>El servidor guarda una copia diaria de clientes, obras, fotos y pagos. Se conservan las últimas 3.</span></div></div>'+
  '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">'+
  '<button class="btn primario" id="btn-respaldo-descargar">Descargar respaldo</button>'+
  '<button class="btn" id="btn-respaldo-ahora">Crear copia ahora</button></div>'+
- '<p class="mini">Descarga el respaldo una vez por semana y guárdalo fuera de Render: esa copia es tu seguro si la base se pierde.</p></div>';
- var tarjetaMigracion='<div class="caja"><h3>Fotos viejas a Storage</h3>'+
-  '<div class="actividad"><div><b>Migración segura</b><span>Sube una por una a vigia-archivos y limpia la tabla solo cuando el archivo ya existe.</span></div>'+
-  '<div style="margin-left:auto">'+badgeEstado('Pendiente')+'</div></div>'+
-  '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">'+
-  '<button class="btn primario" id="btn-migrar-fotos" type="button">Migrar fotos viejas</button></div>'+
-  '<p class="mini" id="estado-migracion-fotos" style="margin-top:10px">Listo para revisar pendientes.</p></div>';
+ '<p class="mini">Descarga el respaldo una vez por semana y guárdalo fuera de Render: esa copia es tu seguro si la base se pierde.</p>'+
+ '<div style="margin-top:16px;border-top:1px solid rgba(127,127,127,.25);padding-top:14px">'+
+ '<b>Historial por cliente</b>'+
+ '<p class="mini">Antes de cada guardado, el servidor conserva la versión anterior de cada cliente (últimas 20). Escribe el correo del cliente para ver y restaurar una versión.</p>'+
+ '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">'+
+ '<input class="inp" id="hist-email" type="email" placeholder="correo@del-cliente.com" style="flex:1;min-width:220px">'+
+ '<button class="btn" id="btn-historial-ver">Ver historial</button></div>'+
+ '<div id="hist-lista" style="margin-top:10px"></div></div></div>';
  var llaves=(salud&&salud.llavesApi)||{};
  function okLlave(nombre,alt){return llaves[nombre]!==undefined?!!llaves[nombre]:!!alt}
  var entornoTxt=(salud&&salud.entorno)==='production'?'Producción':
   (salud&&salud.entorno)==='development'?'Desarrollo':((salud&&salud.entorno)||'—');
  var tarjetaSistema='<div class="caja sistema"><div class="sistema-cab">'+
  '<h3>Ajustes del sistema</h3>'+badgeEstado(enLinea?'Activo':'Incidencia')+'</div>'+
- '<div class="sistema-grid">'+
+ '<h4 class="sistema-grupo">Cuenta</h4><div class="sistema-grid">'+
  datoSistema('Usuario',(salud&&salud.usuario)||sesionInfo.usuario||'Administrador')+
  datoSistema('Rol',(salud&&salud.rol)||'Administrador')+
+ datoSistema('Sesión vence',sesionInfo.expiraEn?String(sesionInfo.expiraEn).slice(0,16).replace('T',' '):'—')+
+ '</div>'+
+ '<h4 class="sistema-grupo">Servidor</h4><div class="sistema-grid">'+
  '<div class="dato"><span>Conexión</span><b><i class="punto'+(enLinea?'':' mal')+'"></i>'+
  (enLinea?'En línea':'Sin conexión')+'</b></div>'+
  datoSistema('Versión VIGIA','VIGIA '+((salud&&salud.version)||'—'))+
  datoSistema('Entorno',entornoTxt)+
  '<div class="dato"><span>Hora del servidor</span><b id="hora-servidor">'+esc(horaServidorTexto())+'</b></div>'+
  datoSistema('Base de datos',(comunicacion&&comunicacion.baseDatos)||(salud&&salud.baseDatos)||'—')+
- datoSistema('Sesión vence',sesionInfo.expiraEn?String(sesionInfo.expiraEn).slice(0,16).replace('T',' '):'—')+
  '</div><div class="llaves"><h4>Llaves de API</h4><div class="llaves-grid">'+
  llaveApi('DATABASE_URL',okLlave('DATABASE_URL',salud&&salud.baseDatos==='postgres'))+
  llaveApi('SUPABASE_URL',okLlave('SUPABASE_URL',salud&&salud.supabaseConfigurado))+
@@ -1252,7 +1684,7 @@ function vConfiguracion(){
  llaveApi('PAYPAL_WEBHOOK_ID',okLlave('PAYPAL_WEBHOOK_ID',false))+
  '</div><p class="mini" style="margin-top:9px">Por seguridad aquí solo se ve si cada llave está configurada. '+
  'Los valores nunca se muestran en esta pantalla: se cambian en Render &gt; Environment, según 03-API-Keys.</p></div></div>';
- var tarjetaPerfil='<div class="caja adm-perfil">'+
+ var tarjetaPerfil='<div class="caja adm-perfil-caja"><div class="adm-perfil">'+
   '<div class="adm-perfil-avatar'+(fotoAdmin?' con-foto':'')+'"'+
   (fotoAdmin?' style="background-image:url(&quot;'+esc(fotoAdmin)+'&quot;)"':'')+'>'+
   esc(inicialAdmin())+'</div>'+
@@ -1263,8 +1695,12 @@ function vConfiguracion(){
   (fotoAdmin?'Cambiar foto':'Agregar foto')+'</button>'+
   (fotoAdmin?'<button class="btn" id="adm-foto-quitar" type="button">Quitar foto</button>':'')+
   '<input type="file" id="adm-foto-input" accept="image/*" hidden>'+
-  '</div></div>';
- return encabezado('Perfil','Ajustes del administrador · VIGIA 3.1.0 · Recibir pagos, usuario, conexión, llaves de API y auditoría')+tarjetaPerfil+tarjetaCobro+tarjetaSistema+
+  '</div></div>'+
+  '<div class="adm-fondo"><b>Fondo</b>'+
+  '<button class="fondo-btn'+(temaAdmin!=='oscuro'?' activo':'')+'" type="button" data-fondo-admin="claro" aria-pressed="'+(temaAdmin!=='oscuro')+'"><span class="muestra claro"></span>Claro</button>'+
+  '<button class="fondo-btn'+(temaAdmin==='oscuro'?' activo':'')+'" type="button" data-fondo-admin="oscuro" aria-pressed="'+(temaAdmin==='oscuro')+'"><span class="muestra negro"></span>Negro</button>'+
+  '<span class="mini">Fondo claro con letras oscuras · Fondo negro con letras claras</span></div></div>';
+ return encabezado('Perfil','Ajustes del administrador · VIGIA '+VERSION_ADMIN+' · Perfil, fondo, conexión, llaves de API y respaldo')+tarjetaPerfil+tarjetaSistema+
  '<div class="columnas"><div class="caja"><h3>Conexión Área Pública</h3>'+
  '<div class="actividad"><div><b>Servidor</b><span>'+(enLinea?'En línea':'Sin conexión')+'</span></div>'+
  '<div style="margin-left:auto">'+badgeEstado(enLinea?'Activo':'Incidencia')+'</div></div>'+
@@ -1277,12 +1713,7 @@ function vConfiguracion(){
  '<div class="actividad"><div><b>Proyectos desde la pública</b><span>'+(comunicacion?comunicacion.proyectosDesdePublica:0)+'</span></div></div>'+
  '<div class="actividad"><div><b>Última sincronización</b><span>'+esc((comunicacion&&comunicacion.ultimaSync)||'Sin datos todavía')+'</span></div></div>'+
  '<div style="margin-top:16px"><button class="btn primario" id="btn-recargar">Actualizar datos ahora</button></div></div>'+
- tarjetaRespaldo+tarjetaMigracion+
- '<div class="caja"><h3>Auditoría reciente</h3>'+
- (datos.auditoria.length?datos.auditoria.slice(0,8).map(function(a){var v=a.value;
-  return '<div class="actividad"><div><b>'+esc(v.action||v.accion||'Actividad')+'</b><span>'+
-  esc([v.module,v.detail||v.detalle,v.by].filter(Boolean).join(' · '))+'</span></div><time>'+hace(a.updated_at||v.time)+'</time></div>'}).join('')
-  :'<p class="vacio">Sin actividad registrada todavía.</p>')+'</div></div>';
+ tarjetaRespaldo+'</div>';
 }
 function enlazar(){
  var fotoInput=document.getElementById('adm-foto-input');
@@ -1294,6 +1725,13 @@ function enlazar(){
   fotoInput.value='';
  };
  if(fotoQuitar)fotoQuitar.onclick=function(){guardarFotoAdmin('')};
+ document.querySelectorAll('[data-fondo-admin]').forEach(function(b){
+  b.onclick=function(){
+   temaAdmin=b.dataset.fondoAdmin==='oscuro'?'oscuro':'claro';
+   try{localStorage.setItem('vigia_admin_tema',temaAdmin)}catch(e){}
+   aplicarPreferenciasAdmin();
+  };
+ });
  if(relojServidor)clearInterval(relojServidor);
  var hs=document.getElementById('hora-servidor');
  if(hs){var tick=function(){hs.textContent=horaServidorTexto()};tick();relojServidor=setInterval(tick,1000)}
@@ -1319,8 +1757,36 @@ function enlazar(){
    return pedir('/api/admin/respaldo',{method:'POST',body:'{}'});
   },'Copia de respaldo creada en el servidor.');
  };
- var bm=document.getElementById('btn-migrar-fotos');
- if(bm)bm.onclick=function(){migrarFotosViejas(bm,false)};
+ var bh=document.getElementById('btn-historial-ver');
+ if(bh)bh.onclick=async function(){
+  var correo=(document.getElementById('hist-email').value||'').trim().toLowerCase();
+  var lista=document.getElementById('hist-lista');
+  if(!correo){aviso('Escribe el correo del cliente.');return}
+  bh.disabled=true;bh.textContent='Buscando…';
+  try{
+   var j=await pedir('/api/admin/historial?email='+encodeURIComponent(correo));
+   if(!j.historial || !j.historial.length){
+    lista.innerHTML='<p class="mini">Sin versiones anteriores para ese correo todavía. El historial empieza con el próximo guardado del cliente.</p>';
+   }else{
+    var actualTxt=j.actual?('<p class="mini">Actual en servidor: versión '+j.actual.version+' · '+j.actual.conteo.obras+' obras · '+j.actual.conteo.entradas+' entradas · '+j.actual.conteo.fotos+' fotos</p>'):'';
+    lista.innerHTML=actualTxt+j.historial.map(function(h){
+     var fecha=h.creadoEn?new Date(h.creadoEn).toLocaleString('es-DO'):'';
+     return '<div class="actividad"><div><b>Versión '+h.version+'</b><span>'+esc(fecha)+' · '+h.conteo.obras+' obras · '+h.conteo.entradas+' entradas · '+h.conteo.lugares+' lugares · '+h.conteo.fotos+' fotos · '+esc(h.motivo||'')+'</span></div>'+
+      '<button class="btn" data-hist-restaurar="'+esc(h.id)+'">Restaurar</button></div>';
+    }).join('');
+    lista.querySelectorAll('[data-hist-restaurar]').forEach(function(b){
+     b.onclick=function(){
+      if(!confirm(textoAdmin('¿Restaurar esta versión para '+correo+'? La versión actual también queda guardada en el historial.')))return;
+      ejecutar(b,'Restaurando…',function(){
+       return pedir('/api/admin/historial/restaurar',{method:'POST',
+        body:JSON.stringify({email:correo,id:b.dataset.histRestaurar})});
+      },'Versión restaurada para el cliente.');
+     };
+    });
+   }
+  }catch(e){aviso(e.message)}
+  bh.disabled=false;bh.textContent='Ver historial';
+ };
  var gc=document.getElementById('guardar-cobro');
  if(gc)gc.onclick=function(){
   function plan(id){return {
@@ -1340,7 +1806,7 @@ function enlazar(){
  };
  document.querySelectorAll('[data-aprobar-trf]').forEach(function(b){
   b.onclick=function(){
-   if(!confirm('¿Ya viste el deposito en tu banco? Al aprobar, el plan del cliente se activa.'))return;
+   if(!confirm(textoAdmin('¿Ya viste el deposito en tu banco? Al aprobar, el plan del cliente se activa.')))return;
    ejecutar(b,'Aprobando…',function(){
     return pedir('/api/admin/pagos/transferencia/resolver',{method:'POST',
      body:JSON.stringify({pagoId:b.dataset.aprobarTrf,decision:'aprobar'})});
@@ -1349,17 +1815,55 @@ function enlazar(){
  });
  document.querySelectorAll('[data-rechazar-trf]').forEach(function(b){
   b.onclick=function(){
-   if(!confirm('¿Rechazar esta transferencia? El cliente no recibira el plan por este pago.'))return;
+   if(!confirm(textoAdmin('¿Rechazar esta transferencia? El cliente no recibira el plan por este pago.')))return;
    ejecutar(b,'Rechazando…',function(){
     return pedir('/api/admin/pagos/transferencia/resolver',{method:'POST',
      body:JSON.stringify({pagoId:b.dataset.rechazarTrf,decision:'rechazar'})});
    },'Transferencia rechazada.');
   };
  });
+
+ var guardarAnuncio=document.getElementById('guardar-anuncio');
+ if(guardarAnuncio)guardarAnuncio.onclick=function(){
+  var titulo=document.getElementById('an-titulo').value.trim();
+  if(!titulo){aviso('Escribe el titulo del anuncio.');return}
+  var inicio=document.getElementById('an-inicio').value,fin=document.getElementById('an-fin').value;
+  if(inicio&&fin&&fin<inicio){aviso('La fecha final no puede ser antes del inicio.');return}
+  var actual=anuncioEditando?datos.anuncios.find(function(r){return r.id===anuncioEditando}):null;
+  var quitar=document.getElementById('an-quitar-imagen');
+  var imagen=actual&&!(quitar&&quitar.value==='si')?(actual.value.imagen||''):'';
+  var archivo=document.getElementById('an-imagen').files[0];
+  ejecutar(guardarAnuncio,'Guardando…',async function(){
+   if(archivo){
+    if(!/^image\//.test(archivo.type)&&!/\.(heic|heif)$/i.test(archivo.name))throw new Error('La imagen del anuncio debe ser una foto.');
+    imagen=(await leerArchivo(archivo)).src;
+   }
+   var valor={id:actual?actual.id:nuevoId('AN'),titulo:titulo,
+    texto:document.getElementById('an-texto').value.trim(),enlace:document.getElementById('an-enlace').value.trim(),
+    boton:document.getElementById('an-boton').value.trim(),imagen:imagen,
+    activo:document.getElementById('an-activo').value==='si',inicio:inicio,fin:fin,
+    orden:Math.max(-999,Math.min(999,Number(document.getElementById('an-orden').value||0)))};
+   if(actual)await guardar('nexgile_anuncios',actual.id,valor);else await crear('nexgile_anuncios',valor);
+   anuncioEditando=null;
+  },actual?'Anuncio actualizado. Ya se refleja en la app publica.':'Anuncio publicado en la app publica.');
+ };
+ var cancelarAnuncio=document.getElementById('cancelar-anuncio');
+ if(cancelarAnuncio)cancelarAnuncio.onclick=function(){anuncioEditando=null;pintar()};
+ document.querySelectorAll('[data-anuncio-editar]').forEach(function(b){b.onclick=function(){
+  anuncioEditando=b.dataset.anuncioEditar;pintar();var t=document.getElementById('an-titulo');if(t)t.focus()}});
+ document.querySelectorAll('[data-anuncio-estado]').forEach(function(b){b.onclick=function(){
+  var r=datos.anuncios.find(function(x){return x.id===b.dataset.anuncioEstado});if(!r)return;
+  var valor=Object.assign({},r.value,{activo:r.value.activo===false});
+  ejecutar(b,valor.activo?'Activando…':'Pausando…',function(){return guardar('nexgile_anuncios',r.id,valor)},
+   valor.activo?'Anuncio activo en la app publica.':'Anuncio pausado.')}});
+ document.querySelectorAll('[data-anuncio-borrar]').forEach(function(b){b.onclick=function(){
+  if(!confirm(textoAdmin('¿Borrar este anuncio? Dejara de salir en la app publica.')))return;
+  ejecutar(b,'Borrando…',async function(){await borrar('nexgile_anuncios',b.dataset.anuncioBorrar);
+   if(anuncioEditando===b.dataset.anuncioBorrar)anuncioEditando=null},'Anuncio borrado.')}});
  document.querySelectorAll('[data-borrar]').forEach(function(b){
   b.onclick=function(ev){ev.stopPropagation();
    var partes=b.dataset.borrar.split('|');
-   if(!confirm('¿Borrar este registro de la base real?'))return;
+   if(!confirm(textoAdmin('¿Borrar este registro de la base real?')))return;
    ejecutar(b,'Borrando…',function(){return borrar(partes[0],partes[1])},'Registro borrado.');
   }});
  var cp=document.getElementById('crear-proyecto');
@@ -1443,7 +1947,8 @@ function enlazar(){
  if(sd)sd.onclick=function(){
   var input=document.getElementById('subir-archivo');
   var nota=document.getElementById('subir-nota').value.trim();
-  if(!input.files||!input.files[0]){aviso('Elige una foto o documento primero.');return}
+  if(!input.files||!input.files[0]){aviso('Elige un PDF primero.');return}
+   if(!/\.pdf$/i.test(input.files[0].name)&&input.files[0].type!=='application/pdf'){aviso('En el admin no se suben fotos. Solo se cuenta la cantidad que sube el cliente.');return}
   var proyectoId=proyectoAbierto;
   ejecutar(sd,'Subiendo…',async function(){
    var archivo=await leerArchivo(input.files[0]);
@@ -1508,8 +2013,8 @@ function enlazar(){
    if(!d||!d.value.src)return;
    var esPdf=d.value.formato==='PDF'||d.value.mime==='application/pdf'||/^data:application\/pdf/.test(d.value.src)||/\.pdf$/i.test(d.value.archivoNombre||d.value.name||'');
    var vImg=document.getElementById('visor-img'),vPdf=document.getElementById('visor-pdf');
-   if(esPdf){vImg.style.display='none';vImg.removeAttribute('src');vPdf.style.display='block';vPdf.src=d.value.src;}
-   else{vPdf.style.display='none';vPdf.removeAttribute('src');vImg.style.display='block';vImg.src=d.value.src;}
+   if(!esPdf)return;
+    vImg.style.display='none';vImg.removeAttribute('src');vPdf.style.display='block';vPdf.src=d.value.src;
    document.getElementById('visor-nombre').textContent=d.value.name+' · '+(d.value.formato||'')+' · '+(d.value.size||'');
    document.getElementById('visor-descargar').onclick=function(){
     var a=document.createElement('a');a.href=d.value.src;a.download=d.value.name;a.click()};
@@ -1518,8 +2023,8 @@ function enlazar(){
  var csv=document.getElementById('descargar-csv');
  if(csv)csv.onclick=function(){
   var lineas=[['Proyecto','Cliente','Presupuesto','Gastado','Restante','Avance %','Documentos']];
-  datos.proyectos.forEach(function(r){var p=r.value,m=medicion(p);
-   lineas.push([p.name,p.client||'',m.pres,m.gast,m.rest,m.avance,
+  proyectosEnRangoAdmin().forEach(function(r){var p=r.value,m=medicion(p);
+    lineas.push([p.name,p.client||'',m.pres,m.gast,m.rest,m.avance,
     (indices.documentosPorProyecto[p.id]||[]).length])});
   var texto=lineas.map(function(l){return l.map(function(c){
    return '"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n');
@@ -1537,10 +2042,10 @@ function mostrarPanel(){
 }
 function cerrarSesionLocal(){
  token='';localStorage.removeItem('vigia_admin_token');sessionStorage.removeItem('vigia_admin_token');
- olvidarTokenSupabaseMigracion();try{sessionStorage.removeItem('vigia_migrar_fotos_tras_google')}catch(e){}
  document.getElementById('panel').style.display='none';
  document.getElementById('login').style.display='flex';
 }
+iniciarBarraAdmin();
 document.getElementById('btn-salir').innerHTML=ICONOS.salir+'<span>Cerrar Sesión</span>';
 document.getElementById('btn-salir').onclick=async function(){
  try{await pedir('/api/admin/logout',{method:'POST',body:'{}'})}catch(e){}
@@ -1616,7 +2121,7 @@ if(location.protocol==='file:'){
  errSuelto.style.display='block';
 }
 setInterval(function(){
- if(!token||document.hidden||migrandoFotos)return;
+ if(!token||document.hidden)return;
  var activo=document.activeElement;
  if(activo&&/INPUT|SELECT|TEXTAREA/.test(activo.tagName))return;
  if(document.getElementById('panel').style.display==='none')return;
@@ -1663,7 +2168,6 @@ setInterval(function(){
      .catch(function(){ errorLogin('No hay conexion con Supabase. Revisa tu internet.'); });
  }
  document.getElementById('login-google').onclick=function(){ entrarConProveedor('google'); };
- window.vigiaEntrarConGoogle=function(){ entrarConProveedor('google'); };
  document.getElementById('login-apple').onclick=function(){ entrarConProveedor('apple'); };
  var retorno=new URLSearchParams(String(location.hash||'').replace(/^#/,''));
  if(retorno.get('access_token') || retorno.get('error')){
@@ -1680,21 +2184,8 @@ setInterval(function(){
        token=j.token;
        if(document.getElementById('mantener').checked)localStorage.setItem('vigia_admin_token',token);
        else sessionStorage.setItem('vigia_admin_token',token);
-       guardarTokenSupabaseMigracion(acceso,retorno.get('expires_in'));
-       var seguirMigracion=false;
-       try{
-         seguirMigracion=sessionStorage.getItem('vigia_migrar_fotos_tras_google')==='1';
-         sessionStorage.removeItem('vigia_migrar_fotos_tras_google');
-       }catch(e){}
        sesionInfo={usuario:j.usuario||'Administrador',expiraEn:j.expiraEn||null};
-       if(seguirMigracion)vista='configuracion';
-       mostrarPanel();
-       return cargar().then(function(){
-         if(seguirMigracion){
-           vista='configuracion';pintar();
-           migrarFotosViejas(document.getElementById('btn-migrar-fotos'),true);
-         }
-       });
+       mostrarPanel();return cargar();
      }); })
      .catch(function(e){ errorLogin(e.message); });
  }

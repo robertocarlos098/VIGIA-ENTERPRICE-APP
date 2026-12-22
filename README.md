@@ -18,6 +18,25 @@ Un solo backend sirve y comunica las dos aplicaciones sin mezclarlas:
   borra el token del navegador y lo revoca en el servidor.
   La pantalla tambien se ve al abrir el HTML suelto, pero entrar solo
   funciona desde Render en /privada, donde vive el backend.
+- Version actual: VIGIA 3.1.5.6. Al subir una version nueva a Render,
+  la publica y el admin revisan /api/version al abrir, al volver a la
+  app, al recuperar internet y cada 5 minutos. Si hay version mayor,
+  aparece Hay una actualizacion de VIGIA con el boton Actualizar la
+  app. Actualizar recarga sin cerrar sesion ni borrar datos.
+- Ajustes: Perfil limpio sin comentarios. Preferencias incluye
+  Pantalla y brillo con mantener pantalla encendida. Sistema cierra
+  con Almacenamiento, Privacidad y seguridad e Informacion del
+  software, donde vive la version y Buscar actualizacion.
+- Tres candados de datos (3.1.5.6): la publica descarga y verifica
+  la version del servidor antes de subir; una reduccion de obras,
+  entradas, lugares o fotos solo sube si el usuario borro en su
+  equipo; y antes de cada guardado el servidor conserva la version
+  anterior de cada cliente (ultimas 20) en vigia_estados_historial,
+  restaurable desde el admin en Configuracion > Respaldo de datos >
+  Historial por cliente. La tabla se crea sola al arrancar.
+- Anuncios: el menu Anuncios vive solo en el admin (/privada). Desde
+  ahi se crea, edita, pausa o borra. La publica no tiene ese menu:
+  solo muestra el anuncio activo y vigente que entrega /api/anuncios.
 
 ## Como se comunican
 
