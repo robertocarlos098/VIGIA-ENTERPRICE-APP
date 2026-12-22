@@ -54,7 +54,7 @@ async function main() {
   await new Promise((r) => servidor.listen(0, '127.0.0.1', r));
   const puerto = servidor.address().port;
   const sesion = { Authorization: 'Bearer token-cliente' };
-  const admin = { 'X-Admin-Key': 'clave-prueba' };
+  const admin = { 'X-Admin-Key': 'clave-admin-prueba' };
   async function listar(coleccion) {
     const r = await pedir(puerto, 'POST', '/api/admin/acciones',
       { action: 'records.list', collection: coleccion, limit: 100 }, admin);

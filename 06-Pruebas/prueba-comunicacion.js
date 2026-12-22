@@ -157,7 +157,7 @@ async function main() {
   await new Promise((r) => servidor.listen(0, '127.0.0.1', r));
   const puerto = servidor.address().port;
   const sesion = { Authorization: 'Bearer token-cliente' };
-  const adminLegado = { 'X-Admin-Key': 'clave-prueba' };
+  const adminLegado = { 'X-Admin-Key': 'clave-admin-prueba' };
   let admin = adminLegado;
   try {
     let r = await pedir(puerto, 'GET', '/api/salud');

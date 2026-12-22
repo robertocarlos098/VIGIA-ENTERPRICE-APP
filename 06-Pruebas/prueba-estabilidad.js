@@ -65,7 +65,7 @@ async function main() {
   });
   await new Promise((r) => servidor.listen(0, '127.0.0.1', r));
   const puerto = servidor.address().port;
-  const admin = { 'X-Admin-Key': 'clave-prueba' };
+  const admin = { 'X-Admin-Key': 'clave-admin-prueba' };
   try {
     const total = 70;
     const inicios = await Promise.all(Array.from({ length: total }, (_, i) => {

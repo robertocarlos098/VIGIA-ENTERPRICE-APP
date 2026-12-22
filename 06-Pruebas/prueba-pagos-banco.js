@@ -62,7 +62,7 @@ async function main() {
     if (datos) req.write(datos);
     req.end();
   });
-  const admin = { 'Content-Type': 'application/json', 'X-Admin-Key': 'clave-prueba' };
+  const admin = { 'Content-Type': 'application/json', 'X-Admin-Key': 'clave-admin-prueba' };
   const cliente = { 'Content-Type': 'application/json', Authorization: 'Bearer token-cliente' };
   const otro = { 'Content-Type': 'application/json', Authorization: 'Bearer token-otro' };
   try {

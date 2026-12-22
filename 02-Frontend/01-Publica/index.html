@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<!-- VIGIA 3.1.5.7.0g publica: tres candados de datos (descargar antes de subir, reduccion confirmada, historial restaurable) sin quitar funciones -->
+<!-- VIGIA 3.1.5.7.0i publica: tres candados de datos (descargar antes de subir, reduccion confirmada, historial restaurable) sin quitar funciones -->
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>VIGIA - Obras y Bitácora</title>
-<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0g">
-<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0g">
+<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0i">
+<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0i">
 <meta name="theme-color" content="#b91c1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3801,7 +3801,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     document.body.classList.toggle('dark', ajustes.tema==='oscuro');
     var fondo=ajustes.fondo||'ninguno';
     document.body.dataset.fondo=fondo;
-    document.body.classList.toggle('fondo-ejecutivo', fondo!=='ninguno');
+    document.body.classList.toggle('fondo-ejecutivo', fondo!=='ninguno' && ajustes.tema==='oscuro');
+    document.documentElement.style.colorScheme = ajustes.tema==='oscuro' ? 'dark' : 'light';
     document.getElementById('gps-sec').style.display = ajustes.verMapa ? '' : 'none';
     var btnIa=document.getElementById('gps-ia-btn');
     if(btnIa) btnIa.style.display=(ajustes.tipoIa==='apagada')?'none':'';
@@ -7636,8 +7637,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return usuarioPrefs ? CLAVE_AJUSTES+':'+encodeURIComponent(usuarioPrefs) : null;
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
-  var VERSION_APP='3.1.5.7.0g';
-  var NOTA_VERSION='Menu de clima mas pequeno y adaptable en telefono, laptop y PC, suave al abrir y al desplazar, sin quitar ningun dato. El clima tambien esta en el admin, solo para consultar: ahi no se crean obras, no se ejecutan pedidos y no se altera nada.';
+  var VERSION_APP='3.1.5.7.0i';
+  var NOTA_VERSION='Notificaciones pequenas y dentro de la pantalla en el movil, sin marca azul al tocar obra o ajustes, y respuesta mas fluida sin congelarse. Sin quitar ninguna funcion.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
     idioma:'es', hora:'24', letra:'sora', tamano:'normal', altoContraste:false, brillo:100, mantenerPantalla:false,
@@ -8281,7 +8282,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   sincronizarTipos();
   document.getElementById('f-ajustes').addEventListener('click', function(){ sincronizarTipos(); });
   var temporizadorSync=null;
-  var observador=new MutationObserver(function(){
+  var observador=new MutationObserver(function(registros){
+    var toca=false;
+    for(var i=0;i<registros.length&&!toca;i++){
+      var nodos=registros[i].addedNodes;
+      for(var j=0;j<nodos.length;j++){
+        var nodo=nodos[j];
+        if(nodo.nodeType===1&&(nodo.id==='cr-tipo'||nodo.id==='bit-plantilla'||
+           (nodo.querySelector&&nodo.querySelector('#cr-tipo,#bit-plantilla')))){toca=true;break}
+      }
+    }
+    if(!toca) return;
     clearTimeout(temporizadorSync);
     temporizadorSync=setTimeout(function(){ sincronizarTipos(); sincronizarPlantillas(); },300);
   });
@@ -8619,7 +8630,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function cabecerasEstado(version){
     var h={'X-Vigia-Version':String(version),
-      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.7.0g')};
+      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.7.0i')};
     try{
       var base=(sessionStorage.getItem('vigia-base-usuario')===usuarioActivo())
         ? sessionStorage.getItem('vigia-base-version') : null;
@@ -13404,16 +13415,13 @@ body.dark .vencimientos-bitacora .modulo-icono{color:#94a3b8}
 .acc .ico-funcion{color:#0f2a4a}
 body.dark .acc .ico-funcion{color:#dbeafe}
 #m-fotos .sec .sh h4 .ico-funcion{margin-right:6px;color:#64748b}
-/* Al tocar, el boton se pone azul en todos los menus. */
+/* Al tocar, respuesta suave sin ponerse azul. */
 button{-webkit-tap-highlight-color:transparent}
 .btn:active,.acc:active,.ajustes-nav-btn:active,.ajustes-perfil:active,
 .usuario-sub-btn:active,.vencimientos-btn:active,.modulo-boton:active,
 #m-fotos .sec .sh:active,.foot button:active,.glist button:active,
 .usuario-boton:active{
-  background:#2563eb!important;color:#ffffff!important;
-  border-color:#2563eb!important}
-.btn:active .ico-funcion,.acc:active .ico-funcion,
-.ajustes-nav-btn:active .ico-funcion{color:#ffffff!important}
+  opacity:.92}
 /* Guia didactica con IA, menos de un minuto. */
 /* Fila superior coherente: logo VIGIA grande junto a Ajustes,
    botones a la misma altura y todo en una sola fila. */
@@ -14112,7 +14120,7 @@ body .card .name{font-size:calc(15px*var(--vigia-letra))}
    panel.id='vigia-notificaciones';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Notificaciones');
    panel.innerHTML='<button type="button" class="noti-cerrar" aria-label="Cerrar">×</button><h3>Notificaciones</h3><p class="noti-sub">Avisos de tus obras y anuncios de VIGIA.</p><div class="noti-lista"><div class="noti-item"><b>Sin notificaciones nuevas</b><span>Cuando haya vencimientos, obras críticas o anuncios, aparecerán aquí.</span></div></div>';
    document.body.appendChild(panel);
-   var anuncios=[];var actualizacionPendiente='';
+   var anuncios=[];var actualizacionPendiente='';var firmaPintada=null;
    function avisosObra(){
      var caja=document.getElementById('avisos-venc');
      if(!caja) return [];
@@ -14123,7 +14131,11 @@ body .card .name{font-size:calc(15px*var(--vigia-letra))}
      if(actualizacionPendiente) items.push({t:'Actualización de VIGIA disponible: '+actualizacionPendiente,d:'Ve a Ajustes, Información del software y toca Actualizar ahora.'});
      avisosObra().forEach(function(t){items.push({t:'Aviso de obra',d:t})});
      anuncios.forEach(function(a){items.push({t:a.titulo||a.title||'Anuncio de VIGIA',d:a.texto||a.descripcion||a.mensaje||''})});
-     lista.innerHTML=items.length?items.map(function(x){return '<div class="noti-item"><b>'+esc(x.t)+'</b>'+(x.d?'<span>'+esc(x.d)+'</span>':'')+'</div>'}).join(''):'<div class="noti-item"><b>Sin notificaciones nuevas</b><span>Cuando haya vencimientos, obras críticas o anuncios, aparecerán aquí.</span></div>';
+     var firma=items.map(function(x){return x.t+'|'+x.d}).join('||');
+     if(firma!==firmaPintada){
+       firmaPintada=firma;
+       lista.innerHTML=items.length?items.map(function(x){return '<div class="noti-item"><b>'+esc(x.t)+'</b>'+(x.d?'<span>'+esc(x.d)+'</span>':'')+'</div>'}).join(''):'<div class="noti-item"><b>Sin notificaciones nuevas</b><span>Cuando haya vencimientos, obras críticas o anuncios, aparecerán aquí.</span></div>';
+     }
      var num=btn.querySelector('.campana-num');
      var vistos=0;try{vistos=Number(sessionStorage.getItem('vigia-campana-vista'))||0}catch(e){}
      panel.dataset.total=String(items.length);
@@ -14139,8 +14151,9 @@ body .card .name{font-size:calc(15px*var(--vigia-letra))}
      e.stopPropagation();panel.hidden=!panel.hidden;
      if(!panel.hidden){
        var r=btn.getBoundingClientRect();
-       panel.style.top=Math.round(r.bottom+10)+'px';
-       panel.style.right=Math.max(10,Math.round(window.innerWidth-r.right))+'px';
+       panel.style.top=Math.round(r.bottom+8)+'px';
+       panel.style.left='auto';
+       panel.style.right=Math.min(Math.max(12,Math.round(window.innerWidth-r.right)),Math.max(12,window.innerWidth-332))+'px';
        pintar();cargarAnuncios();
        try{sessionStorage.setItem('vigia-campana-vista',String(Number(panel.dataset.total)||0))}catch(err){}
        setTimeout(pintar,60);
@@ -14162,7 +14175,7 @@ body .card .name{font-size:calc(15px*var(--vigia-letra))}
      pintar();
    });
    document.addEventListener('visibilitychange',function(){if(!document.hidden){pintar();cargarAnuncios();}});
-   setInterval(pintar,20000);
+   setInterval(function(){if(!document.hidden)pintar()},20000);
  }
  function aplicarLogoVigia(){
    var origen=document.querySelector('.marca img');
@@ -14214,5 +14227,50 @@ img,video{max-width:100%}
   window.addEventListener('online',latir);
 })();
 </script>
+<style id="vigia-movil-coherente">
+/* Tema claro claro de verdad en movil y PC: el fondo ejecutivo oscuro
+   guardado no oscurece el tema claro. */
+body:not(.dark):not(.alto-contraste){background-color:#f4f5f7;background-image:none;color:#111827}
+/* Inicio de sesion fijo: no se desplaza con el teclado ni con el scroll. */
+body.vigia-login-abierto{overflow:hidden;height:100svh}
+#vigia-login{height:100svh;overflow:hidden;overscroll-behavior:none}
+#vigia-login .vl-panel{max-height:calc(100svh - 28px);overflow-y:auto;overscroll-behavior:contain}
+/* Clima coherente en movil: panel contenido, no pantalla completa. */
+@media(max-width:620px){
+  .vi{padding:14px;align-items:center}
+  .vi-panel{width:min(364px,100%);max-height:min(78svh,640px);padding:12px;border-radius:18px}
+  .vi-temp{font-size:30px}
+  .vi-condicion{font-size:13.5px}
+  .vi-caja{padding:10px}
+  .vi-caja h4{font-size:12px;margin-bottom:8px}
+  .vi-objetivo{font-size:11.5px;padding:8px 10px;margin-bottom:9px}
+  .vi-lista li{padding:8px}
+}
+/* Notificaciones: panel pequeno y coherente, siempre dentro de la
+   pantalla, en movil y en PC. */
+#vigia-notificaciones{box-sizing:border-box;width:min(320px,calc(100vw - 24px));
+  max-height:min(62svh,480px);padding:12px;border-radius:16px}
+#vigia-notificaciones h3{font-size:15px}
+#vigia-notificaciones .noti-sub{font-size:11.5px;margin-bottom:8px}
+#vigia-notificaciones .noti-item{padding:9px 10px;margin:7px 0;border-radius:12px}
+#vigia-notificaciones .noti-item b{font-size:12.5px}
+#vigia-notificaciones .noti-item span{font-size:12px}
+#vigia-notificaciones .noti-cerrar{width:28px;height:28px;font-size:18px}
+/* Al tocar obra o ajustes no se marca azul: ni seleccion de texto ni
+   foco azul. Los campos de escritura conservan su seleccion visible. */
+::selection{background:rgba(100,116,139,.35)}
+button,.sh,.acc,.ajustes-nav-btn,.ajustes-perfil,.usuario-sub-btn,
+.usuario-boton,.menu-lista button,summary,.glist button,.foot button{
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button:focus,.sh:focus,.acc:focus,.ajustes-nav-btn:focus{outline:none}
+button:focus-visible,.acc:focus-visible,.ajustes-nav-btn:focus-visible{
+  outline:2px solid rgba(100,116,139,.55);outline-offset:2px}
+/* Fluidez: el scroll responde al dedo sin animacion forzada y las
+   secciones fuera de pantalla no se pintan hasta acercarse. */
+html{scroll-behavior:auto}
+.modal .mbox,.vi-panel,#vigia-notificaciones{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.modal .sec{content-visibility:auto;contain-intrinsic-size:auto 72px}
+@media print{.modal .sec{content-visibility:visible}}
+</style>
 </body>
 </html>
