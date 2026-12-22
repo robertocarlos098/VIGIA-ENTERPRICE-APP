@@ -34,6 +34,7 @@ function almacenMemoria() {
 
 async function main() {
   const env = {
+    ADMIN_USER: 'admin', ADMIN_PASSWORD: 'clave-admin-prueba',
     ADMIN_API_KEY: 'clave-prueba', ADMIN_SESSION_SECRET: 'secreto-prueba',
     VIGIA_FOTO_SECRET: 'foto-prueba'
   };
@@ -106,10 +107,10 @@ async function main() {
       'sin metodo bancario en la publica');
     assert.ok(!privada.includes('banco-numero') && !privada.includes('Cuentas bancarias'),
       'admin ya no pide cuentas bancarias');
-    assert.ok(publica.includes('vigia-scroll-fluido'), 'scroll fluido instalado');
+    assert.ok(publica.includes('vigia-movil-coherente') && publica.includes('vigia-smooth-css'), 'scroll fluido instalado');
     assert.ok(publica.includes('vigia-proporcion-fluida-final') && publica.includes('.wrap{width:min(1120px,100%);max-width:1120px') && publica.includes('html{scroll-behavior:auto}'), 'proporcion coherente y scroll sin friza');
-    assert.ok(!publica.includes('content-visibility:auto') && publica.includes('temporizadorSync') && publica.includes('loading="lazy" decoding="async"'), 'sin content-visibility, observers con pausa, fotos lazy');
-    assert.ok(!publica.includes("usuario=localStorage.getItem('vigia-ultimo-usuario')") && publica.includes('sin sesion validada NO se carga') && publica.includes('vigia-estabilidad-final'), 'sin sesion no se pinta el estado de nadie y scroll desbloqueado');
+    assert.ok(publica.includes('.modal .sec{content-visibility:auto') && publica.includes('@media print{.modal .sec{content-visibility:visible}}') && publica.includes('temporizadorSync') && publica.includes('loading="lazy" decoding="async"'), 'content-visibility solo por seccion, observers con pausa, fotos lazy');
+    assert.ok(!publica.includes("usuario=localStorage.getItem('vigia-ultimo-usuario')") && publica.includes('sin sesion validada NO se carga') && publica.includes('vigia-movil-coherente'), 'sin sesion no se pinta el estado de nadie y scroll desbloqueado');
     assert.ok(fs.readFileSync(path.join(__dirname,'../01-Backend/server.js'),'utf8').includes('SUPABASE_PUBLISHABLE_KEY') && publica.includes('sb_publishable: solo en apikey'), 'llaves nuevas solo en apikey y alias publishable');
     assert.ok(publica.includes('function pintarBancos()'), 'pintarBancos existe y no corta la pasarela');
     assert.ok(publica.includes('>Pagar planes</button>'), 'boton Pagar planes en Ajustes');
@@ -144,7 +145,7 @@ async function main() {
       'jornada, plantillas e informe se mueven a la bitacora sin duplicar');
     assert.ok(publica.includes("e.target.closest('#prefs-bloque,.bitacora-ajustes-discretos')"),
       'los mismos campos siguen guardando desde la bitacora');
-    assert.ok(publica.includes("var version=seccionPorTitulo('Versión')") &&
+    assert.ok(publica.includes("var version=seccionPorTitulo('Información del software')") &&
       publica.includes('formulario.insertBefore(version,pie)'),
       'Version queda al final del menu de Ajustes');
     assert.ok(publica.includes('.modulo-boton{align-self:center;width:auto;max-width:100%;justify-content:center;min-height:26px;padding:4px 9px') &&

@@ -18,11 +18,18 @@ Un solo backend sirve y comunica las dos aplicaciones sin mezclarlas:
   borra el token del navegador y lo revoca en el servidor.
   La pantalla tambien se ve al abrir el HTML suelto, pero entrar solo
   funciona desde Render en /privada, donde vive el backend.
-- Version actual: VIGIA 3.1.5.7.0j. Al subir una version nueva a Render,
+- Version actual: VIGIA 3.1.5.8.0C. Al subir una version nueva a Render,
   la publica y el admin revisan /api/version al abrir, al volver a la
   app, al recuperar internet y cada 5 minutos. Si hay version mayor,
   aparece Hay una actualizacion de VIGIA con el boton Actualizar la
   app. Actualizar recarga sin cerrar sesion ni borrar datos.
+- Temas y fotos (3.1.5.8.0C): misma app sin funciones duplicadas;
+  tocar menus o acciones no marca azul en claro ni en oscuro; el tema
+  claro queda claro en movil y PC; y en cada obra la accion de fotos
+  se ve completa, con conteo y Abrir, sin cambiar su funcion.
+- Pasarela (3.1.5.7.0l): prueba de pagos corregida e incluida en la
+  suite principal; precios del admin, cero datos bancarios en la
+  publica, transferencia cerrada y tarjeta sin guardarse.
 - Ajustes: Perfil limpio sin comentarios. Preferencias incluye
   Pantalla y brillo con mantener pantalla encendida. Sistema cierra
   con Almacenamiento, Privacidad y seguridad e Informacion del

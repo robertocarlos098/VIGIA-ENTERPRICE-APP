@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<!-- VIGIA 3.1.5.7.0j publica: tres candados de datos (descargar antes de subir, reduccion confirmada, historial restaurable) sin quitar funciones -->
+<!-- VIGIA 3.1.5.8.0C publica: misma app, sin funciones duplicadas; tocar no marca azul y claro queda claro -->
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>VIGIA - Obras y Bitácora</title>
-<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0j">
-<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0j">
+<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.8.0C">
+<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.8.0C">
 <meta name="theme-color" content="#b91c1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3004,7 +3004,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           '<div class="row"><span>'+esc(o.resp)+'</span><b>'+esc(o.monto)+'</b></div>'+
           '<div class="row"><span>'+esc(o.zone)+'</span></div>'+
           '<div class="row"><span>Penalidad</span><b>'+esc(penTxt)+'</b></div>'+
-          '<button class="fotos" data-act="fotos" data-id="'+o.id+'">'+o.fotos.length+' fotos &nbsp;Abrir sesión</button>'+
+          '<button type="button" class="fotos" data-act="fotos" data-id="'+o.id+'" aria-label="Abrir sesion de fotos de '+esc(o.name)+'"><span class="fotos-conteo">'+o.fotos.length+(o.fotos.length===1?' foto':' fotos')+'</span><span class="fotos-abrir">Abrir sesión</span></button>'+
         '</div></div>';
     }).join('');
     document.getElementById('obras').innerHTML=html||'<p class="empty">Sin obras todavía. Agrega la primera.</p>';
@@ -7637,8 +7637,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return usuarioPrefs ? CLAVE_AJUSTES+':'+encodeURIComponent(usuarioPrefs) : null;
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
-  var VERSION_APP='3.1.5.7.0j';
-  var NOTA_VERSION='Notificaciones pequenas y dentro de la pantalla en el movil, sin marca azul al tocar obra o ajustes, y respuesta mas fluida sin congelarse. Sin quitar ninguna funcion.';
+  var VERSION_APP='3.1.5.8.0C';
+  var NOTA_VERSION='Version 3.1.5.8.0C: misma app sin funciones duplicadas; tocar menus o acciones no marca azul, claro queda claro en movil y PC y la cache se renueva. Sin quitar ninguna funcion.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
     idioma:'es', hora:'24', letra:'sora', tamano:'normal', altoContraste:false, brillo:100, mantenerPantalla:false,
@@ -8630,7 +8630,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function cabecerasEstado(version){
     var h={'X-Vigia-Version':String(version),
-      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.7.0j')};
+      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.8.0C')};
     try{
       var base=(sessionStorage.getItem('vigia-base-usuario')===usuarioActivo())
         ? sessionStorage.getItem('vigia-base-version') : null;
@@ -14256,8 +14256,11 @@ body.vigia-login-abierto{overflow:hidden;height:100svh}
 /* Al tocar obra o ajustes no se marca azul: ni seleccion de texto ni
    foco azul. Los campos de escritura conservan su seleccion visible. */
 ::selection{background:rgba(100,116,139,.35)}
-button,.sh,.acc,.ajustes-nav-btn,.ajustes-perfil,.usuario-sub-btn,
-.usuario-boton,.menu-lista button,summary,.glist button,.foot button{
+button,button *,[data-act],[data-act] *,.sh,.sh *,.acc,.acc *,
+.ajustes-nav-btn,.ajustes-nav-btn *,.ajustes-perfil,.ajustes-perfil *,
+.usuario-sub-btn,.usuario-sub-btn *,.usuario-boton,.usuario-boton *,
+.menu-lista button,.menu-lista button *,summary,summary *,
+.glist button,.glist button *,.foot button,.foot button *{
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button:focus,.sh:focus,.acc:focus,.ajustes-nav-btn:focus{outline:none}
 button:focus-visible,.acc:focus-visible,.ajustes-nav-btn:focus-visible{
@@ -14317,6 +14320,106 @@ textarea:focus,textarea:focus-visible,button:focus-visible,a:focus-visible{
   outline:none!important;box-shadow:none!important}
 #vigia-login .vl-campo:focus-within{border-color:#94a3b8;
   box-shadow:0 0 0 3px rgba(100,116,139,.16)}
+/* 3.1.5.8.0C: tocar no marca azul y claro queda claro.
+   Solo estados visuales; ninguna funcion cambia. */
+html{-webkit-tap-highlight-color:transparent}
+button,button *,[data-act],[data-act] *,summary,summary *,.sh,.sh *,
+.acc,.acc *,.ajustes-nav-btn,.ajustes-nav-btn *,.menu-btn,.menu-btn *,
+.fotos,.fotos *{
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+body:not(.dark):not(.alto-contraste){
+  --vigia-texto:#111827;--vigia-suave:#475569;--vigia-numero:#0f172a;
+  --vigia-superficie:#ffffff;--vigia-superficie2:#f8fafc;--vigia-borde:#e2e8f0;
+  background-color:#f4f5f7!important;background-image:none!important;
+  color:#111827!important;color-scheme:light}
+body.dark:not(.alto-contraste){
+  --vigia-texto:#f8fafc;--vigia-suave:#cbd5e1;--vigia-numero:#ffffff;
+  --vigia-superficie:#16233a;--vigia-superficie2:#0f1b2e;--vigia-borde:#2a3a55;
+  color:var(--vigia-texto)!important;color-scheme:dark}
+body:not(.dark):not(.alto-contraste) .head,
+body:not(.dark):not(.alto-contraste) .marca,
+body:not(.dark):not(.alto-contraste) .foot{color:#111827!important}
+body:not(.dark):not(.alto-contraste) .marca b,
+body:not(.dark):not(.alto-contraste) .head h2{color:#b91c1c!important}
+body:not(.dark):not(.alto-contraste) .marca small,
+body:not(.dark):not(.alto-contraste) .head .muted,
+body:not(.dark):not(.alto-contraste) .head .sub,
+body:not(.dark):not(.alto-contraste) .foot button{color:#475569!important}
+body:not(.dark):not(.alto-contraste) .menu-lista,
+body:not(.dark):not(.alto-contraste) .busq-resultados,
+body:not(.dark):not(.alto-contraste) .gps-flotante,
+body:not(.dark):not(.alto-contraste) .vi-panel{
+  background:#ffffff!important;color:#111827!important;border-color:#e2e8f0!important}
+body.dark:not(.alto-contraste) .menu-lista,
+body.dark:not(.alto-contraste) .busq-resultados,
+body.dark:not(.alto-contraste) .gps-flotante{
+  background:var(--vigia-superficie)!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important}
+/* Menu de la obra sobre la foto: claro en claro, oscuro en oscuro. */
+body:not(.alto-contraste) .menu-btn,body:not(.alto-contraste) .icon{
+  background:var(--vigia-superficie)!important;color:var(--vigia-texto)!important;
+  border:1px solid var(--vigia-borde)!important;box-shadow:0 4px 14px rgba(15,23,42,.14)}
+body:not(.alto-contraste) .icon.del{color:var(--vigia-rojo)!important}
+/* Ningun menu ni accion se pone azul al pasar, tocar o quedar enfocado. */
+body:not(.alto-contraste) .menu-btn:hover,body:not(.alto-contraste) .menu-btn:focus,
+body:not(.alto-contraste) .menu-btn:focus-visible,body:not(.alto-contraste) .menu-btn:active,
+body:not(.alto-contraste) .icon:hover,body:not(.alto-contraste) .icon:focus,
+body:not(.alto-contraste) .icon:focus-visible,body:not(.alto-contraste) .icon:active,
+body:not(.alto-contraste) .menu-lista button:hover,body:not(.alto-contraste) .menu-lista button:focus,
+body:not(.alto-contraste) .menu-lista button:focus-visible,body:not(.alto-contraste) .menu-lista button:active,
+body:not(.alto-contraste) .busq-item:hover,body:not(.alto-contraste) .busq-item:focus,
+body:not(.alto-contraste) .busq-item:focus-visible,body:not(.alto-contraste) .busq-item:active,
+body:not(.alto-contraste) .mo-btn:hover,body:not(.alto-contraste) .mo-btn:focus,
+body:not(.alto-contraste) .mo-btn:focus-visible,body:not(.alto-contraste) .mo-btn:active,
+body:not(.alto-contraste) .glist button:hover,body:not(.alto-contraste) .glist button:focus,
+body:not(.alto-contraste) .glist button:focus-visible,body:not(.alto-contraste) .glist button:active,
+body:not(.alto-contraste) .acc:hover,body:not(.alto-contraste) .acc:focus,
+body:not(.alto-contraste) .acc:focus-visible,body:not(.alto-contraste) .acc:active,
+body:not(.alto-contraste) .ajustes-nav-btn:hover,body:not(.alto-contraste) .ajustes-nav-btn:focus,
+body:not(.alto-contraste) .ajustes-nav-btn:focus-visible,body:not(.alto-contraste) .ajustes-nav-btn:active,
+body:not(.alto-contraste) .usuario-sub-btn:hover,body:not(.alto-contraste) .usuario-sub-btn:focus,
+body:not(.alto-contraste) .usuario-sub-btn:focus-visible,body:not(.alto-contraste) .usuario-sub-btn:active,
+body:not(.alto-contraste) .gps-sugerencias button:hover,body:not(.alto-contraste) .gps-sugerencias button:focus,
+body:not(.alto-contraste) .gps-sugerencias button:focus-visible,body:not(.alto-contraste) .gps-sugerencias button:active,
+body:not(.alto-contraste) .btn-texto:hover,body:not(.alto-contraste) .btn-texto:focus,
+body:not(.alto-contraste) .btn-texto:focus-visible,body:not(.alto-contraste) .btn-texto:active,
+body:not(.alto-contraste) .vi-mini:hover,body:not(.alto-contraste) .vi-mini:focus,
+body:not(.alto-contraste) .vi-mini:focus-visible,body:not(.alto-contraste) .vi-mini:active,
+body:not(.alto-contraste) .bit-chip:not(.activo):hover,body:not(.alto-contraste) .bit-chip:not(.activo):focus,
+body:not(.alto-contraste) .bit-chip:not(.activo):focus-visible,body:not(.alto-contraste) .bit-chip:not(.activo):active,
+body:not(.alto-contraste) .plantillas button:hover,body:not(.alto-contraste) .plantillas button:focus,
+body:not(.alto-contraste) .plantillas button:focus-visible,body:not(.alto-contraste) .plantillas button:active,
+body:not(.alto-contraste) .sync-pill:hover,body:not(.alto-contraste) .sync-pill:focus,
+body:not(.alto-contraste) .sync-pill:focus-visible,body:not(.alto-contraste) .sync-pill:active,
+body:not(.alto-contraste) .foot button:hover,body:not(.alto-contraste) .foot button:focus,
+body:not(.alto-contraste) .foot button:focus-visible,body:not(.alto-contraste) .foot button:active,
+body:not(.alto-contraste) .sh:hover,body:not(.alto-contraste) .sh:focus,
+body:not(.alto-contraste) .sh:focus-visible,body:not(.alto-contraste) .sh:active{
+  background:var(--vigia-superficie2)!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important;outline-color:rgba(100,116,139,.55)!important}
+body:not(.alto-contraste) .btn-texto{color:var(--vigia-texto)!important}
+body:not(.alto-contraste) .gps-ia-chips button{
+  background:var(--vigia-superficie2)!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important}
+body:not(.alto-contraste) #usuario-desplegar:hover,body:not(.alto-contraste) #usuario-desplegar:focus,
+body:not(.alto-contraste) #usuario-desplegar:active,body:not(.alto-contraste) .modulo-boton:hover,
+body:not(.alto-contraste) .modulo-boton:focus,body:not(.alto-contraste) .modulo-boton:active{
+  background:var(--vigia-superficie2)!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important}
+/* Fotos de la obra: accion completa y visible al final de la tarjeta. */
+body:not(.alto-contraste) .card .fotos{
+  width:100%;min-height:42px;margin-top:8px;padding:0 12px;align-self:stretch;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  border:1px solid var(--vigia-borde)!important;border-radius:12px;
+  background:var(--vigia-superficie2)!important;color:var(--vigia-texto)!important;
+  font-size:13px;font-weight:800;line-height:1.2;box-shadow:none}
+body:not(.alto-contraste) .card .fotos:hover,body:not(.alto-contraste) .card .fotos:focus,
+body:not(.alto-contraste) .card .fotos:focus-visible,body:not(.alto-contraste) .card .fotos:active{
+  background:var(--vigia-superficie)!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important;outline:2px solid rgba(100,116,139,.45)!important;outline-offset:1px}
+.card .fotos-conteo{white-space:nowrap}
+.card .fotos-abrir{white-space:nowrap;color:var(--vigia-rojo);font-weight:900}
+@media(max-width:620px){body:not(.alto-contraste) .card .fotos{min-height:44px;font-size:13.5px;padding:0 13px}}
 </style>
 </body>
 </html>

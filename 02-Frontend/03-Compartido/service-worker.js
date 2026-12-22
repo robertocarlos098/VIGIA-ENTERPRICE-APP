@@ -1,7 +1,7 @@
 /* VIGIA: red primero para no quedarse con una version vieja.
    La portada solo se guarda una vez como respaldo sin conexion;
    reescribirla en cada visita frizaba la carga. */
-const CACHE = 'vigia-red-primero-3.1.5.7.0j-v45';
+const CACHE = 'vigia-red-primero-3.1.5.8.0C-v48';
 
 /* Sin skipWaiting automatico: la version nueva espera en segundo plano
    hasta que el cliente toca Actualizar ahora. La app no se cierra sola. */

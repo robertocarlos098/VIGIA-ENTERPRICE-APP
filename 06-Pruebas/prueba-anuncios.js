@@ -1,5 +1,5 @@
 'use strict';
-/* Anuncios solo del admin, version 3.1.5.7.0j y aviso de actualizacion.
+/* Anuncios solo del admin, version 3.1.5.8.0C y aviso de actualizacion.
    La publica solo recibe el anuncio activo; no tiene menu de anuncios. */
 const http = require('http');
 const fs = require('fs');
@@ -40,8 +40,8 @@ async function main() {
   const sw = fs.readFileSync(
     path.join(raiz, '02-Frontend', '03-Compartido', 'service-worker.js'), 'utf8');
 
-  assert.ok(publica.includes("var VERSION_APP='3.1.5.7.0j';"), 'version publica 3.1.5.7.0j');
-  assert.ok(privada.includes("var VERSION_ADMIN = '3.1.5.7.0j';"), 'version admin 3.1.5.7.0j');
+  assert.ok(publica.includes("var VERSION_APP='3.1.5.8.0C';"), 'version publica 3.1.5.8.0C');
+  assert.ok(privada.includes("var VERSION_ADMIN = '3.1.5.8.0C';"), 'version admin 3.1.5.8.0C');
   assert.ok(publica.includes('/api/version?actual='), 'publica revisa version en Render');
   assert.ok(privada.includes('/api/version?actual='), 'admin revisa version en Render');
   assert.ok(publica.includes("5*60*1000"), 'publica revisa actualizaciones con la app abierta');
@@ -49,8 +49,13 @@ async function main() {
   assert.ok(privada.includes("['anuncios','Anuncios']"), 'menu Anuncios solo en admin');
   assert.ok(!publica.includes("['anuncios','Anuncios']"), 'publica sin menu Anuncios');
   assert.ok(publica.includes('id="vigia-anuncio"'), 'publica muestra el anuncio');
-  assert.ok(sw.includes("vigia-red-primero-3.1.5.7.0j-v44"), 'cache nueva de la version 3.1.5.7.0j');
+  assert.ok(sw.includes("vigia-red-primero-3.1.5.8.0C-v48"), 'cache nueva de la version 3.1.5.8.0C');
   assert.ok(sw.includes('SKIP_WAITING'), 'service worker aplica la actualizacion');
+  assert.ok(publica.includes('tocar no marca azul') && publica.includes('button,button *,[data-act],[data-act] *'), 'menus sin marca azul al tocar');
+  assert.ok(publica.includes('body:not(.dark):not(.alto-contraste) .menu-lista'), 'tema claro claro en menus');
+  assert.ok(publica.includes('class="fotos-conteo"') && publica.includes('class="fotos-abrir"'), 'fotos de obra visibles');
+  assert.ok(publica.includes('.card .fotos{') && publica.includes('min-height:42px'), 'accion de fotos coherente');
+  assert.ok(privada.includes('body:not(.tema-oscuro) aside') && privada.includes('button,button *,[data-act],[data-act] *,summary,summary *') && privada.includes("document.documentElement.style.colorScheme=temaAdmin==='oscuro'?'dark':'light'"), 'admin claro y sin marca azul');
   assert.ok(publica.includes('pf-actualizar-ahora'), 'boton Actualizar dentro de Informacion del software');
   assert.ok(publica.includes('vigia-actualizacion-disponible'), 'actualizacion avisa a la campana');
   assert.ok(publica.includes('.head{justify-content:space-between!important}'), 'logo solo a la izquierda');
@@ -116,8 +121,8 @@ async function main() {
   try {
     let r = await pedir(puerto, 'GET', '/api/version');
     assert.strictEqual(r.status, 200);
-    assert.strictEqual(r.json.version, '3.1.5.7.0j');
-    assert.strictEqual(r.json.backend, '3.1.5.7.0j');
+    assert.strictEqual(r.json.version, '3.1.5.8.0C');
+    assert.strictEqual(r.json.backend, '3.1.5.8.0C');
     assert.ok(String(r.headers['cache-control']).includes('no-store'));
 
     r = await pedir(puerto, 'GET', '/api/anuncios');

@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VIGIA · Área Administrativa</title>
-<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=2.2.9">
-<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=2.2.9">
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=3.1.5.8.0C">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=3.1.5.8.0C">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -394,7 +394,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <section id="login">
   <form class="login-caja" id="form-login">
     <div class="login-top">
-      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png" alt="VIGIA · Control Legal de Obra">
+      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=3.1.5.8.0C" alt="VIGIA · Control Legal de Obra">
       <h1>ADMINISTRACIÓN <span>DE VIGIA</span></h1>
       <p>Panel de Administración</p>
     </div>
@@ -487,7 +487,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '3.1.5.7.0j';
+var VERSION_ADMIN = '3.1.5.8.0C';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],cobro:null};
 var vista = 'dashboard';
@@ -685,6 +685,7 @@ function aplicarRangoAdmin(){
 }
 function aplicarPreferenciasAdmin(){
  document.body.classList.toggle('tema-oscuro',temaAdmin==='oscuro');
+ document.documentElement.style.colorScheme=temaAdmin==='oscuro'?'dark':'light';
  document.documentElement.style.setProperty('--escala-admin',escalaAdmin);
  var tema=document.getElementById('tema-admin');
  if(tema)tema.textContent=temaAdmin==='oscuro'?'☀':'☾';
@@ -2347,6 +2348,40 @@ textarea:focus,textarea:focus-visible,button:focus-visible,a:focus-visible{
   outline:2px solid rgba(100,116,139,.45)!important;outline-offset:1px}
 #login .login-cuerpo input:focus,#login .login-cuerpo input:focus-visible{
   outline:none!important;box-shadow:0 0 0 3px rgba(100,116,139,.18)!important}
+/* 3.1.5.8.0C: claro todo claro, oscuro todo oscuro, sin marca azul. */
+html{-webkit-tap-highlight-color:transparent}
+button,button *,[data-act],[data-act] *,summary,summary *{
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body:not(.tema-oscuro){--fondo:#f4f5f7;--texto:#151922;--gris:#4b5563;
+  --superficie:#ffffff;--superficie2:#f8fafc;--borde:#e5e7eb;color-scheme:light}
+body.tema-oscuro{--fondo:#0b0e14;--texto:#f3f6fb;--gris:#b6c0d1;
+  --superficie:#151a24;--superficie2:#0f141d;--borde:#2a3040;color-scheme:dark}
+body:not(.tema-oscuro) aside{background:#ffffff!important;color:#151922!important;
+  border-right:1px solid var(--borde)}
+body:not(.tema-oscuro) .marca p{color:#4b5563!important}
+body:not(.tema-oscuro) nav button{color:#26303d!important}
+body:not(.tema-oscuro) nav button:hover,body:not(.tema-oscuro) nav button:focus,
+body:not(.tema-oscuro) nav button:focus-visible,body:not(.tema-oscuro) nav button:active{
+  background:#f1f5f9!important;color:#151922!important}
+body:not(.tema-oscuro) nav button.activo{background:var(--rojo)!important;color:#ffffff!important}
+body:not(.tema-oscuro) .salir{border-top-color:var(--borde)!important}
+body.tema-oscuro aside{background:linear-gradient(180deg,var(--oscuro2),var(--oscuro))!important;color:#ffffff!important}
+body nav button:hover,body nav button:focus,body nav button:focus-visible,body nav button:active,
+body .menu-flotante button:hover,body .menu-flotante button:focus,
+body .menu-flotante button:focus-visible,body .menu-flotante button:active,
+body .notificacion:hover,body .notificacion:focus,body .notificacion:focus-visible,body .notificacion:active,
+body .herr-btn:hover,body .herr-btn:focus,body .herr-btn:focus-visible,body .herr-btn:active,
+body .accion:hover,body .accion:focus,body .accion:focus-visible,body .accion:active{
+  outline-color:rgba(100,116,139,.55)!important}
+body:not(.tema-oscuro) .menu-flotante button:hover,body:not(.tema-oscuro) .menu-flotante button:focus,
+body:not(.tema-oscuro) .menu-flotante button:active,body:not(.tema-oscuro) .notificacion:hover,
+body:not(.tema-oscuro) .notificacion:focus,body:not(.tema-oscuro) .notificacion:active{
+  background:#f8fafc!important;color:#151922!important}
+body.tema-oscuro .menu-flotante button:hover,body.tema-oscuro .menu-flotante button:focus,
+body.tema-oscuro .menu-flotante button:active,body.tema-oscuro .notificacion:hover,
+body.tema-oscuro .notificacion:focus,body.tema-oscuro .notificacion:active{
+  background:#1c2230!important;color:var(--texto)!important}
 </style>
 </body>
 </html>
