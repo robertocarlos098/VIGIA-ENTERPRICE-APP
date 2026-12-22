@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<!-- VIGIA 3.1.5.6 publica: tres candados de datos (descargar antes de subir, reduccion confirmada, historial restaurable) sin quitar funciones -->
+<!-- VIGIA 3.1.5.7.0b publica: tres candados de datos (descargar antes de subir, reduccion confirmada, historial restaurable) sin quitar funciones -->
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>VIGIA - Obras y Bitácora</title>
-<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.6">
-<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.6">
+<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0b">
+<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.7.0b">
 <meta name="theme-color" content="#b91c1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1917,8 +1917,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }).catch(function(){
    if(!config){
     config={activo:false,paypalConfigurado:false,modo:'sandbox',moneda:'USD',planes:[
-     {id:'basico',nombre:'Básica',gratis:true,descripcion:'Gratis: 2 obras, 100 fotos, bitácora y GPS.',precio:0,precioVisibleRD:0,dias:0},
-     {id:'profesional',nombre:'Profesional',descripcion:'15 obras, 2,000 fotos, cronograma, informe PDF y exportación CSV.',precio:0,precioVisibleRD:0,dias:30},
+     {id:'basico',nombre:'Básica',gratis:true,descripcion:'Gratis: 2 obras, 100 fotos, bitácora, GPS e informe diario PDF.',precio:0,precioVisibleRD:0,dias:0},
+     {id:'profesional',nombre:'Profesional',descripcion:'15 obras, 2,000 fotos, cronograma y exportación CSV.',precio:0,precioVisibleRD:0,dias:30},
      {id:'empresa',nombre:'Avanzado',descripcion:'Funciones extras, hasta 500 obras y 20,000 fotos y adjuntos.',precio:0,precioVisibleRD:3000,dias:30}
     ]};
     pintarPlanes(); pintarPrecio();
@@ -7601,8 +7601,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return usuarioPrefs ? CLAVE_AJUSTES+':'+encodeURIComponent(usuarioPrefs) : null;
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
-  var VERSION_APP='3.1.5.6';
-  var NOTA_VERSION='Tres candados de datos: descargar antes de subir, reduccion solo si tu borraste e historial restaurable en el servidor. Perfil limpio sin comentarios, Pantalla y brillo con mantener pantalla encendida, Privacidad y seguridad e Información del software abajo en Ajustes.';
+  var VERSION_APP='3.1.5.7.0b';
+  var NOTA_VERSION='Informe diario PDF de Bitacora extrae el documento directo, sin abrir Ajustes ni Planes y pagos. Cada cliente nuevo entra sin obras y crea las suyas. Se mantienen la actualizacion que baja la version nueva y el GPS en vivo.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
     idioma:'es', hora:'24', letra:'sora', tamano:'normal', altoContraste:false, brillo:100, mantenerPantalla:false,
@@ -7875,7 +7875,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
      mayor que la abierta, aparece el boton Actualizar la app. */
   var actualizacionNueva='', ultimaRevisionActualizacion=0, revisandoActualizacion=false;
   function esMayor(nueva){
-    var a=String(nueva).split('.').map(Number), b=VERSION_APP.split('.').map(Number);
+    function partes(v){ return String(v).split('.').map(function(x){
+      var m=String(x).match(/^(\d+)([a-z])?$/i);
+      return m?Number(m[1])*100+(m[2]?m[2].toLowerCase().charCodeAt(0)-96:0):0;
+    }); }
+    var a=partes(nueva), b=partes(VERSION_APP);
     for(var i=0;i<Math.max(a.length,b.length);i++){
       if((a[i]||0)!==(b[i]||0)) return (a[i]||0)>(b[i]||0);
     }
@@ -8563,7 +8567,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function cabecerasEstado(version){
     var h={'X-Vigia-Version':String(version),
-      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.6')};
+      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.7.0b')};
     try{
       var base=(sessionStorage.getItem('vigia-base-usuario')===usuarioActivo())
         ? sessionStorage.getItem('vigia-base-version') : null;
@@ -11441,7 +11445,9 @@ body.modal-open #vigia-instalar{display:none!important}
       detail:{plan:'empresa'}
     }));
   }
-  var EXTRAS='[data-inf="abrir"],[data-act="pdf"],#bit-csv,#bit-excel,#asi-exportar,[data-cron]';
+  /* El informe diario PDF de Bitacora no es extra: extrae el documento
+     directo y nunca abre Ajustes ni Planes y pagos. */
+  var EXTRAS='[data-act="pdf"],#bit-csv,#bit-excel,#asi-exportar,[data-cron]';
   function marcarExtras(){
     document.querySelectorAll(EXTRAS).forEach(function(b){
       if(esBasica() && !b.dataset.extraMarcado){
@@ -13562,11 +13568,11 @@ body.dark .guia-ia-barra{background:#22314d}
   /* ===== Guia didactica con IA: 6 pasos, 48 segundos ===== */
   var PASOS=[
     {titulo:'Bienvenido a VIGIA',
-     texto:'Soy tu guía. En menos de un minuto aprendes lo esencial. Tu cuenta empieza limpia, con una sola obra de ejemplo para practicar.',
+     texto:'Soy tu guía. En menos de un minuto aprendes lo esencial. Tu cuenta empieza limpia, sin obras: tú creas las tuyas.',
      busca:null},
-    {titulo:'1. Tu obra de ejemplo',
-     texto:'Tócala para abrirla: adentro están fotos, evidencias, equipos y notas. Puedes editarla o borrarla cuando quieras.',
-     busca:'#obras .card, #obras'},
+    {titulo:'1. Empiezas sin obras',
+     texto:'Aquí no viene ninguna obra puesta. Las que veas serán solo las que tú crees en tu cuenta.',
+     busca:'#obras'},
     {titulo:'2. Crear una obra',
      texto:'Toca Agregar y elige Obra. Pon nombre, código y lugar, y queda guardada en tu cuenta.',
      busca:'[data-act="acciones"]'},
