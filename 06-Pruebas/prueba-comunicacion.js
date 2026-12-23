@@ -525,9 +525,10 @@ async function main() {
       'el link automatico solo se revoca al renovar');
     r = await pedir(puerto, 'GET', '/instalar');
     assert.strictEqual(r.status, 200, 'el link de instalacion abre la publica');
-    assert.ok(r.texto.includes('Instalar VIGIA'), 'la opcion de instalar esta presente');
-    assert.ok(r.texto.includes('beforeinstallprompt'),
-      'el boton usa la ventana nativa de instalacion del navegador');
+    assert.ok(!r.texto.includes('Instalar VIGIA'),
+      'sin boton de instalar fuera ni dentro de la app');
+    assert.ok(!r.texto.includes('beforeinstallprompt'),
+      'ya no se ofrece instalar la app');
     r = await pedir(puerto, 'GET', '/03-Compartido/manifest.webmanifest');
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.json.short_name, 'VIGIA');

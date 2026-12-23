@@ -1,5 +1,5 @@
 'use strict';
-/* Tema gris premium 3.1.5.8.0U: solo tema, sin quitar funciones.
+/* Tema gris premium 3.1.5.8.0V: solo tema, sin quitar funciones.
    Oscuro gris muy oscuro, claro con letras oscuras, mapa segun el
    tema, sesion de obra con icono y acceso un poco mas pequeno. */
 const fs = require('fs');
@@ -27,7 +27,7 @@ assert.ok(publica.includes('#m-fotos .btn,#m-fotos label.btn'),
 assert.ok(publica.includes('#vigia-login .vl-panel{width:min(322px,100%)'),
   'acceso un poco mas pequeno');
 assert.ok(publica.includes('width:min(306px,100%)'), 'acceso pequeno en movil');
-assert.ok(publica.includes("var VERSION_APP='3.1.5.8.0U';"), 'version G');
+assert.ok(publica.includes("var VERSION_APP='3.1.5.8.0V';"), 'version G');
 /* Lo que ya funcionaba sigue ahi. */
 for (const marca of ['id="m-fotos"', 'id="gps-map"', 'data-sesacc="evidencia"',
   'id="mf-file"', 'id="vl-entrar"', 'vigia-ia-viva-cliente',
