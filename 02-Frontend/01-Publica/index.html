@@ -11462,7 +11462,7 @@ body.vigia-login-abierto{overflow:hidden}
     raiz.classList.remove('oculto');
     document.body.classList.add('vigia-login-abierto');
     listo();
-    setTimeout(function(){ elUsuario.focus(); },60);
+    setTimeout(function(){ if(window.matchMedia && window.matchMedia('(pointer:fine)').matches) elUsuario.focus(); },60);
   }
   function exigirConfig(){
     if(configurada()) return true;
@@ -15643,6 +15643,94 @@ body:not(.dark) .vi-panel{background:#ffffff!important;color:#171717!important}
   content:"";width:12px;height:7px;border-left:3px solid #fff;
   border-bottom:3px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
 #vigia-login .vl-recordar:has(input:checked){color:#b91c1c}
+</style>
+
+<style id="vigia-sesion-suave-css">
+/* Entrada y salida de sesion en una sola pagina: el inicio de sesion
+   se desvanece suave en vez de cortarse de golpe, cubre toda la
+   pantalla del movil y la app no se ve detras mientras esta abierto. */
+/* Cierre e inicio normales en Safari/macOS: nunca se toca visibility
+   junto con la opacidad, porque Safari salta el desvanecido y el fondo
+   aparece de repente. Solo opacidad, suave, en los dos sentidos. */
+body.vigia-login-abierto{background-color:#0f172a}
+#vigia-login{height:100dvh!important;min-height:100dvh!important;
+  background-color:#0f172a;opacity:1;visibility:visible!important;
+  will-change:opacity;transition:opacity .5s ease}
+#vigia-login.oculto{display:flex!important;opacity:0!important;
+  visibility:visible!important;pointer-events:none!important}
+#vigia-login .vl-panel{transition:opacity .5s ease,transform .5s ease}
+#vigia-login.oculto .vl-panel{opacity:0;transform:translateY(8px)}
+body.vigia-login-oculta-app .wrap{visibility:hidden}
+.wrap{transition:opacity .45s ease}
+body.vigia-cerrando-sesion .wrap,body.vigia-cerrando-sesion .modal{opacity:0}
+body.vigia-cerrando-sesion{background-color:#0f172a}
+@media (prefers-reduced-motion:reduce){
+  #vigia-login,#vigia-login .vl-panel{transition:none}
+}
+</style>
+<script id="vigia-sesion-suave">
+(function(){
+  'use strict';
+  var login=document.getElementById('vigia-login');
+  if(!login) return;
+  /* Una sola pantalla de inicio de sesion, nunca dos montadas. */
+  var todos=document.querySelectorAll('#vigia-login');
+  for(var i=1;i<todos.length;i++) todos[i].remove();
+  /* El splash no queda debajo: al entrar no reaparece como pagina vieja. */
+  var splash=document.getElementById('vigia-splash');
+  if(splash){
+    splash.classList.add('fuera');
+    setTimeout(function(){ if(splash.parentNode) splash.remove(); },500);
+  }
+  var temporizador=null;
+  /* Animacion explicita: corre aunque Safari salte la transicion CSS,
+     asi la foto de fondo nunca aparece ni se va de repente. */
+  function desvanecer(desde,hasta){
+    if(login.animate && !window.matchMedia('(prefers-reduced-motion:reduce)').matches){
+      login.animate([{opacity:desde},{opacity:hasta}],
+        {duration:500,easing:'ease',fill:'forwards'});
+    }
+  }
+  var btnSalir=document.getElementById('sesion-salir');
+  if(btnSalir) btnSalir.addEventListener('click',function(){
+    document.body.classList.add('vigia-cerrando-sesion');
+  },true);
+  function sincronizar(inicial){
+    var oculto=login.classList.contains('oculto');
+    if(temporizador) clearTimeout(temporizador);
+    if(!inicial) desvanecer(oculto?1:0,oculto?0:1);
+    if(oculto){
+      document.body.classList.remove('vigia-cerrando-sesion');
+      /* Al iniciar sesion la app ya esta lista debajo y el inicio de
+         sesion se desvanece encima: una sola pagina, sin salto. */
+      document.body.classList.remove('vigia-login-oculta-app');
+      if(!inicial) window.scrollTo(0,0);
+    }else if(inicial){
+      document.body.classList.add('vigia-login-oculta-app');
+    }else{
+      /* Al cerrar sesion el inicio de sesion entra suave sobre la app
+         y recien despues la app se oculta: nada se corta de golpe. */
+      temporizador=setTimeout(function(){
+        if(!login.classList.contains('oculto'))
+          document.body.classList.add('vigia-login-oculta-app');
+      },520);
+    }
+  }
+  sincronizar(true);
+  new MutationObserver(function(){ sincronizar(false); })
+    .observe(login,{attributes:true,attributeFilter:['class']});
+})();
+</script>
+
+<style id="vigia-cierre-normal-v2">
+/* Letras segun tema en la app: tema claro letras negras, tema oscuro
+   letras claras. El clima sigue la misma regla. */
+body:not(.dark):not(.alto-contraste) .wrap{color:#111827}
+body:not(.dark):not(.alto-contraste) .vi-panel{color:#111827;background:#ffffff}
+body:not(.dark):not(.alto-contraste) .vi-panel :where(h3,h4,p,span,small,b,strong,li){color:#111827}
+body.dark:not(.alto-contraste) .vi-panel{color:#f1f5f9;background:#0f172a}
+body.dark:not(.alto-contraste) .vi-panel :where(h3,h4,p,span,small,b,strong,li){color:#f1f5f9}
+body.dark:not(.alto-contraste) .vi-caja{background:#1e293b;border-color:#334155;color:#f1f5f9}
 </style>
 </body>
 </html>

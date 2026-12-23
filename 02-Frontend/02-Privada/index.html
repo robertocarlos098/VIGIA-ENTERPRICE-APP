@@ -2924,5 +2924,32 @@ body.tema-oscuro .dato span,body.tema-oscuro .diag-fila span{color:#c9c9c9}
   .usuario{display:none}
 }
 </style>
+
+<style id="vigia-admin-sesion-suave">
+/* Entrada y salida del admin suaves en macOS, PC, tableta y movil:
+   una sola pagina que se desvanece, sin corte de golpe ni subida. */
+#login{min-height:100dvh}
+#login,#panel{animation:vigia-admin-entra .5s ease both}
+@keyframes vigia-admin-entra{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#login,#panel{animation:none}}
+</style>
+
+<style id="vigia-admin-clima-letras">
+/* Letras segun tema en todo el admin: claro letras negras, oscuro
+   letras claras. Clima incluido: sus cajas ya no quedan blancas
+   con letras blancas en tema oscuro. */
+body:not(.tema-oscuro) #panel{color:#111827}
+body:not(.tema-oscuro) #panel :where(h1,h2,h3,h4,p,label,td,th,li){color:#111827}
+body:not(.tema-oscuro) #clima-admin-vista{color:#111827}
+body:not(.tema-oscuro) #clima-admin-vista :where(b,strong){color:#111827}
+body:not(.tema-oscuro) #clima-admin-vista :where(span,small,p){color:#374151!important}
+body.tema-oscuro #panel{color:#f1f5f9}
+body.tema-oscuro #clima-admin-vista{color:#f1f5f9}
+body.tema-oscuro #clima-admin-vista div{background:#1e293b!important;
+  border-color:#334155!important;color:#f1f5f9!important}
+body.tema-oscuro #clima-admin-vista :where(b,strong){color:#ffffff!important}
+body.tema-oscuro #clima-admin-vista :where(span,small,p){color:#cbd5e1!important}
+body.tema-oscuro #clima-admin-obra{background:#1e293b;color:#f1f5f9;border-color:#334155}
+</style>
 </body>
 </html>
