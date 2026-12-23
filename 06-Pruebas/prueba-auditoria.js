@@ -84,3 +84,43 @@ const servidor = fs.readFileSync(path.join(__dirname, "..", "01-Backend/server.j
 assert.ok(servidor.includes(paquete.version),
   "la version del servidor y package.json deben coincidir");
 console.log("OK auditoria 2.5.4: scroll limpio en una seccion y cierres GPS reales.");
+
+/* Auditoria 3.1.5.8.0T: offline-first y cierres de seguridad. */
+const servidorT = fs.readFileSync(path.join(__dirname, "..", "01-Backend/server.js"), "utf8");
+const privadaT = fs.readFileSync(path.join(__dirname, "..", "02-Frontend/02-Privada/index.html"), "utf8");
+const clienteT = fs.readFileSync(path.join(__dirname, "..", "02-Frontend/04-Cliente/index.html"), "utf8");
+const swT = fs.readFileSync(path.join(__dirname, "..", "02-Frontend/03-Compartido/service-worker.js"), "utf8");
+assert.ok(!publica.includes("bit-estado-f"), "chip de bitacora apunta a un id inexistente");
+assert.ok(publica.includes("estado.value='Todos'"), "chip Todas debe limpiar a Todos");
+assert.ok(!publica.includes("-webkit-overflow-scrolling:touch}overflow-x:auto"),
+  "CSS vi-horas con llave de mas");
+assert.ok(publica.includes("eventId:'ev'") && publica.includes("epochMs:epoch") &&
+  publica.includes("synced:false"), "cola offline-first sin eventId/epoch/synced");
+assert.ok(publica.includes("ultimaLecturaGps"), "GPS sin buffer de lecturas");
+assert.ok(servidorT.includes("admin-clave-fallida"), "clave admin sin limite de fuerza bruta");
+assert.ok(servidorT.includes("vigia_origen: 'registro-publico'") &&
+  servidorT.includes("origen !== 'registro-publico'"),
+  "registro publico podria crear un admin");
+assert.ok(!servidorT.includes("|| 'vigia-fotos'"), "secreto de fotos con literal conocido");
+assert.ok(servidorT.includes("accion->>'eventId'"), "acciones sin deduplicar por eventId");
+assert.ok(privadaT.includes("sandbox=\"\"") && privadaT.includes("urlSegura"),
+  "admin sin sandbox/urlSegura");
+assert.ok(clienteT.includes('name="referrer" content="no-referrer"') &&
+  clienteT.includes("history.replaceState"), "portal clienteT expone el token");
+assert.ok(swT.includes("cache.put(url.pathname"), "SW guarda otra ruta como portada");
+console.log("OK auditoria T: offline-first, GPS con buffer y cierres.");
+
+/* Regresion U: /api/version no puede tumbar la entrada ni entrar dos apps. */
+assert.ok(servidorT.includes("cacheLeerHtml"),
+  "leerHtml comparte caja con servirHtml y envenena la entrada");
+assert.ok(servidorT.includes("!enCache.buffer"),
+  "servirHtml no se protege de una cache incompleta");
+assert.ok(swT.includes("event.waitUntil(self.skipWaiting())"),
+  "el service worker nuevo sigue esperando boton");
+assert.ok(swT.includes("ESPERA_RED_MS"),
+  "sin carrera unica red/copia, la vieja entra y luego sube la nueva");
+assert.ok(!publica.includes("return reg.update();"),
+  "reg.update() forzado en cada entrada");
+assert.ok(publica.includes("inicioRevisionActualizacion>60000"),
+  "el aviso de actualizacion sale en la primera entrada");
+console.log("OK regresion U: una sola entrada, sin 500 tras /api/version.");

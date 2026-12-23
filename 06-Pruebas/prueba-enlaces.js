@@ -86,14 +86,23 @@ async function main() {
     const rutaCliente = new URL(r.json.url).pathname;
     const enlaceId = r.json.id;
 
+    /* 3.1.5.8.0F: el enlace abre el portal del cliente (04-Cliente),
+       que carga la obra por /api/cliente/<codigo>. */
     r = await pedir(puerto, 'GET', rutaCliente);
     assert.strictEqual(r.status, 200);
-    assert.ok(r.texto.includes('Torre Enlace'), 'muestra la obra');
-    assert.ok(r.texto.includes('45%'), 'muestra el avance');
-    assert.ok(r.texto.includes('Vaciado de losa nivel 2'), 'muestra la bitacora');
-    assert.ok(r.texto.includes('Cumple'), 'muestra ensayos');
+    assert.ok(r.texto.includes('Portal del cliente'), 'abre el portal del cliente');
     assert.ok(!r.texto.includes('987654'), 'no muestra el monto');
-    assert.ok(!r.texto.includes('Lab Interno'), 'no muestra responsables internos');
+    const segmentoCliente = rutaCliente.split('/').pop();
+    r = await pedir(puerto, 'GET', '/api/cliente/' + segmentoCliente);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    assert.strictEqual(r.json.obra.nombre, 'Torre Enlace', 'muestra la obra');
+    assert.strictEqual(r.json.obra.avance, 45, 'muestra el avance');
+    assert.ok(JSON.stringify(r.json.bitacora).includes('Vaciado de losa nivel 2'),
+      'muestra la bitacora');
+    assert.ok(JSON.stringify(r.json).includes('Cumple'), 'muestra ensayos');
+    assert.ok(!JSON.stringify(r.json).includes('987654'), 'api sin el monto');
+    assert.ok(!JSON.stringify(r.json).includes('Lab Interno'),
+      'no muestra responsables internos');
 
     r = await pedir(puerto, 'GET', '/api/enlaces?obraId=obra-1', null, sesion);
     assert.strictEqual(r.status, 200);

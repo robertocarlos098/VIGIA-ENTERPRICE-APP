@@ -1,11 +1,16 @@
-/* VIGIA: red primero para no quedarse con una version vieja.
-   La portada solo se guarda una vez como respaldo sin conexion;
-   reescribirla en cada visita frizaba la carga. */
-const CACHE = 'vigia-red-primero-3.1.5.8.0D-v48';
+/* VIGIA: una sola entrada.
+   Red primero: si Render responde, entra la version nueva directo.
+   Si Render esta dormido o no hay internet, entra la copia guardada
+   UNA vez y la nueva se guarda en silencio para la proxima apertura.
+   Nunca se pinta la vieja y despues se reemplaza por la nueva. */
+const CACHE = 'vigia-red-primero-3.1.5.8.0U-v63';
+const ESPERA_RED_MS = 4000;
 
-/* Sin skipWaiting automatico: la version nueva espera en segundo plano
-   hasta que el cliente toca Actualizar ahora. La app no se cierra sola. */
-self.addEventListener('install', () => {});
+/* La version nueva del service worker entra sola, sin esperar a que
+   el cliente toque un boton ni recargar la app abierta. */
+self.addEventListener('install', (event) => {
+  event.waitUntil(self.skipWaiting());
+});
 
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
@@ -27,32 +32,27 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return;
   const esPublica = url.pathname === '/' || url.pathname === '/publica' ||
     url.pathname === '/instalar';
-  /* La portada se pide sin cache del navegador: si no, el movil
-     recargaba la copia vieja y la actualizacion no bajaba. */
-  const respuestaRed = (esPublica && peticion.mode === 'navigate')
-    ? fetch(peticion, { cache: 'no-store' })
-    : fetch(peticion);
-  /* Respaldo sin conexion solo de la publica. Se renueva unicamente
-     cuando cambia el ETag, o sea cuando Render sube una version nueva;
-     el admin nunca se guarda como portada. */
-  event.waitUntil(respuestaRed.then(async (respuesta) => {
-    if (!esPublica || peticion.mode !== 'navigate' || !respuesta.ok) return;
-    const copia = respuesta.clone();
+  if (!esPublica || peticion.mode !== 'navigate') return;
+  /* Sin {cache:'no-store'} sobre una navegacion: el servidor ya manda
+     no-store y ese override puede tumbar el fetch en el movil. */
+  const respuestaRed = fetch(peticion);
+  const guardarCopia = respuestaRed.then(async (respuesta) => {
+    if (!respuesta.ok) return;
     try {
       const cache = await caches.open(CACHE);
-      const anterior = await cache.match('/');
-      const etagNuevo = respuesta.headers.get('etag');
-      const etagViejo = anterior && anterior.headers.get('etag');
-      if (!anterior || !etagNuevo || etagNuevo !== etagViejo) {
-        await cache.put('/', copia);
-      }
+      await cache.put(url.pathname, respuesta.clone());
     } catch (error) { /* el respaldo es opcional */ }
-  }).catch(() => {}));
-  event.respondWith(respuestaRed.catch(async (error) => {
-    if (esPublica && peticion.mode === 'navigate') {
-      const respaldo = await caches.match('/');
-      if (respaldo) return respaldo;
-    }
-    throw error;
-  }));
+  }).catch(() => {});
+  event.waitUntil(guardarCopia);
+  event.respondWith((async () => {
+    const respaldo = await caches.match(url.pathname) || await caches.match('/');
+    if (!respaldo) return respuestaRed;
+    /* Carrera unica: gana la red si responde a tiempo; si no, la copia.
+       Lo que pierda no reemplaza la pantalla despues. */
+    const ganadora = await Promise.race([
+      respuestaRed.then((r) => (r.ok ? r : respaldo)).catch(() => respaldo),
+      new Promise((resolve) => setTimeout(() => resolve(respaldo), ESPERA_RED_MS))
+    ]);
+    return ganadora;
+  })());
 });

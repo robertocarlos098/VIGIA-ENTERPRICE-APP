@@ -1,5 +1,5 @@
 'use strict';
-/* Anuncios solo del admin, version 3.1.5.8.0D y aviso de actualizacion.
+/* Anuncios solo del admin, version 3.1.5.8.0U y aviso de actualizacion.
    La publica solo recibe el anuncio activo; no tiene menu de anuncios. */
 const http = require('http');
 const fs = require('fs');
@@ -40,8 +40,8 @@ async function main() {
   const sw = fs.readFileSync(
     path.join(raiz, '02-Frontend', '03-Compartido', 'service-worker.js'), 'utf8');
 
-  assert.ok(publica.includes("var VERSION_APP='3.1.5.8.0D';"), 'version publica 3.1.5.8.0D');
-  assert.ok(privada.includes("var VERSION_ADMIN = '3.1.5.8.0D';"), 'version admin 3.1.5.8.0D');
+  assert.ok(publica.includes("var VERSION_APP='3.1.5.8.0U';"), 'version publica 3.1.5.8.0U');
+  assert.ok(privada.includes("var VERSION_ADMIN = '3.1.5.8.0U';"), 'version admin 3.1.5.8.0U');
   assert.ok(publica.includes('/api/version?actual='), 'publica revisa version en Render');
   assert.ok(privada.includes('/api/version?actual='), 'admin revisa version en Render');
   assert.ok(publica.includes("5*60*1000"), 'publica revisa actualizaciones con la app abierta');
@@ -49,7 +49,7 @@ async function main() {
   assert.ok(privada.includes("['anuncios','Anuncios']"), 'menu Anuncios solo en admin');
   assert.ok(!publica.includes("['anuncios','Anuncios']"), 'publica sin menu Anuncios');
   assert.ok(publica.includes('id="vigia-anuncio"'), 'publica muestra el anuncio');
-  assert.ok(sw.includes("vigia-red-primero-3.1.5.8.0D-v48"), 'cache nueva de la version 3.1.5.8.0D');
+  assert.ok(sw.includes("vigia-red-primero-3.1.5.8.0U-v63"), 'cache nueva de la version 3.1.5.8.0U');
   assert.ok(sw.includes('SKIP_WAITING'), 'service worker aplica la actualizacion');
   assert.ok(publica.includes('tocar no marca azul') && publica.includes('button,button *,[data-act],[data-act] *'), 'menus sin marca azul al tocar');
   assert.ok(publica.includes('body:not(.dark):not(.alto-contraste) .menu-lista'), 'tema claro claro en menus');
@@ -121,8 +121,8 @@ async function main() {
   try {
     let r = await pedir(puerto, 'GET', '/api/version');
     assert.strictEqual(r.status, 200);
-    assert.strictEqual(r.json.version, '3.1.5.8.0D');
-    assert.strictEqual(r.json.backend, '3.1.5.8.0D');
+    assert.strictEqual(r.json.version, '3.1.5.8.0U');
+    assert.strictEqual(r.json.backend, '3.1.5.8.0U');
     assert.ok(String(r.headers['cache-control']).includes('no-store'));
 
     r = await pedir(puerto, 'GET', '/api/anuncios');

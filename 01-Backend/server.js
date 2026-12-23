@@ -33,6 +33,7 @@ const { execFile } = require('child_process');
 const RAIZ = path.join(__dirname, '..');
 const RUTA_PUBLICA = path.join(RAIZ, '02-Frontend', '01-Publica', 'index.html');
 const RUTA_PRIVADA = path.join(RAIZ, '02-Frontend', '02-Privada', 'index.html');
+const RUTA_CLIENTE = path.join(RAIZ, '02-Frontend', '04-Cliente', 'index.html');
 const LIMITE_CUERPO = 25 * 1024 * 1024;
 const COLECCIONES_SINGLETON = new Set([
   'nexgile_settings', 'nexgile_profile', 'nexgile_payment_method', 'nexgile_notify_config'
@@ -43,7 +44,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '3.1.5.8.0D';
+const VERSION = '3.1.5.8.0U';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -130,7 +131,8 @@ function parseFotoDataUrl(datos) { return parseArchivoDataUrl(datos); }
 function mimeSeguro(mime) { return MIMES_ARCHIVO.has(mime) ? mime : 'image/jpeg'; }
 function idArchivo(env, propietarioId, clave, buffer) {
   const e = env || {};
-  const secreto = String(e.VIGIA_FOTO_SECRET || e.ADMIN_SESSION_SECRET || e.ADMIN_API_KEY || 'vigia-fotos');
+  const secreto = String(e.VIGIA_FOTO_SECRET || e.ADMIN_SESSION_SECRET || e.ADMIN_API_KEY ||
+    e.ADMIN_PASSWORD || hash(String(e.DATABASE_URL || '') + String(e.SUPABASE_URL || '')));
   const huella = buffer ? hash(buffer.toString('base64')) : '';
   return 'f' + crypto.createHmac('sha256', secreto)
     .update(String(propietarioId) + ':' + String(clave || '') + ':' + huella).digest('hex').slice(0, 36);
@@ -644,7 +646,7 @@ class AlmacenArchivo {
   constructor(ruta) {
     this.ruta = ruta;
     this.tipo = 'archivo-local';
-    this.datos = { estados: {}, acciones: [], records: {}, fotos: {}, enlaces: {}, historialEstados: [] };
+    this.datos = { estados: {}, acciones: [], records: {}, fotos: {}, enlaces: {}, presencias: {}, historialEstados: [] };
     this.guardadoPendiente = null;
     this.cola = Promise.resolve();
   }
@@ -655,6 +657,7 @@ class AlmacenArchivo {
       if (esObjeto(parsed)) this.datos = Object.assign(this.datos, parsed);
       if (!esObjeto(this.datos.fotos)) this.datos.fotos = {};
       if (!esObjeto(this.datos.enlaces)) this.datos.enlaces = {};
+      if (!esObjeto(this.datos.presencias)) this.datos.presencias = {};
       if (!esObjeto(this.datos.records)) this.datos.records = {};
       if (!esObjeto(this.datos.estados)) this.datos.estados = {};
       if (!Array.isArray(this.datos.acciones)) this.datos.acciones = [];
@@ -762,6 +765,36 @@ class AlmacenArchivo {
     const e = this.datos.enlaces[id];
     if (e) { e.ultimoUso = ahora(); this.guardar(); }
   }
+  /* Presencia del portal del cliente: quien esta viendo su enlace ahora.
+     Solo lectura: nunca toca el estado de la obra. Se limpia a los 7 dias. */
+  async putPresencia(presencia) {
+    return this.enSerie(() => {
+      if (!esObjeto(this.datos.presencias)) this.datos.presencias = {};
+      const previa = this.datos.presencias[presencia.id];
+      this.datos.presencias[presencia.id] = Object.assign({}, previa || {}, presencia, {
+        creadoEn: (previa && previa.creadoEn) || presencia.creadoEn || ahora(),
+        ultimoLatido: ahora()
+      });
+      const limite = Date.now() - 7 * 86400000;
+      for (const [id, x] of Object.entries(this.datos.presencias)) {
+        if (new Date(x.ultimoLatido || x.creadoEn).getTime() < limite) {
+          delete this.datos.presencias[id];
+        }
+      }
+      this.guardar();
+      return this.datos.presencias[presencia.id];
+    });
+  }
+  async listEnlacesTodos() {
+    return Object.values(this.datos.enlaces || {});
+  }
+  async listPresencias(filtro) {
+    const f = filtro || {};
+    return Object.values(this.datos.presencias || {})
+      .filter((x) => !f.usuarioId || x.usuarioId === f.usuarioId)
+      .sort((a, b) => String(b.ultimoLatido).localeCompare(String(a.ultimoLatido)))
+      .slice(0, f.limite || 500);
+  }
   async putEstado(usuario, estado, versionEsperada) {
     return this.enSerie(() => {
       const actual = this.datos.estados[usuario.id];
@@ -793,6 +826,10 @@ class AlmacenArchivo {
   }
   async addAccion(usuario, accion) {
     return this.enSerie(() => {
+      /* Idempotente: un reintento de la cola offline no duplica. */
+      const eventId = accion && accion.eventId ? String(accion.eventId) : '';
+      if (eventId && this.datos.acciones.some((a) => a.usuarioId === usuario.id &&
+          a.accion && String(a.accion.eventId || '') === eventId)) return;
       this.datos.acciones.push({ usuarioId: usuario.id, email: usuario.email || '', accion, creadoEn: ahora() });
       if (this.datos.acciones.length > 5000) this.datos.acciones = this.datos.acciones.slice(-5000);
       this.guardar();
@@ -1032,6 +1069,7 @@ class AlmacenPostgres {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         PRIMARY KEY (collection, id)
       );
+      CREATE INDEX IF NOT EXISTS vigia_acciones_evento_idx ON vigia_acciones (usuario_id, (accion->>'eventId'));
       CREATE INDEX IF NOT EXISTS nexgile_records_collection_idx ON nexgile_records (collection);
       CREATE INDEX IF NOT EXISTS nexgile_records_usuario_idx
         ON nexgile_records (collection, (value -> 'vigia' ->> 'usuarioId'));
@@ -1058,6 +1096,30 @@ class AlmacenPostgres {
         ultimo_uso TIMESTAMPTZ
       );
       CREATE INDEX IF NOT EXISTS vigia_enlaces_usuario_idx ON vigia_enlaces (usuario_id, obra_id);
+      ALTER TABLE vigia_enlaces ADD COLUMN IF NOT EXISTS nombre_cliente TEXT NOT NULL DEFAULT '';
+      ALTER TABLE vigia_enlaces ADD COLUMN IF NOT EXISTS slug TEXT NOT NULL DEFAULT '';
+      CREATE TABLE IF NOT EXISTS vigia_presencias (
+        id TEXT PRIMARY KEY,
+        enlace_id TEXT NOT NULL DEFAULT '',
+        usuario_id TEXT NOT NULL,
+        obra_id TEXT NOT NULL DEFAULT '',
+        sesion_id TEXT NOT NULL DEFAULT '',
+        estado TEXT NOT NULL DEFAULT 'activo',
+        dueno_slug TEXT NOT NULL DEFAULT '',
+        ruta TEXT NOT NULL DEFAULT '',
+        idioma TEXT NOT NULL DEFAULT '',
+        plataforma TEXT NOT NULL DEFAULT '',
+        pantalla TEXT NOT NULL DEFAULT '',
+        zona_horaria TEXT NOT NULL DEFAULT '',
+        ip_hash TEXT NOT NULL DEFAULT '',
+        user_agent TEXT NOT NULL DEFAULT '',
+        creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+        ultimo_latido TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS vigia_presencias_usuario_idx
+        ON vigia_presencias (usuario_id, ultimo_latido DESC);
+      CREATE INDEX IF NOT EXISTS vigia_presencias_latido_idx
+        ON vigia_presencias (ultimo_latido DESC);
       CREATE INDEX IF NOT EXISTS vigia_acciones_usuario_idx ON vigia_acciones (usuario_id, creado_en DESC);
       CREATE INDEX IF NOT EXISTS vigia_fotos_obra_idx ON vigia_fotos (usuario_id, obra_id);
       CREATE INDEX IF NOT EXISTS vigia_estados_actualizado_idx ON vigia_estados (actualizado_en DESC);
@@ -1066,6 +1128,7 @@ class AlmacenPostgres {
       ALTER TABLE vigia_acciones ENABLE ROW LEVEL SECURITY;
       ALTER TABLE vigia_fotos ENABLE ROW LEVEL SECURITY;
       ALTER TABLE vigia_enlaces ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE vigia_presencias ENABLE ROW LEVEL SECURITY;
       ALTER TABLE nexgile_records ENABLE ROW LEVEL SECURITY;
       `);
     } catch (e) {
@@ -1092,14 +1155,17 @@ class AlmacenPostgres {
   filaEnlace(f) {
     return f ? {
       id: f.id, tokenHash: f.token_hash, usuarioId: f.usuario_id, obraId: f.obra_id,
-      creadoEn: f.creado_en, expiraEn: f.expira_en, revocado: !!f.revocado, ultimoUso: f.ultimo_uso
+      creadoEn: f.creado_en, expiraEn: f.expira_en, revocado: !!f.revocado, ultimoUso: f.ultimo_uso,
+      nombreCliente: f.nombre_cliente || '', slug: f.slug || ''
     } : null;
   }
   async putEnlace(enlace) {
     await this.pool.query(
-      `INSERT INTO vigia_enlaces (id, token_hash, usuario_id, obra_id, expira_en)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [enlace.id, enlace.tokenHash, enlace.usuarioId, enlace.obraId, enlace.expiraEn]
+      `INSERT INTO vigia_enlaces
+         (id, token_hash, usuario_id, obra_id, expira_en, nombre_cliente, slug)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [enlace.id, enlace.tokenHash, enlace.usuarioId, enlace.obraId, enlace.expiraEn,
+       enlace.nombreCliente || '', enlace.slug || '']
     );
     return enlace;
   }
@@ -1124,6 +1190,54 @@ class AlmacenPostgres {
   async tocarEnlace(id) {
     await this.pool.query('UPDATE vigia_enlaces SET ultimo_uso = now() WHERE id = $1', [id])
       .catch(() => {});
+  }
+  filaPresencia(f) {
+    return f ? {
+      id: f.id, enlaceId: f.enlace_id, usuarioId: f.usuario_id, obraId: f.obra_id,
+      sesionId: f.sesion_id, estado: f.estado, duenoSlug: f.dueno_slug, ruta: f.ruta,
+      idioma: f.idioma, plataforma: f.plataforma, pantalla: f.pantalla,
+      zonaHoraria: f.zona_horaria, ipHash: f.ip_hash, userAgent: f.user_agent,
+      creadoEn: f.creado_en, ultimoLatido: f.ultimo_latido
+    } : null;
+  }
+  async putPresencia(presencia) {
+    const r = await this.pool.query(
+      `INSERT INTO vigia_presencias
+         (id, enlace_id, usuario_id, obra_id, sesion_id, estado, dueno_slug, ruta,
+          idioma, plataforma, pantalla, zona_horaria, ip_hash, user_agent, ultimo_latido)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14, now())
+       ON CONFLICT (id) DO UPDATE SET
+         enlace_id = EXCLUDED.enlace_id, usuario_id = EXCLUDED.usuario_id,
+         obra_id = EXCLUDED.obra_id, sesion_id = EXCLUDED.sesion_id,
+         estado = EXCLUDED.estado, dueno_slug = EXCLUDED.dueno_slug,
+         ruta = EXCLUDED.ruta, idioma = EXCLUDED.idioma,
+         plataforma = EXCLUDED.plataforma, pantalla = EXCLUDED.pantalla,
+         zona_horaria = EXCLUDED.zona_horaria, ip_hash = EXCLUDED.ip_hash,
+         user_agent = EXCLUDED.user_agent, ultimo_latido = now()
+       RETURNING *`,
+      [presencia.id, presencia.enlaceId || '', presencia.usuarioId,
+       presencia.obraId || '', presencia.sesionId || '', presencia.estado || 'activo',
+       presencia.duenoSlug || '', presencia.ruta || '', presencia.idioma || '',
+       presencia.plataforma || '', presencia.pantalla || '',
+       presencia.zonaHoraria || '', presencia.ipHash || '', presencia.userAgent || '']
+    );
+    await this.pool.query(
+      "DELETE FROM vigia_presencias WHERE ultimo_latido < now() - interval '7 days'")
+      .catch(() => {});
+    return this.filaPresencia(r.rows[0]);
+  }
+  async listEnlacesTodos() {
+    const r = await this.pool.query('SELECT * FROM vigia_enlaces');
+    return r.rows.map((fila) => this.filaEnlace(fila));
+  }
+  async listPresencias(filtro) {
+    const f = filtro || {};
+    const r = await this.pool.query(
+      `SELECT * FROM vigia_presencias
+        WHERE ($1 = '' OR usuario_id = $1)
+        ORDER BY ultimo_latido DESC LIMIT $2`,
+      [f.usuarioId || '', f.limite || 500]);
+    return r.rows.map((fila) => this.filaPresencia(fila));
   }
   async putEstado(usuario, estado, versionEsperada) {
     const cliente = await this.pool.connect();
@@ -1251,6 +1365,17 @@ class AlmacenPostgres {
     } finally { cliente.release(); }
   }
   async addAccion(usuario, accion) {
+    const eventId = accion && accion.eventId ? String(accion.eventId) : '';
+    if (eventId) {
+      await this.pool.query(
+        `INSERT INTO vigia_acciones (usuario_id, email, accion)
+         SELECT $1, $2, $3::jsonb
+         WHERE NOT EXISTS (SELECT 1 FROM vigia_acciones
+           WHERE usuario_id = $1 AND accion->>'eventId' = $4)`,
+        [usuario.id, usuario.email || '', JSON.stringify(accion), eventId]
+      );
+      return;
+    }
     await this.pool.query(
       'INSERT INTO vigia_acciones (usuario_id, email, accion) VALUES ($1, $2, $3::jsonb)',
       [usuario.id, usuario.email || '', JSON.stringify(accion)]
@@ -1398,19 +1523,40 @@ function proyectoDesdeObra(usuario, obra, entradas, clienteId) {
   const fotos = Array.isArray(obra.fotos) ? obra.fotos : [];
   const evidencias = Array.isArray(obra.evidencias) ? obra.evidencias : [];
   const criticas = entradas.filter((e) => e && e.obra === obra.id && /cr[ií]tica/i.test(String(e.estado || ''))).length;
+  const listaObra = (clave) => (Array.isArray(obra[clave]) ? obra[clave].filter(esObjeto) : []);
+  const partidas = listaObra('presupuesto');
+  const gastosPartidas = partidas.reduce((todos, partida) =>
+    todos.concat(Array.isArray(partida.gastos) ? partida.gastos.filter(esObjeto) : []), []);
+  const presupuestoPartidas = partidas.reduce((total, partida) => total + Math.max(0, numero(partida.presupuesto, 0)), 0);
+  const gastosTotal = gastosPartidas.reduce((total, gasto) => total + Math.max(0, numero(gasto.monto, 0)), 0);
+  const valuaciones = listaObra('valuaciones');
+  const valuacionesTotal = valuaciones.reduce((total, v) => total + Math.max(0, numero(v.monto, 0)), 0);
+  const subcontratistas = listaObra('subcontratistas');
+  const subcontratosTotal = subcontratistas.reduce((total, x) => total + Math.max(0, numero(x.contrato, 0)), 0);
+  const subcontratosPagado = subcontratistas.reduce((total, x) => total +
+    (Array.isArray(x.pagos) ? x.pagos.filter(esObjeto) : [])
+      .reduce((suma, pago) => suma + Math.max(0, numero(pago.monto, 0)), 0), 0);
+  const clima = listaObra('clima');
+  const climaHoras = clima.reduce((total, x) => total + Math.max(0, numero(x.horas, 0)), 0);
+  const personasPrevistas = obra.personasPrevistas === '' || obra.personasPrevistas == null
+    ? null : Math.max(0, Math.round(numero(obra.personasPrevistas, 0)));
+  const docsObra = ['evidencias', 'fotos', 'seguridad', 'notas', 'incidencias',
+    'planos', 'visitas', 'ensayos', 'asistencia', 'vencimientos', 'clima',
+    'valuaciones', 'subcontratistas', 'equipos', 'herramientas', 'almacen']
+    .reduce((total, clave) => total + listaObra(clave).length, 0) + partidas.length + gastosPartidas.length;
   const proyecto = {
     id: idCorto('P', usuario.id + ':' + obra.id),
     name: texto(obra.name, 160) || 'Obra sin nombre',
     client: texto(usuario.nombre || usuario.email, 160),
     clientId: clienteId,
-    budget: parseMonto(obra.monto),
-    spent: 0,
+    budget: parseMonto(obra.monto) || presupuestoPartidas,
+    spent: gastosTotal,
     progress: Math.max(0, Math.min(100, numero(obra.avance, 0))),
     phase: texto(obra.sub, 120) || 'Obra',
     region: texto(obra.zone, 120),
     status: ESTADO_A_STATUS[obra.estado] || 'on-track',
     manager: texto(obra.resp, 160),
-    team: 1,
+    team: personasPrevistas > 0 ? personasPrevistas : 1,
     start: texto(obra.cronoInicio, 10),
     deadline: texto(obra.cronoEntrega, 10),
     penaltyType: (obra.penalidadTipo === 'monto' || obra.penalidadTipo === 'porcentaje') ? obra.penalidadTipo : '',
@@ -1421,13 +1567,22 @@ function proyectoDesdeObra(usuario, obra, entradas, clienteId) {
     photoNote: fotos.length ? texto(fotos[0].name, 160) : '',
     carbon: 0,
     risks: criticas,
-    docs: evidencias.length + fotos.length,
+    docs: docsObra,
     vigia: {
       usuarioId: usuario.id,
       email: usuario.email || '',
       obraId: String(obra.id),
       code: texto(obra.code, 40),
       coords: texto(obra.coords, 80),
+      personasPrevistas,
+      notaPersonal: texto(obra.notaPersonal, 300),
+      presupuestoPartidas: partidas.length,
+      presupuestoTotal: presupuestoPartidas,
+      gastosTotal,
+      valuacionesTotal,
+      subcontratosTotal,
+      subcontratosPagado,
+      climaHoras,
       fotos: fotos.map((f) => ({ id: String(f.id || ''), name: texto(f.name, 160), fecha: texto(f.fecha, 40), gps: f.gps || null }))
     }
   };
@@ -1510,10 +1665,13 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
     if (previo && esObjeto(previo.value)) {
       // Lo que el administrador ajusto en la privada no se pisa con cada sync:
       // gastado, fecha limite, equipo y fase editada se conservan.
-      proyecto.spent = numero(previo.value.spent, 0);
+      if (!proyecto.vigia.presupuestoPartidas && !proyecto.vigia.gastosTotal) {
+        proyecto.spent = numero(previo.value.spent, 0);
+      }
+      if (!proyecto.budget) proyecto.budget = numero(previo.value.budget, 0);
       if (!proyecto.deadline) proyecto.deadline = texto(previo.value.deadline, 20);
       if (!proyecto.start) proyecto.start = texto(previo.value.start, 20);
-      proyecto.team = numero(previo.value.team, 1) || 1;
+      if (proyecto.vigia.personasPrevistas == null) proyecto.team = numero(previo.value.team, 1) || 1;
       if (previo.value.phase && previo.value.phase !== 'Obra' && !obra.sub) proyecto.phase = previo.value.phase;
     }
     await guardarSiCambio('nexgile_projects', proyecto.id, proyecto, previo && previo.value);
@@ -1592,7 +1750,7 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
       });
     });
     (Array.isArray(obra.notas) ? obra.notas : []).forEach((x) => {
-      if (!esObjeto(x)) return;
+      if (!esObjeto(x) || String(x.id || '').startsWith('adm-')) return;
       documentos.push({
         semilla: 'nota:' + (x.id || x.texto || ''), itemId: texto(x.id, 80),
         name: texto(x.texto, 200) || 'Nota', type: 'Nota', status: 'Pendiente',
@@ -1700,15 +1858,92 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
     ];
     controles.forEach(([clave, tipo, describir]) => {
       (Array.isArray(obra[clave]) ? obra[clave] : []).forEach((x) => {
-        if (!esObjeto(x)) return;
+        if (!esObjeto(x) || String(x.id || '').startsWith('adm-')) return;
         const detalle = describir(x);
         if (!detalle) return;
         documentos.push({
           semilla: clave + ':' + (x.id || detalle), itemId: texto(x.id, 80),
           name: texto(detalle, 200), type: tipo,
           status: texto(x.estado || x.severidad, 60) || 'Recibido',
-          date: texto(x.fecha, 20).slice(0, 10) || hoy, notes: texto(detalle, 1000)
+          date: texto(x.fecha, 20).slice(0, 10) || hoy, notes: texto(detalle, 1000),
+          nombreBase: texto(x.nombre || x.material, 200), material: texto(x.material, 200),
+          cant: numero(x.cant, 0), unidad: texto(x.unidad, 40), minimo: numero(x.minimo, 0),
+          rol: texto(x.rol, 120), turno: texto(x.turno, 80)
         });
+      });
+    });
+    const dineroSync = (valor) => 'RD$ ' + numero(valor, 0)
+      .toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    (Array.isArray(obra.presupuesto) ? obra.presupuesto : []).forEach((partida) => {
+      if (!esObjeto(partida) || String(partida.id || '').startsWith('adm-')) return;
+      const gastos = Array.isArray(partida.gastos) ? partida.gastos.filter(esObjeto) : [];
+      const totalPartida = Math.max(0, numero(partida.presupuesto, 0));
+      const gastadoPartida = gastos.reduce((total, gasto) => total + Math.max(0, numero(gasto.monto, 0)), 0);
+      const pctPartida = totalPartida > 0 ? gastadoPartida / totalPartida * 100 : 0;
+      const estadoPartida = totalPartida <= 0 ? 'Sin presupuesto'
+        : pctPartida > 100 ? 'Excedido' : pctPartida >= 90 ? 'Cerca del límite' : 'En orden';
+      documentos.push({
+        semilla: 'presupuesto:' + (partida.id || partida.nombre || ''),
+        itemId: texto(partida.id, 80),
+        name: texto(partida.nombre, 200) || 'Partida', type: 'Presupuesto',
+        status: estadoPartida, date: hoy,
+        notes: texto('Presupuesto ' + dineroSync(totalPartida) + ' · Gastado ' +
+          dineroSync(gastadoPartida) + ' · Restante ' + dineroSync(totalPartida - gastadoPartida), 1000),
+        nombreBase: texto(partida.nombre, 200), presupuesto: totalPartida, gastado: gastadoPartida
+      });
+      gastos.forEach((gasto) => {
+        if (String(gasto.id || '').startsWith('adm-')) return;
+        documentos.push({
+          semilla: 'gasto:' + (gasto.id || (partida.id + ':' + gasto.concepto + ':' + gasto.monto)),
+          itemId: texto(gasto.id, 80),
+          name: texto(gasto.concepto, 200) || 'Gasto', type: 'Gasto', status: 'Registrado',
+          date: texto(gasto.fecha, 20).slice(0, 10) || hoy,
+          notes: texto('Partida: ' + texto(partida.nombre, 160) + ' · Monto: ' + dineroSync(gasto.monto), 1000),
+          concepto: texto(gasto.concepto, 200), monto: Math.max(0, numero(gasto.monto, 0)),
+          partidaId: texto(partida.id, 80), partidaNombre: texto(partida.nombre, 200)
+        });
+      });
+    });
+    (Array.isArray(obra.valuaciones) ? obra.valuaciones : []).forEach((x) => {
+      if (!esObjeto(x) || String(x.id || '').startsWith('adm-')) return;
+      documentos.push({
+        semilla: 'valuacion:' + (x.id || x.numero || ''), itemId: texto(x.id, 80),
+        name: texto('Valuación ' + texto(x.numero, 60) + (x.periodo ? ' · ' + texto(x.periodo, 80) : ''), 200),
+        type: 'Valuación', status: 'Registrada',
+        date: texto(x.fecha, 20).slice(0, 10) || hoy,
+        notes: texto('Avance ' + numero(x.avanceAnterior, 0) + '% a ' + numero(x.avanceAprobado, 0) +
+          '% · A cobrar ' + dineroSync(x.monto) + ' · Contrato ' + dineroSync(x.montoContrato) +
+          (x.aprobadoPor ? ' · Aprobó ' + texto(x.aprobadoPor, 120) : ''), 1000),
+        numero: texto(x.numero, 80), periodo: texto(x.periodo, 120),
+        montoContrato: Math.max(0, numero(x.montoContrato, 0)),
+        avanceAnterior: numero(x.avanceAnterior, 0), avanceAprobado: numero(x.avanceAprobado, 0),
+        monto: Math.max(0, numero(x.monto, 0)), aprobadoPor: texto(x.aprobadoPor, 160)
+      });
+    });
+    (Array.isArray(obra.subcontratistas) ? obra.subcontratistas : []).forEach((x) => {
+      if (!esObjeto(x) || String(x.id || '').startsWith('adm-')) return;
+      const pagos = Array.isArray(x.pagos) ? x.pagos.filter(esObjeto) : [];
+      const contrato = Math.max(0, numero(x.contrato, 0));
+      const pagado = pagos.reduce((total, pago) => total + Math.max(0, numero(pago.monto, 0)), 0);
+      documentos.push({
+        semilla: 'subcontratista:' + (x.id || x.nombre || ''), itemId: texto(x.id, 80),
+        name: texto(x.nombre, 200) || 'Subcontratista', type: 'Subcontratista',
+        status: contrato > 0 && pagado >= contrato ? 'Pagado' : 'Activo', date: hoy,
+        notes: texto([texto(x.alcance, 300), 'Contrato ' + dineroSync(contrato),
+          'Pagado ' + dineroSync(pagado), 'Saldo ' + dineroSync(contrato - pagado)]
+          .filter(Boolean).join(' · '), 1000),
+        nombreBase: texto(x.nombre, 200), alcance: texto(x.alcance, 500),
+        contrato, pagado, saldo: contrato - pagado, monto: contrato
+      });
+    });
+    (Array.isArray(obra.clima) ? obra.clima : []).forEach((x) => {
+      if (!esObjeto(x) || String(x.id || '').startsWith('adm-')) return;
+      documentos.push({
+        semilla: 'clima:' + (x.id || (x.fecha + ':' + x.condicion)), itemId: texto(x.id, 80),
+        name: texto(x.condicion, 200) || 'Clima', type: 'Clima', status: 'Registrado',
+        date: texto(x.fecha, 20).slice(0, 10) || hoy,
+        notes: texto(numero(x.horas, 0) + ' horas perdidas' + (x.nota ? ' · ' + texto(x.nota, 500) : ''), 1000),
+        condicion: texto(x.condicion, 120), horas: numero(x.horas, 0), nota: texto(x.nota, 500)
       });
     });
     documentos.forEach((doc) => {
@@ -1722,7 +1957,7 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
         id: docId, name: doc.name, project: proyecto.id, type: doc.type,
         size: doc.size || '—', formato: doc.formato || '', src: doc.src || '',
         by: texto(usuario.email || usuario.nombre, 200),
-        status: (previoDoc && previoDoc.value && ['Nota','Foto','Equipo','Herramienta','Almacén'].includes(doc.type) && previoDoc.value.status) ? previoDoc.value.status : doc.status,
+        status: (previoDoc && previoDoc.value && ['Nota','Foto','Equipo','Herramienta','Almacén','Plano','Visita','Ensayo','Asistencia','Vencimiento'].includes(doc.type) && previoDoc.value.status) ? previoDoc.value.status : doc.status,
         date: doc.date, notes: doc.notes, isPublic: true,
         archivoId: doc.archivoId || doc.fotoId || '', fotoId: doc.fotoId || doc.archivoId || '',
         bytes: doc.bytes || 0, mime: doc.mime || '', archivoNombre: doc.archivoNombre || '',
@@ -1734,6 +1969,18 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
         cierre: doc.cierre || null,
         tipoSeguridad: doc.tipoSeguridad || '', calle: doc.calle || '',
         descripcionSeguridad: doc.descripcionSeguridad || '',
+        nombreBase: doc.nombreBase || '', material: doc.material || '',
+        cant: doc.cant || 0, unidad: doc.unidad || '', minimo: doc.minimo || 0,
+        rol: doc.rol || '', turno: doc.turno || '',
+        presupuesto: doc.presupuesto || 0, gastado: doc.gastado || 0,
+        concepto: doc.concepto || '', monto: doc.monto || 0,
+        partidaId: doc.partidaId || '', partidaNombre: doc.partidaNombre || '',
+        numero: doc.numero || '', periodo: doc.periodo || '',
+        montoContrato: doc.montoContrato || 0,
+        avanceAnterior: doc.avanceAnterior || 0, avanceAprobado: doc.avanceAprobado || 0,
+        aprobadoPor: doc.aprobadoPor || '', alcance: doc.alcance || '',
+        contrato: doc.contrato || 0, pagado: doc.pagado || 0, saldo: doc.saldo || 0,
+        condicion: doc.condicion || '', horas: doc.horas || 0, nota: doc.nota || '',
         vigia: { usuarioId: usuario.id, obraId: String(obra.id), itemId: doc.itemId || '' }
       }, previoDoc && previoDoc.value);
     });
@@ -1813,7 +2060,10 @@ async function sincronizarPrivadaAPublica(almacen, coleccion, accion, registroPr
       if (accion === 'delete') { obra.archivada = true; obra.eliminadaAdmin = true; return true; }
       if (valor.name) obra.name = texto(valor.name, 160);
       if (valor.progress != null) obra.avance = Math.max(0, Math.min(100, numero(valor.progress, obra.avance || 0)));
-      if (valor.budget != null && numero(valor.budget, 0) > 0) obra.monto = String(numero(valor.budget, 0));
+      if (valor.budget != null && numero(valor.budget, 0) > 0 &&
+          numero(valor.budget, 0) !== numero(valor.vigia && valor.vigia.presupuestoTotal, -1)) {
+        obra.monto = String(numero(valor.budget, 0));
+      }
       if (valor.manager != null) obra.resp = texto(valor.manager, 160);
       if (valor.region) obra.zone = texto(valor.region, 160);
       if (valor.status && STATUS_A_ESTADO[valor.status]) obra.estado = STATUS_A_ESTADO[valor.status];
@@ -1848,19 +2098,34 @@ async function sincronizarPrivadaAPublica(almacen, coleccion, accion, registroPr
       const obra = (estado.obras || []).find((o) => String(o.id) === String(referencia.obraId));
       if (!obra) return false;
       const itemId = valorFinal.vigia && valorFinal.vigia.itemId ? String(valorFinal.vigia.itemId) : '';
-      const listas = ['evidencias', 'seguridad', 'notas', 'incidencias', 'fotos'];
+      const listas = ['evidencias', 'seguridad', 'notas', 'incidencias', 'fotos',
+        'equipos', 'herramientas', 'almacen', 'planos', 'visitas', 'ensayos',
+        'asistencia', 'vencimientos', 'presupuesto', 'valuaciones',
+        'subcontratistas', 'clima'];
       let listaNombre = null, indice = -1;
       for (const nombre of listas) {
         if (!Array.isArray(obra[nombre])) continue;
         indice = obra[nombre].findIndex((x) => x && (String(x.id) === idAdm || (itemId && String(x.id) === itemId)));
         if (indice >= 0) { listaNombre = nombre; break; }
       }
+      let partidaGasto = null, indiceGasto = -1;
+      if (!listaNombre && Array.isArray(obra.presupuesto)) {
+        for (const partida of obra.presupuesto) {
+          if (!esObjeto(partida) || !Array.isArray(partida.gastos)) continue;
+          indiceGasto = partida.gastos.findIndex((x) => x &&
+            (String(x.id) === idAdm || (itemId && String(x.id) === itemId)));
+          if (indiceGasto >= 0) { partidaGasto = partida; break; }
+        }
+      }
       if (accion === 'delete') {
+        if (partidaGasto) { partidaGasto.gastos.splice(indiceGasto, 1); return true; }
         if (!listaNombre) return false;
         obra[listaNombre].splice(indice, 1);
         return true;
       }
-      const textoDoc = texto([valorFinal.name, valorFinal.notes].filter(Boolean).join(' — '), 1000);
+      const textoDoc = texto(valorFinal.notes && valorFinal.notes !== valorFinal.name
+        ? valorFinal.notes + ' — ' + (valorFinal.name || '')
+        : (valorFinal.notes || valorFinal.name || ''), 1000);
       const srcDoc = srcArchivoValida(valorFinal.src);
       const adjuntoDoc = srcDoc ? {
         nombre: texto(valorFinal.archivoNombre || valorFinal.name, 200) || 'Adjunto',
@@ -1872,8 +2137,16 @@ async function sincronizarPrivadaAPublica(almacen, coleccion, accion, registroPr
         formato: texto(valorFinal.formato, 20).toUpperCase() || formatoDesdeSrc(srcDoc, valorFinal.name),
         mime: texto(valorFinal.mime, 80)
       } : null;
+      if (partidaGasto) {
+        const gasto = partidaGasto.gastos[indiceGasto];
+        if (valorFinal.concepto || valorFinal.name) gasto.concepto = texto(valorFinal.concepto || valorFinal.name, 200);
+        if (numero(valorFinal.monto, 0) > 0) gasto.monto = numero(valorFinal.monto, 0);
+        if (valorFinal.date) gasto.fecha = texto(valorFinal.date, 20).slice(0, 10);
+        return true;
+      }
       if (listaNombre) {
         const item = obra[listaNombre][indice];
+        const esAdm = String(item.id || '').startsWith('adm-');
         if (listaNombre === 'fotos') {
           if (valorFinal.name) item.name = texto(valorFinal.name, 200);
           if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
@@ -1895,8 +2168,64 @@ async function sincronizarPrivadaAPublica(almacen, coleccion, accion, registroPr
           if (valorFinal.descripcionSeguridad) item.descripcion = texto(valorFinal.descripcionSeguridad, 1000);
           if (adjuntoDoc) item.adjunto = adjuntoDoc;
           if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
+        } else if (listaNombre === 'equipos') {
+          if (valorFinal.nombreBase) item.nombre = texto(valorFinal.nombreBase, 200);
+          else if (esAdm && valorFinal.name) item.nombre = texto(valorFinal.name, 200);
+          if (valorFinal.rol != null && valorFinal.rol !== '') item.rol = texto(valorFinal.rol, 120);
+          if (valorFinal.turno) item.turno = texto(valorFinal.turno, 80);
+          if (numero(valorFinal.cant, 0) > 0) item.cant = numero(valorFinal.cant, 0);
+          if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
+        } else if (listaNombre === 'herramientas') {
+          if (valorFinal.nombreBase) item.nombre = texto(valorFinal.nombreBase, 200);
+          else if (esAdm && valorFinal.name) item.nombre = texto(valorFinal.name, 200);
+          if (numero(valorFinal.cant, 0) > 0) item.cant = numero(valorFinal.cant, 0);
+          item.estado = texto(valorFinal.status, 60) || item.estado || 'Buena';
+          if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
+        } else if (listaNombre === 'almacen') {
+          if (valorFinal.material) item.material = texto(valorFinal.material, 200);
+          else if (esAdm && valorFinal.name) item.material = texto(valorFinal.name, 200);
+          if (valorFinal.cant != null && valorFinal.cant !== '') item.cant = numero(valorFinal.cant, 0);
+          if (valorFinal.unidad) item.unidad = texto(valorFinal.unidad, 40);
+          if (valorFinal.minimo != null && valorFinal.minimo !== '') item.minimo = numero(valorFinal.minimo, 0);
+          if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
+        } else if (listaNombre === 'presupuesto') {
+          if (valorFinal.nombreBase) item.nombre = texto(valorFinal.nombreBase, 200);
+          else if (esAdm && valorFinal.name) item.nombre = texto(valorFinal.name, 200);
+          const montoPartida = numero(valorFinal.presupuesto || valorFinal.monto, 0);
+          if (montoPartida > 0) item.presupuesto = montoPartida;
+          if (!Array.isArray(item.gastos)) item.gastos = [];
+        } else if (listaNombre === 'valuaciones') {
+          if (valorFinal.numero) item.numero = texto(valorFinal.numero, 80);
+          if (valorFinal.periodo) item.periodo = texto(valorFinal.periodo, 120);
+          if (numero(valorFinal.montoContrato, 0) > 0) item.montoContrato = numero(valorFinal.montoContrato, 0);
+          if (valorFinal.avanceAnterior != null && valorFinal.avanceAnterior !== '') item.avanceAnterior = numero(valorFinal.avanceAnterior, 0);
+          if (valorFinal.avanceAprobado != null && valorFinal.avanceAprobado !== '') item.avanceAprobado = numero(valorFinal.avanceAprobado, 0);
+          if (numero(valorFinal.monto, 0) > 0) item.monto = numero(valorFinal.monto, 0);
+          if (valorFinal.aprobadoPor) item.aprobadoPor = texto(valorFinal.aprobadoPor, 160);
+          if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
+        } else if (listaNombre === 'subcontratistas') {
+          if (valorFinal.nombreBase) item.nombre = texto(valorFinal.nombreBase, 200);
+          else if (esAdm && valorFinal.name) item.nombre = texto(valorFinal.name, 200);
+          if (valorFinal.alcance) item.alcance = texto(valorFinal.alcance, 500);
+          const montoContrato = numero(valorFinal.contrato || valorFinal.monto, 0);
+          if (montoContrato > 0) item.contrato = montoContrato;
+          if (!Array.isArray(item.pagos)) item.pagos = [];
+        } else if (listaNombre === 'clima') {
+          if (valorFinal.condicion) item.condicion = texto(valorFinal.condicion, 120);
+          else if (esAdm && valorFinal.name) item.condicion = texto(valorFinal.name, 120);
+          if (valorFinal.horas != null && valorFinal.horas !== '') item.horas = numero(valorFinal.horas, 0);
+          if (valorFinal.nota != null) item.nota = texto(valorFinal.nota, 500);
+          if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
+        } else if (['planos', 'visitas', 'ensayos', 'asistencia', 'vencimientos'].includes(listaNombre)) {
+          if (esAdm && valorFinal.name) item.nombre = texto(valorFinal.name, 200);
+          if (esAdm && valorFinal.notes) item.descripcion = texto(valorFinal.notes, 1000);
+          if (adjuntoDoc) item.adjunto = adjuntoDoc;
+          item.estado = texto(valorFinal.status, 60) || item.estado || 'Recibido';
+          if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
         } else {
-          if (textoDoc) item.texto = textoDoc;
+          // Evidencias y notas nacidas en la publica conservan su texto:
+          // cambiar el estado en el admin no lo duplica ni lo reescribe.
+          if (esAdm && textoDoc) item.texto = textoDoc;
           if (adjuntoDoc) item.adjunto = adjuntoDoc;
           item.estado = texto(valorFinal.status, 60) || item.estado || 'Pendiente';
           if (valorFinal.date) item.fecha = texto(valorFinal.date, 20).slice(0, 10);
@@ -1904,6 +2233,106 @@ async function sincronizarPrivadaAPublica(almacen, coleccion, accion, registroPr
         return true;
       }
       if (itemId) return false; // nacio en la publica y ya no existe alli
+      const fechaDoc = texto(valorFinal.date, 20).slice(0, 10) || ahora().slice(0, 10);
+      const tipoDoc = texto(valorFinal.type, 80);
+      const agregar = (clave, item) => {
+        if (!Array.isArray(obra[clave])) obra[clave] = [];
+        obra[clave].push(item);
+        return true;
+      };
+      if (tipoDoc === 'Nota') {
+        return agregar('notas', { id: idAdm, texto: texto(valorFinal.notes || valorFinal.name, 1000), fecha: fechaDoc });
+      }
+      if (tipoDoc === 'Incidencia') {
+        return agregar('incidencias', {
+          id: idAdm, tipo: texto(valorFinal.tipoIncidencia, 80) || 'Incidencia',
+          descripcion: texto(valorFinal.notes || valorFinal.name, 1000),
+          estado: /cerrad/i.test(String(valorFinal.status || '')) ? 'Cerrada' : 'Abierta',
+          severidad: /alta|media|baja/i.test(String(valorFinal.severidad || valorFinal.status || ''))
+            ? texto(valorFinal.severidad || valorFinal.status, 40) : 'Media',
+          fecha: fechaDoc, ubicacion: texto(valorFinal.ubicacion, 200),
+          responsable: texto(valorFinal.responsable, 160), foto: adjuntoDoc
+        });
+      }
+      if (tipoDoc === 'Equipo') {
+        return agregar('equipos', {
+          id: idAdm, nombre: texto(valorFinal.nombreBase || valorFinal.name, 200),
+          rol: texto(valorFinal.rol, 120), turno: texto(valorFinal.turno, 80) || 'Jornada completa',
+          cant: numero(valorFinal.cant, 0) || 1, fecha: fechaDoc
+        });
+      }
+      if (tipoDoc === 'Herramienta') {
+        return agregar('herramientas', {
+          id: idAdm, nombre: texto(valorFinal.nombreBase || valorFinal.name, 200),
+          cant: numero(valorFinal.cant, 0) || 1,
+          estado: texto(valorFinal.status, 60) || 'Buena', fecha: fechaDoc
+        });
+      }
+      if (tipoDoc === 'Almacén' || tipoDoc === 'Almacen') {
+        return agregar('almacen', {
+          id: idAdm, material: texto(valorFinal.material || valorFinal.name, 200),
+          cant: numero(valorFinal.cant, 0), unidad: texto(valorFinal.unidad, 40) || 'u',
+          minimo: numero(valorFinal.minimo, 0), fecha: fechaDoc
+        });
+      }
+      if (tipoDoc === 'Presupuesto') {
+        return agregar('presupuesto', {
+          id: idAdm, nombre: texto(valorFinal.nombreBase || valorFinal.name, 200),
+          presupuesto: numero(valorFinal.presupuesto || valorFinal.monto, 0), gastos: []
+        });
+      }
+      if (tipoDoc === 'Gasto') {
+        if (!Array.isArray(obra.presupuesto)) obra.presupuesto = [];
+        let partida = obra.presupuesto.find((x) => x && valorFinal.partidaId &&
+          String(x.id) === String(valorFinal.partidaId));
+        if (!partida) partida = obra.presupuesto.find((x) => x && x.nombre === 'General');
+        if (!partida) {
+          partida = { id: 'adm-general-' + String(referencia.obraId), nombre: 'General', presupuesto: 0, gastos: [] };
+          obra.presupuesto.push(partida);
+        }
+        if (!Array.isArray(partida.gastos)) partida.gastos = [];
+        partida.gastos.push({
+          id: idAdm, fecha: fechaDoc,
+          concepto: texto(valorFinal.concepto || valorFinal.name, 200),
+          monto: numero(valorFinal.monto, 0)
+        });
+        return true;
+      }
+      if (tipoDoc === 'Subcontratista') {
+        return agregar('subcontratistas', {
+          id: idAdm, nombre: texto(valorFinal.nombreBase || valorFinal.name, 200),
+          alcance: texto(valorFinal.alcance || valorFinal.notes, 500) || 'Registrado desde VIGIA ADMIN',
+          contrato: numero(valorFinal.contrato || valorFinal.monto, 0), pagos: []
+        });
+      }
+      if (tipoDoc === 'Valuación' || tipoDoc === 'Valuacion') {
+        return agregar('valuaciones', {
+          id: idAdm, numero: texto(valorFinal.numero || valorFinal.name, 80),
+          periodo: texto(valorFinal.periodo, 120) || fechaDoc,
+          montoContrato: numero(valorFinal.montoContrato || valorFinal.monto, 0),
+          avanceAnterior: numero(valorFinal.avanceAnterior, 0),
+          avanceAprobado: numero(valorFinal.avanceAprobado, 0),
+          monto: numero(valorFinal.monto, 0),
+          aprobadoPor: texto(valorFinal.aprobadoPor, 160) || 'Administrador', fecha: fechaDoc
+        });
+      }
+      if (tipoDoc === 'Clima') {
+        return agregar('clima', {
+          id: idAdm, fecha: fechaDoc,
+          condicion: texto(valorFinal.condicion || valorFinal.name, 120) || 'Otro',
+          horas: numero(valorFinal.horas, 0), nota: texto(valorFinal.nota || valorFinal.notes, 500)
+        });
+      }
+      const moduloAdmin = { Plano: 'planos', Visita: 'visitas', Ensayo: 'ensayos',
+        Asistencia: 'asistencia', Vencimiento: 'vencimientos' }[tipoDoc];
+      if (moduloAdmin) {
+        return agregar(moduloAdmin, {
+          id: idAdm, nombre: texto(valorFinal.name, 200),
+          descripcion: texto(valorFinal.notes, 1000),
+          estado: texto(valorFinal.status, 60) || 'Recibido',
+          fecha: fechaDoc, adjunto: adjuntoDoc
+        });
+      }
       if (valorFinal.type === 'Seguridad') {
         if (!Array.isArray(obra.seguridad)) obra.seguridad = [];
         obra.seguridad.push({
@@ -2036,6 +2465,11 @@ async function registrarUsuarioSupabase(env, correo, contrasena) {
         method: 'POST', timeout: 20000,
         body: {
           email: correo, password: contrasena, email_confirm: true,
+          /* Marca de origen: una cuenta creada por el registro publico
+             nunca entra como administrador por contrasena, aunque el
+             correo coincida con ADMIN_EMAILS. El admin entra por OAuth
+             verificado o por una cuenta creada fuera del registro. */
+          app_metadata: { vigia_origen: 'registro-publico' },
           user_metadata: { nombre: correo.split('@')[0] }
         }
       });
@@ -2238,8 +2672,11 @@ async function loginAdminSupabase(env, usuario, contrasena) {
   const correoRespuesta = String(
     respuesta.datos && respuesta.datos.user && respuesta.datos.user.email || ''
   ).toLowerCase();
+  const origen = respuesta.datos && respuesta.datos.user &&
+    respuesta.datos.user.app_metadata && respuesta.datos.user.app_metadata.vigia_origen;
   return respuesta.status === 200 && !!respuesta.datos &&
-    !!respuesta.datos.access_token && correoRespuesta === correo;
+    !!respuesta.datos.access_token && correoRespuesta === correo &&
+    origen !== 'registro-publico';
 }
 
 async function recuperarAdminSupabase(env, usuario) {
@@ -2256,13 +2693,14 @@ async function recuperarAdminSupabase(env, usuario) {
 }
 
 /* -------------------------------- servidor -------------------------------- */
-function leerCuerpo(req) {
+function leerCuerpo(req, limite) {
+  const tope = limite || LIMITE_CUERPO;
   return new Promise((resolve, reject) => {
     let total = 0;
     const partes = [];
     req.on('data', (c) => {
       total += c.length;
-      if (total > LIMITE_CUERPO) { reject(new ErrorHttp(413, 'El envio es demasiado grande.')); req.destroy(); return; }
+      if (total > tope) { reject(new ErrorHttp(413, 'El envio es demasiado grande.')); req.destroy(); return; }
       partes.push(c);
     });
     req.on('end', () => resolve(Buffer.concat(partes).toString('utf8')));
@@ -2270,8 +2708,8 @@ function leerCuerpo(req) {
   });
 }
 
-async function leerJson(req) {
-  const crudo = await leerCuerpo(req);
+async function leerJson(req, limite) {
+  const crudo = await leerCuerpo(req, limite);
   if (!crudo.trim()) return {};
   let datos;
   try { datos = JSON.parse(crudo); }
@@ -2364,12 +2802,13 @@ function aplicarCors(req, res, env) {
 }
 
 const cacheHtml = {};
+const cacheLeerHtml = {};
 function leerHtml(ruta) {
   const stat = fs.statSync(ruta);
-  const enCache = cacheHtml[ruta];
+  const enCache = cacheLeerHtml[ruta];
   if (enCache && enCache.mtime === stat.mtimeMs) return enCache.html;
   const html = fs.readFileSync(ruta, 'utf8');
-  cacheHtml[ruta] = { mtime: stat.mtimeMs, html };
+  cacheLeerHtml[ruta] = { mtime: stat.mtimeMs, html };
   return html;
 }
 /* Version servida de la app publica: sale del mismo VERSION_APP que ve
@@ -2404,7 +2843,7 @@ function servirHtml(req, res, ruta, transformar) {
   const stat = fs.statSync(ruta);
   const clave = ruta + (transformar ? '|privada' : '');
   let enCache = cacheHtml[clave];
-  if (!enCache || enCache.mtime !== stat.mtimeMs) {
+  if (!enCache || enCache.mtime !== stat.mtimeMs || !enCache.buffer || !enCache.gzip) {
     let html = fs.readFileSync(ruta, 'utf8');
     if (transformar) html = transformar(html);
     const buffer = Buffer.from(html, 'utf8');
@@ -2833,6 +3272,653 @@ function fechaHoraCliente(v) {
   if (isNaN(d.getTime())) return '-';
   return d.toLocaleString('es-DO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
+/* ---------------- Portal del cliente + IA viva del ecosistema ----------------
+   El cliente solo ve: su obra, fotos, bitacora, documentos y cronograma.
+   Nunca montos, presupuesto, valuaciones ni datos internos.
+   La IA viva lee esos mismos datos reales, entiende el clima en vivo
+   (Open-Meteo, como ya hace la app publica) y aclara puntos: que significa
+   cada dato, que riesgo trae y que sigue. No inventa: si un dato no esta,
+   lo dice. Solo lectura: la IA nunca modifica la obra. */
+function slugCliente(v) {
+  return texto(v, 90).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+}
+function tokenDesdeSegmento(seg) {
+  const s = texto(seg, 180);
+  return s.includes('--') ? s.split('--').pop() : s;
+}
+function enlaceVigente(e) {
+  return !!e && !e.revocado && new Date(e.expiraEn) > new Date();
+}
+function listaCliente(v) { return Array.isArray(v) ? v.filter(esObjeto) : []; }
+function campoCliente(x, nombres) {
+  for (const n of nombres) {
+    if (x && x[n] != null && String(x[n]).trim() !== '') return texto(x[n], 600);
+  }
+  return '';
+}
+function adjuntoClienteUrl(a, token) {
+  const u = typeof a === 'string' ? a : ((a && (a.url || a.datos || a.src)) || '');
+  return /^\/api\/(fotos|archivos)\/f[a-f0-9]{36}$/.test(u)
+    ? u + (token ? '?enlace=' + encodeURIComponent(token) : '') : '';
+}
+function esPdfCliente(a) {
+  const nombre = campoCliente(a, ['nombre', 'titulo', 'name']);
+  const mime = campoCliente(a, ['mime', 'tipo']);
+  return /\.pdf$/i.test(nombre) || /pdf/i.test(mime);
+}
+function perfilDueno(estado) {
+  const cuenta = esObjeto(estado && estado.cuenta) ? estado.cuenta : {};
+  const ajustes = esObjeto(cuenta.ajustes) ? cuenta.ajustes : {};
+  const usuario = esObjeto(ajustes.usuario) ? ajustes.usuario : {};
+  return {
+    nombre: texto(usuario.nombre, 120), cargo: texto(usuario.cargo, 80),
+    empresa: texto(usuario.empresa, 120), telefono: texto(usuario.telefono, 40),
+    tipoIa: texto(ajustes.tipoIa || 'completa', 30)
+  };
+}
+function movimientosCliente(estado, obra) {
+  const entradas = listaCliente(estado && estado.entradas)
+    .filter((e) => String(e.obra) === String(obra.id));
+  const movs = [];
+  const agregar = (lista, tipo, icono, textoDe) => {
+    listaCliente(lista).forEach((x) => movs.push({
+      titulo: tipo, descripcion: textoDe(x), fecha: campoCliente(x, ['fecha', 'creadoEn']),
+      icono
+    }));
+  };
+  entradas.forEach((e) => movs.push({
+    titulo: campoCliente(e, ['tipo', 'clase']) || 'Bitácora',
+    descripcion: campoCliente(e, ['act', 'detalle', 'texto']),
+    fecha: campoCliente(e, ['fecha']), icono: '✓'
+  }));
+  agregar(obra.fotos, 'Fotografía compartida', '▧',
+    (f) => campoCliente(f, ['descripcion', 'nombre', 'ubicacion']));
+  agregar(obra.evidencias, 'Evidencia', '▤',
+    (x) => campoCliente(x, ['descripcion', 'nombre', 'texto']));
+  agregar(obra.seguridad, 'Seguridad', '⛑',
+    (x) => campoCliente(x, ['descripcion', 'texto', 'actividad']));
+  agregar(obra.ensayos, 'Ensayo', '▦', (x) => {
+    const base = campoCliente(x, ['tipo', 'muestra']);
+    const res = x.cumple === true ? 'Cumple' : (x.cumple === false ? 'No cumple' : '');
+    return [base, res].filter(Boolean).join(' · ');
+  });
+  agregar(obra.incidencias, 'Incidencia', '!',
+    (x) => campoCliente(x, ['descripcion', 'texto', 'titulo']));
+  agregar(obra.visitas, 'Visita', '◎',
+    (x) => campoCliente(x, ['descripcion', 'texto', 'visitante']));
+  return movs.filter((m) => m.descripcion || m.fecha)
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 30);
+}
+function datosPortalCliente(estado, obra, token, enlace, guardado) {
+  const perfil = perfilDueno(estado);
+  const entradas = listaCliente(estado && estado.entradas)
+    .filter((e) => String(e.obra) === String(obra.id))
+    .sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+  const fotosObra = listaCliente(obra.fotos);
+  const fotos = fotosObra.filter((f) => adjuntoClienteUrl(f, token) && !esPdfCliente(f))
+    .map((f) => ({
+      url: adjuntoClienteUrl(f, token),
+      descripcion: campoCliente(f, ['descripcion', 'nombre', 'titulo']) || 'Fotografía de la obra',
+      ubicacion: campoCliente(f, ['ubicacion']),
+      fecha: campoCliente(f, ['fecha', 'creadoEn'])
+    }));
+  const documentos = [];
+  const vistosDoc = new Set();
+  const agregarDoc = (x, nombreDefecto) => {
+    const url = adjuntoClienteUrl(x, token);
+    const nombre = campoCliente(x, ['nombre', 'titulo', 'name']) || nombreDefecto;
+    const clave = url + '|' + nombre;
+    if (vistosDoc.has(clave)) return;
+    vistosDoc.add(clave);
+    documentos.push({
+      nombre, url, tipo: esPdfCliente(x) || /\.pdf$/i.test(nombre) ? 'PDF' : 'DOC',
+      fecha: campoCliente(x, ['fecha', 'creadoEn'])
+    });
+  };
+  listaCliente(obra.planos).forEach((x) => agregarDoc(x, 'Plano del proyecto'));
+  fotosObra.filter((f) => esPdfCliente(f) && adjuntoClienteUrl(f, token))
+    .forEach((x) => agregarDoc(x, 'Documento del proyecto'));
+  entradas.forEach((e) => {
+    if (e.adjunto && esPdfCliente(e.adjunto)) agregarDoc(e.adjunto, 'Documento de bitácora');
+  });
+  const bitacora = entradas.map((e) => {
+    const urlAdjunto = e.adjunto ? adjuntoClienteUrl(e.adjunto, token) : '';
+    const esFoto = urlAdjunto && !esPdfCliente(e.adjunto);
+    return {
+      id: texto(e.id, 80),
+      titulo: campoCliente(e, ['act', 'titulo']) || campoCliente(e, ['tipo', 'clase']) || 'Registro de bitácora',
+      descripcion: campoCliente(e, ['detalle', 'descripcion', 'texto', 'accion', 'requerimiento']),
+      observacion: campoCliente(e, ['observacion', 'observaciones', 'nota']),
+      tipo: campoCliente(e, ['clase', 'tipo']),
+      clima: campoCliente(e, ['clima']),
+      responsable: campoCliente(e, ['resp', 'responsable']),
+      estado: campoCliente(e, ['estado']),
+      fecha: campoCliente(e, ['fecha']),
+      fotos: esFoto ? [urlAdjunto] : []
+    };
+  });
+  const hoy = hoyISO();
+  let cronograma = listaCliente(obra.vencimientos).map((v, i) => {
+    const fin = campoCliente(v, ['fecha', 'vence', 'vencimiento']);
+    return {
+      nombre: campoCliente(v, ['nombre', 'titulo', 'tipo']) || 'Etapa de obra',
+      descripcion: campoCliente(v, ['descripcion', 'detalle']),
+      inicio: campoCliente(v, ['inicio', 'fechaInicio']),
+      fin, orden: i + 1,
+      estado: fin && fin.slice(0, 10) < hoy ? 'Retrasada' : 'Pendiente',
+      avance: numero(v.avance, 0)
+    };
+  });
+  if (!cronograma.length && (obra.cronoInicio || obra.cronoEntrega)) {
+    cronograma = [{
+      nombre: 'Ejecución de la obra', descripcion: '',
+      inicio: texto(obra.cronoInicio, 30), fin: texto(obra.cronoEntrega, 30),
+      orden: 1, estado: 'En curso', avance: numero(obra.avance, 0)
+    }];
+  }
+  const coords = parseCoords(obra);
+  const actualizado = (guardado && guardado.actualizadoEn) ||
+    (bitacora[0] && bitacora[0].fecha) || (fotos[0] && fotos[0].fecha) || '';
+  return {
+    ok: true,
+    cliente: { nombre: texto(enlace && enlace.nombreCliente, 120) },
+    ingeniero: {
+      nombre: perfil.nombre || texto(obra.resp, 120),
+      cargo: perfil.cargo, empresa: perfil.empresa, telefono: perfil.telefono
+    },
+    obra: {
+      id: texto(obra.id, 120), nombre: texto(obra.name, 200),
+      codigo: texto(obra.code, 60), estado: texto(obra.estado || 'En ejecución', 80),
+      descripcion: texto(obra.sub, 600),
+      ubicacion: texto(obra.lugar || obra.direccion || obra.zone, 300),
+      zona: texto(obra.zone, 160), responsable: texto(obra.resp, 120),
+      avance: Math.max(0, Math.min(100, numero(obra.avance, 0))),
+      fecha_inicio: texto(obra.cronoInicio, 30),
+      fecha_entrega: texto(obra.cronoEntrega, 30),
+      lat: coords ? coords.lat : '', lng: coords ? coords.lng : '',
+      foto_portada: fotos.length ? fotos[fotos.length - 1].url : '',
+      actualizado_en: texto(actualizado, 60)
+    },
+    fotos, bitacora, documentos, cronograma,
+    actualizaciones: movimientosCliente(estado, obra),
+    enlace: { expiraEn: texto(enlace && enlace.expiraEn, 60), soloLectura: true },
+    ia: { viva: perfil.tipoIa !== 'apagada', tipo: perfil.tipoIa }
+  };
+}
+function presenciaPublica(p, ahoraMs) {
+  const latido = new Date(p.ultimoLatido || p.creadoEn).getTime();
+  const segundos = Number.isFinite(latido)
+    ? Math.max(0, Math.round(((ahoraMs || Date.now()) - latido) / 1000)) : null;
+  const enLinea = segundos !== null && segundos <= 90 && p.estado !== 'cerrado';
+  return {
+    id: texto(p.id, 80), usuarioId: texto(p.usuarioId, 120),
+    obraId: texto(p.obraId, 120), estado: texto(p.estado || 'activo', 30),
+    duenoSlug: texto(p.duenoSlug, 80), plataforma: texto(p.plataforma, 60),
+    pantalla: texto(p.pantalla, 30), zonaHoraria: texto(p.zonaHoraria, 60),
+    creadoEn: texto(p.creadoEn, 60), ultimoLatido: texto(p.ultimoLatido, 60),
+    segundosDesdeLatido: segundos, enLinea
+  };
+}
+function resumenPresencias(lista) {
+  const ahoraMs = Date.now();
+  const publicas = (Array.isArray(lista) ? lista : []).map((p) => presenciaPublica(p, ahoraMs));
+  const enLinea = publicas.filter((p) => p.enLinea);
+  return {
+    total: publicas.length, enLinea: enLinea.length,
+    usuariosEnLinea: [...new Set(enLinea.map((p) => p.usuarioId))].length,
+    obrasVistasAhora: [...new Set(enLinea.map((p) => p.obraId).filter(Boolean))],
+    presencias: publicas.slice(0, 100)
+  };
+}
+
+/* ---- Clima: la IA lo lee, lo interpreta y aclara que significa ---- */
+const cacheClimaIa = new Map();
+const CONDICION_CLIMA = {
+  0: 'despejado', 1: 'mayormente despejado', 2: 'parcialmente nublado',
+  3: 'nublado', 45: 'niebla', 48: 'niebla', 51: 'llovizna ligera',
+  53: 'llovizna', 55: 'llovizna intensa', 56: 'llovizna helada',
+  57: 'llovizna helada', 61: 'lluvia ligera', 63: 'lluvia',
+  65: 'lluvia fuerte', 66: 'lluvia helada', 67: 'lluvia helada',
+  71: 'nieve ligera', 73: 'nieve', 75: 'nieve fuerte', 77: 'granizo fino',
+  80: 'chubascos ligeros', 81: 'chubascos', 82: 'chubascos violentos',
+  85: 'chubascos de nieve', 86: 'chubascos de nieve',
+  95: 'tormenta eléctrica', 96: 'tormenta con granizo', 99: 'tormenta con granizo'
+};
+function condicionClima(codigo) {
+  return CONDICION_CLIMA[Number(codigo)] || 'condición variable';
+}
+function interpretarClimaIa(datos) {
+  if (!esObjeto(datos) || !esObjeto(datos.current)) return null;
+  const c = datos.current;
+  const diario = esObjeto(datos.daily) ? datos.daily : {};
+  const horario = esObjeto(datos.hourly) ? datos.hourly : {};
+  const probs = Array.isArray(horario.precipitation_probability)
+    ? horario.precipitation_probability : [];
+  const tiempos = Array.isArray(horario.time) ? horario.time : [];
+  let idx = tiempos.findIndex((t) => String(t).slice(0, 13) === String(c.time || '').slice(0, 13));
+  if (idx < 0) idx = 0;
+  const prob6h = probs.slice(idx, idx + 6).map((n) => numero(n, 0));
+  const proximos = (Array.isArray(diario.time) ? diario.time : []).slice(0, 3).map((fecha, i) => ({
+    fecha: texto(fecha, 20),
+    condicion: condicionClima((diario.weather_code || [])[i]),
+    codigo: numero((diario.weather_code || [])[i], -1),
+    lluviaMm: numero((diario.precipitation_sum || [])[i], 0),
+    probLluvia: numero((diario.precipitation_probability_max || [])[i], 0),
+    rafagas: numero((diario.wind_gusts_10m_max || [])[i], 0),
+    tempMax: numero((diario.temperature_2m_max || [])[i], 0)
+  }));
+  const actual = {
+    hora: texto(c.time, 30), temperatura: numero(c.temperature_2m, 0),
+    sensacion: numero(c.apparent_temperature, numero(c.temperature_2m, 0)),
+    precipitacion: numero(c.precipitation, 0), codigo: numero(c.weather_code, -1),
+    condicion: condicionClima(c.weather_code),
+    viento: numero(c.wind_speed_10m, 0), rafagas: numero(c.wind_gusts_10m, 0),
+    humedad: numero(c.relative_humidity_2m, 0)
+  };
+  const hoyClima = proximos[0] || { lluviaMm: 0, probLluvia: 0, rafagas: 0, codigo: -1 };
+  const probMax6h = prob6h.length ? Math.max.apply(null, prob6h) : hoyClima.probLluvia;
+  const tormenta = [95, 96, 99].includes(actual.codigo) || [95, 96, 99].includes(hoyClima.codigo);
+  const lluviaFuerte = [65, 82].includes(actual.codigo) || hoyClima.lluviaMm >= 15;
+  let riesgo = 'bajo';
+  if (tormenta || lluviaFuerte || actual.rafagas >= 60 || hoyClima.rafagas >= 70 ||
+      actual.sensacion >= 42) riesgo = 'alto';
+  else if (probMax6h >= 50 || hoyClima.lluviaMm >= 5 || actual.rafagas >= 40 ||
+      hoyClima.rafagas >= 50 || actual.sensacion >= 37 || actual.precipitacion > 0) {
+    riesgo = 'medio';
+  }
+  const aclaraciones = [];
+  if (probMax6h >= 30) {
+    aclaraciones.push('Probabilidad de lluvia de ' + Math.round(probMax6h) +
+      '% en las próximas horas no significa lluvia todo el día: significa que es ' +
+      (probMax6h >= 70 ? 'muy probable' : 'posible') +
+      ' que llueva en algún momento de ese tramo. Por eso se protege lo expuesto y se deja el vaciado para una ventana seca.');
+  }
+  if (actual.rafagas >= 35 || hoyClima.rafagas >= 45) {
+    aclaraciones.push('Las ráfagas de ' + Math.round(Math.max(actual.rafagas, hoyClima.rafagas)) +
+      ' km/h son el punto a cuidar: afectan grúa, andamios, formaletas y material suelto en altura, aunque el viento promedio se vea bajo.');
+  }
+  if (actual.sensacion >= 36) {
+    aclaraciones.push('Sensación de ' + Math.round(actual.sensacion) +
+      '°C: el calor baja el rendimiento del personal y acelera el fraguado; conviene agua, sombra por turnos y curado del concreto más seguido.');
+  }
+  if (tormenta) {
+    aclaraciones.push('Tormenta eléctrica: el riesgo no es solo la lluvia, es el rayo. Trabajo en altura, grúa y estructuras metálicas se pausan hasta que pase.');
+  }
+  if (!aclaraciones.length) {
+    aclaraciones.push('Clima sin señales de riesgo para la obra en este momento: ' +
+      actual.condicion + ', ' + Math.round(actual.temperatura) + '°C y viento de ' +
+      Math.round(actual.viento) + ' km/h.');
+  }
+  const recomendaciones = [];
+  if (riesgo === 'alto') {
+    recomendaciones.push('Proteger materiales y equipos, asegurar lo suelto y reprogramar vaciado, excavación o trabajo en altura.');
+  } else if (riesgo === 'medio') {
+    recomendaciones.push('Trabajar con plan B: lonas a mano, drenaje libre y revisar el cielo antes de vaciar o subir material.');
+  } else {
+    recomendaciones.push('Ventana buena para avanzar: aprovechar para vaciado, mampostería o terminaciones exteriores.');
+  }
+  return {
+    fuente: 'Open-Meteo', actual, probLluvia6h: Math.round(probMax6h),
+    hoy: hoyClima, proximos, riesgo, aclaraciones, recomendaciones,
+    lectura: 'Ahora está ' + actual.condicion + ' con ' + Math.round(actual.temperatura) +
+      '°C (sensación ' + Math.round(actual.sensacion) + '°C), viento ' +
+      Math.round(actual.viento) + ' km/h y ráfagas de ' + Math.round(actual.rafagas) +
+      ' km/h. Probabilidad de lluvia en las próximas 6 horas: ' + Math.round(probMax6h) +
+      '%. Riesgo para la obra: ' + riesgo + '.'
+  };
+}
+async function obtenerClimaIa(env, lat, lng) {
+  const la = Number(lat), ln = Number(lng);
+  if (!Number.isFinite(la) || !Number.isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180) {
+    return null;
+  }
+  const clave = la.toFixed(3) + ',' + ln.toFixed(3);
+  const guardado = cacheClimaIa.get(clave);
+  if (guardado && Date.now() - guardado.en < 15 * 60000) return guardado.clima;
+  const base = texto(env && env.CLIMA_API_URL, 300) || 'https://api.open-meteo.com/v1/forecast';
+  const url = base + '?latitude=' + la + '&longitude=' + ln + '&timezone=auto' +
+    '&current=temperature_2m,apparent_temperature,precipitation,weather_code,' +
+    'wind_speed_10m,wind_gusts_10m,relative_humidity_2m' +
+    '&hourly=precipitation_probability,precipitation' +
+    '&daily=weather_code,temperature_2m_max,precipitation_sum,' +
+    'precipitation_probability_max,wind_gusts_10m_max&forecast_days=3';
+  try {
+    const r = await pedirJson(url, { Accept: 'application/json' }, { timeout: 6000 });
+    const clima = r && r.status >= 200 && r.status < 300 ? interpretarClimaIa(r.datos) : null;
+    if (clima) cacheClimaIa.set(clave, { en: Date.now(), clima });
+    return clima;
+  } catch (e) {
+    return guardado ? guardado.clima : null;
+  }
+}
+
+/* ---- Analisis vivo de una obra: salud, alertas y aclaraciones ---- */
+function diasEntre(a, b) {
+  const da = new Date(String(a || '').slice(0, 10) + 'T00:00:00');
+  const db = new Date(String(b || '').slice(0, 10) + 'T00:00:00');
+  if (isNaN(da) || isNaN(db)) return null;
+  return Math.round((db - da) / 86400000);
+}
+function analizarObraIa(estado, obra, clima) {
+  const hoy = hoyISO();
+  const portal = datosPortalCliente(estado, obra, '', null, null);
+  const avance = portal.obra.avance;
+  const entrega = portal.obra.fecha_entrega;
+  const inicio = portal.obra.fecha_inicio;
+  const diasEntrega = entrega ? diasEntre(hoy, entrega) : null;
+  const ultimaBitacora = portal.bitacora[0] ? portal.bitacora[0].fecha : '';
+  const ultimaFoto = portal.fotos.length
+    ? portal.fotos.map((f) => f.fecha).filter(Boolean).sort().pop() : '';
+  const diasSinBitacora = ultimaBitacora ? diasEntre(ultimaBitacora, hoy) : null;
+  const diasSinFoto = ultimaFoto ? diasEntre(ultimaFoto, hoy) : null;
+  const alertas = [];
+  const aclaraciones = [];
+  let salud = 100;
+  const alerta = (nivel, titulo, detalle, accion, resta) => {
+    alertas.push({ nivel, titulo, detalle, accion });
+    salud -= resta;
+  };
+  if (/cr[ií]tic/i.test(portal.obra.estado)) {
+    alerta('alta', 'Obra en estado crítico', 'El estado registrado es ' + portal.obra.estado + '.',
+      'Revisar la causa y dejarla anotada en bitácora.', 25);
+  }
+  if (diasEntrega !== null && diasEntrega < 0 && avance < 100) {
+    alerta('alta', 'Entrega vencida',
+      'La fecha de entrega era ' + entrega.slice(0, 10) + ' y el avance va en ' + avance + '%.',
+      'Reprogramar la entrega o acelerar el frente que falta.', 25);
+    aclaraciones.push('Entrega vencida no significa obra detenida: significa que el plazo registrado ya pasó. Lo que aclara el panorama es el avance (' +
+      avance + '%) y la última actividad registrada.');
+  } else if (diasEntrega !== null && diasEntrega <= 7 && avance < 85) {
+    alerta('media', 'Entrega cercana',
+      'Faltan ' + diasEntrega + ' día(s) para la entrega y el avance va en ' + avance + '%.',
+      'Priorizar terminaciones y dejar evidencia diaria.', 12);
+  }
+  if (inicio && entrega && avance < 100) {
+    const total = diasEntre(inicio, entrega);
+    const pasado = diasEntre(inicio, hoy);
+    if (total > 0 && pasado > 0) {
+      const esperado = Math.min(100, Math.round(pasado / total * 100));
+      if (esperado - avance >= 15) {
+        alerta('media', 'Avance por debajo del tiempo',
+          'Ha pasado cerca del ' + esperado + '% del plazo y el avance registrado es ' + avance + '%.',
+          'Revisar si falta registrar avance o si hay un frente detenido.', 12);
+        aclaraciones.push('Este punto compara tiempo contra avance: si el trabajo va bien pero no se registra, la IA lo lee como atraso. Registrar avance y bitácora aclara el dato.');
+      }
+    }
+  }
+  if (diasSinBitacora === null) {
+    alerta('media', 'Sin bitácora todavía', 'No hay registros de bitácora compartidos.',
+      'Registrar la primera actividad del día.', 10);
+  } else if (diasSinBitacora >= 4 && avance < 100) {
+    alerta('media', 'Bitácora sin actualizar',
+      'El último registro fue hace ' + diasSinBitacora + ' día(s).',
+      'Anotar lo trabajado aunque sea breve: eso mantiene vivo el enlace del cliente.', 10);
+  }
+  if (!portal.fotos.length) {
+    alerta('baja', 'Sin fotos compartidas', 'El cliente todavía no ve fotografías.',
+      'Subir fotos del frente actual.', 5);
+  } else if (diasSinFoto !== null && diasSinFoto >= 8 && avance < 100) {
+    alerta('baja', 'Fotos sin actualizar',
+      'La foto más reciente es de hace ' + diasSinFoto + ' día(s).',
+      'Subir una foto actual del avance.', 5);
+  }
+  const incidenciasAbiertas = listaCliente(obra.incidencias)
+    .filter((x) => !/cerrad|resuelt/i.test(campoCliente(x, ['estado'])));
+  if (incidenciasAbiertas.length) {
+    alerta('media', 'Incidencias abiertas',
+      incidenciasAbiertas.length + ' incidencia(s) sin cerrar.',
+      'Cerrar o actualizar cada incidencia con su acción.', 10);
+  }
+  const ensayosMal = listaCliente(obra.ensayos).filter((x) => x.cumple === false);
+  if (ensayosMal.length) {
+    alerta('alta', 'Ensayo que no cumple',
+      ensayosMal.length + ' ensayo(s) marcado(s) como no cumple.',
+      'Repetir la prueba o dejar la corrección registrada.', 15);
+    aclaraciones.push('Un ensayo que no cumple aclara un punto concreto: ese elemento no alcanzó el valor esperado en esa prueba. No condena toda la obra; pide corrección y nueva prueba de ese punto.');
+  }
+  const vencidos = portal.cronograma.filter((e) => e.estado === 'Retrasada');
+  if (vencidos.length) {
+    alerta('media', 'Etapas vencidas',
+      vencidos.length + ' etapa(s) del cronograma pasaron su fecha.',
+      'Actualizar fechas o cerrar las etapas terminadas.', 8);
+  }
+  if (clima && clima.riesgo !== 'bajo') {
+    const actividadReciente = portal.bitacora.slice(0, 5)
+      .map((b) => (b.titulo + ' ' + b.descripcion).toLowerCase()).join(' ');
+    const sensible = /vaciado|concreto|excavaci|techo|pintura|impermeabil|formaleta|gr[uú]a|andamio/
+      .test(actividadReciente);
+    alerta(clima.riesgo === 'alto' ? 'alta' : 'media',
+      'Clima con riesgo ' + clima.riesgo, clima.lectura,
+      clima.recomendaciones[0], clima.riesgo === 'alto' ? 12 : 6);
+    clima.aclaraciones.forEach((a) => aclaraciones.push(a));
+    if (sensible) {
+      aclaraciones.push('Punto clave: la actividad reciente registrada es sensible al clima. Con este pronóstico, esa tarea es la primera que se protege o se mueve de hora.');
+    }
+  } else if (clima) {
+    aclaraciones.push(clima.aclaraciones[0]);
+  }
+  salud = Math.max(0, Math.min(100, Math.round(salud)));
+  const nivel = salud >= 85 ? 'saludable' : (salud >= 65 ? 'atención' : 'crítica');
+  const proximosPasos = alertas.slice(0, 4).map((a) => a.accion);
+  if (!proximosPasos.length) {
+    proximosPasos.push('Mantener bitácora y fotos al día para que el cliente vea el avance vivo.');
+  }
+  return {
+    viva: true, salud, nivel, avance, diasEntrega,
+    resumen: portal.obra.nombre + ' va en ' + avance + '% de avance, estado ' +
+      portal.obra.estado + (diasEntrega === null ? '' :
+        diasEntrega >= 0 ? ', faltan ' + diasEntrega + ' día(s) para la entrega' :
+        ', entrega vencida hace ' + Math.abs(diasEntrega) + ' día(s)') +
+      '. Salud de la obra según la IA: ' + salud + '/100 (' + nivel + ').',
+    alertas, aclaraciones: [...new Set(aclaraciones)].slice(0, 6), proximosPasos,
+    clima: clima || null,
+    datos: {
+      fotos: portal.fotos.length, bitacora: portal.bitacora.length,
+      documentos: portal.documentos.length, etapas: portal.cronograma.length,
+      ultimaBitacora, ultimaFoto, diasSinBitacora, diasSinFoto
+    }
+  };
+}
+function normalizarPregunta(v) {
+  return texto(v, 500).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+function responderIaViva(pregunta, portal, analisis) {
+  const q = normalizarPregunta(pregunta);
+  const obra = portal.obra;
+  const clima = analisis && analisis.clima;
+  const sugerencias = ['¿Cómo va mi obra?', '¿Va a llover?', '¿Cuándo es la entrega?',
+    '¿Qué hicieron último?', 'Aclárame los puntos importantes'];
+  const responder = (respuesta, extra) => Object.assign({
+    respuesta, aclaraciones: (analisis && analisis.aclaraciones) || [],
+    alertas: (analisis && analisis.alertas) || [], sugerencias
+  }, extra || {});
+  if (/^(hola|buenas|saludos)\b/.test(q)) {
+    return responder('Hola. Estoy viva en tu proyecto ' + obra.nombre +
+      ': leo el avance, la bitácora, las fotos y el clima de la zona. Pregúntame cómo va, si va a llover o qué sigue.');
+  }
+  if (/gracias/.test(q)) return responder('Con gusto. Sigo atenta a tu obra y al clima.');
+  if (/clima|lluv|llover|viento|calor|tormenta|pronostico|tiempo hace|temperatura/.test(q)) {
+    if (!clima) {
+      return responder('En este momento no pude leer el clima en vivo de la zona' +
+        (obra.lat === '' ? ' porque la obra no tiene coordenadas registradas' : '') +
+        '. En cuanto haya coordenadas y conexión, te lo aclaro con datos reales.');
+    }
+    return responder(clima.lectura + ' ' + clima.recomendaciones[0],
+      { aclaraciones: clima.aclaraciones });
+  }
+  if (/entrega|termina|cuando.*(acaba|finaliza|entregan)|falta.*dia/.test(q)) {
+    if (!obra.fecha_entrega) {
+      return responder('Todavía no hay fecha de entrega registrada en ' + obra.nombre +
+        '. El avance va en ' + obra.avance + '%.');
+    }
+    const d = analisis.diasEntrega;
+    return responder('La entrega registrada es el ' + obra.fecha_entrega.slice(0, 10) +
+      (d === null ? '.' : d >= 0 ? ': faltan ' + d + ' día(s).' :
+        ': venció hace ' + Math.abs(d) + ' día(s).') +
+      ' El avance va en ' + obra.avance + '%.');
+  }
+  if (/foto|imagen|evidencia/.test(q)) {
+    return responder(portal.fotos.length
+      ? 'Hay ' + portal.fotos.length + ' fotografía(s) compartida(s). La más reciente: ' +
+        (analisis.datos.ultimaFoto ? analisis.datos.ultimaFoto.slice(0, 10) : 'sin fecha') +
+        '. Puedes verlas y bajarlas en la pestaña Fotos.'
+      : 'Todavía no hay fotografías compartidas. Cuando tu ingeniero suba la primera, aparecerá aquí y podrás bajarla.');
+  }
+  if (/bitacora|ultimo|hicieron|actividad|hoy|ayer|registro/.test(q)) {
+    const ultimo = portal.bitacora[0];
+    return responder(ultimo
+      ? 'Lo último registrado: ' + ultimo.titulo +
+        (ultimo.descripcion ? ' — ' + ultimo.descripcion : '') +
+        (ultimo.fecha ? ' (' + ultimo.fecha.slice(0, 10) + ')' : '') +
+        '. En total hay ' + portal.bitacora.length + ' registro(s) que puedes bajar.'
+      : 'Todavía no hay registros de bitácora compartidos.');
+  }
+  if (/documento|plano|pdf|archivo/.test(q)) {
+    return responder(portal.documentos.length
+      ? 'Hay ' + portal.documentos.length + ' documento(s): ' +
+        portal.documentos.slice(0, 4).map((d) => d.nombre).join(', ') +
+        '. Están en la pestaña Documentos para ver y bajar.'
+      : 'Todavía no hay documentos compartidos.');
+  }
+  if (/sigue|proxim|etapa|cronograma|plan/.test(q)) {
+    const etapa = portal.cronograma.find((e) => e.estado !== 'Completada');
+    return responder((etapa
+      ? 'La etapa que sigue en el cronograma es ' + etapa.nombre +
+        (etapa.fin ? ' con fecha ' + etapa.fin.slice(0, 10) : '') + '. '
+      : 'No hay etapas pendientes en el cronograma compartido. ') +
+      'Próximo paso según la IA: ' + analisis.proximosPasos[0]);
+  }
+  if (/riesgo|problema|alerta|atraso|retraso|mal|critic/.test(q)) {
+    return responder(analisis.alertas.length
+      ? 'Puntos a cuidar: ' + analisis.alertas.map((a) => a.titulo).join('; ') +
+        '. ' + analisis.alertas[0].detalle
+      : 'No veo alertas en este momento. ' + analisis.resumen);
+  }
+  if (/quien|ingeniero|contacto|telefono|whatsapp|responsable/.test(q)) {
+    return responder('El responsable registrado es ' +
+      (portal.ingeniero.nombre || obra.responsable || 'el equipo de obra') +
+      (portal.ingeniero.telefono ? '. Puedes contactarlo por WhatsApp desde el botón de contacto.' :
+        '. Todavía no hay teléfono de contacto configurado.'));
+  }
+  if (/donde|ubicacion|direccion|mapa|zona/.test(q)) {
+    return responder('La obra está registrada en ' + (obra.ubicacion || 'ubicación por confirmar') +
+      (obra.lat !== '' ? '. El botón Ver en mapa te lleva al punto exacto.' : '.'));
+  }
+  if (/aclara|explica|significa|punto|entiendo|duda/.test(q)) {
+    return responder('Te aclaro los puntos importantes de ' + obra.nombre + ': ' +
+      analisis.resumen,
+      { aclaraciones: analisis.aclaraciones.length ? analisis.aclaraciones :
+        ['Todo se ve en orden: avance, bitácora y clima sin señales de riesgo.'] });
+  }
+  if (/avance|porcentaje|como va|estado|salud/.test(q)) {
+    return responder(analisis.resumen + (clima ? ' ' + clima.lectura : ''));
+  }
+  return responder(analisis.resumen +
+    ' Puedo aclararte el clima, la entrega, las fotos, la bitácora, los documentos o los riesgos.');
+}
+function analizarEcosistemaIa(estado, presencias, enlaces) {
+  const obras = listaCliente(estado && estado.obras).filter((o) => !o.archivada);
+  const analisis = obras.map((o) => {
+    const a = analizarObraIa(estado, o, null);
+    return { id: texto(o.id, 120), nombre: texto(o.name, 200), salud: a.salud,
+      nivel: a.nivel, avance: a.avance, alertas: a.alertas };
+  }).sort((a, b) => a.salud - b.salud);
+  const presencia = resumenPresencias(presencias || []);
+  const enlacesVigentes = (Array.isArray(enlaces) ? enlaces : []).filter(enlaceVigente).length;
+  const criticas = analisis.filter((a) => a.nivel === 'crítica');
+  const atencion = analisis.filter((a) => a.nivel === 'atención');
+  return {
+    viva: true, generadoEn: ahora(),
+    resumen: 'Ecosistema vivo: ' + obras.length + ' obra(s) activa(s), ' +
+      criticas.length + ' crítica(s), ' + atencion.length + ' en atención, ' +
+      enlacesVigentes + ' enlace(s) de cliente vigente(s) y ' +
+      presencia.enLinea + ' cliente(s) viendo su portal ahora.',
+    obras: analisis, criticas: criticas.length, atencion: atencion.length,
+    enlacesVigentes, presencia,
+    alertas: analisis.flatMap((a) => a.alertas.map((x) =>
+      Object.assign({ obra: a.nombre, obraId: a.id }, x))).slice(0, 20)
+  };
+}
+
+async function resolverEnlaceCliente(almacen, segmento) {
+  const seg = texto(segmento, 180);
+  let enlace = await almacen.getEnlacePorHash(hash(seg));
+  if (enlace) return { enlace, token: seg };
+  const token = tokenDesdeSegmento(seg);
+  if (token !== seg) {
+    enlace = await almacen.getEnlacePorHash(hash(token));
+    if (enlace) return { enlace, token };
+  }
+  return { enlace: null, token };
+}
+function obraDesdeSegmento(obras, segmento) {
+  let seg = texto(segmento, 180);
+  try { seg = decodeURIComponent(seg); } catch (e) { /* queda como viene */ }
+  const candidatos = [seg];
+  if (seg.includes('--')) candidatos.push(seg.split('--').pop());
+  for (const id of candidatos) {
+    const obra = (obras || []).find((o) => String(o.id) === id);
+    if (obra) return obra;
+  }
+  return null;
+}
+async function contextoPortalCliente(almacen, env, segmento, obraPedida) {
+  const { enlace, token } = await resolverEnlaceCliente(almacen, segmento);
+  if (!enlaceVigente(enlace)) return null;
+  const guardado = await almacen.getEstado(enlace.usuarioId);
+  const estado = guardado && guardado.estado ? guardado.estado : {};
+  const obras = listaCliente(estado.obras).filter((o) => !o.archivada);
+  const esTodas = enlace.obraId === 'todas' || enlace.obraId === 'auto';
+  let obra = null;
+  if (esTodas) {
+    obra = obraPedida ? obraDesdeSegmento(obras, obraPedida) : (obras[0] || null);
+  } else {
+    if (obraPedida && !obraDesdeSegmento(
+      obras.filter((o) => String(o.id) === String(enlace.obraId)), obraPedida)) return null;
+    obra = obras.find((o) => String(o.id) === String(enlace.obraId)) || null;
+  }
+  if (!obra) return null;
+  const perfil = perfilDueno(estado);
+  const coords = parseCoords(obra);
+  const climaPermitido = perfil.tipoIa === 'completa' || perfil.tipoIa === 'clima';
+  const clima = climaPermitido && coords
+    ? await obtenerClimaIa(env, coords.lat, coords.lng) : null;
+  const portal = datosPortalCliente(estado, obra, token, enlace, guardado);
+  const analisis = analizarObraIa(estado, obra, clima);
+  portal.obras = (esTodas ? obras : [obra]).map((o) => ({
+    id: texto(o.id, 120), nombre: texto(o.name, 200),
+    avance: Math.max(0, Math.min(100, numero(o.avance, 0))),
+    estado: texto(o.estado, 80), zona: texto(o.zone, 160),
+    seleccionada: String(o.id) === String(obra.id)
+  }));
+  portal.clima = clima;
+  portal.ia = Object.assign({}, portal.ia, {
+    salud: analisis.salud, nivel: analisis.nivel, resumen: analisis.resumen,
+    alertas: analisis.alertas, aclaraciones: analisis.aclaraciones,
+    proximosPasos: analisis.proximosPasos
+  });
+  return { enlace, token, guardado, estado, obras, obra, esTodas, perfil, clima, portal, analisis };
+}
+function resumenIaAdmin(clientes, proyectos, presencias) {
+  const presencia = resumenPresencias(presencias || []);
+  const criticos = (proyectos || []).filter((p) =>
+    /cr[ií]tic/i.test(texto(p.value && p.value.estado, 80)));
+  const hace7 = Date.now() - 7 * 86400000;
+  const sinMovimiento = (proyectos || []).filter((p) =>
+    new Date(p.updated_at).getTime() < hace7);
+  return {
+    viva: true, generadoEn: ahora(),
+    clientes: (clientes || []).length, proyectos: (proyectos || []).length,
+    proyectosCriticos: criticos.length, sinMovimiento7Dias: sinMovimiento.length,
+    presencia,
+    resumen: 'Ecosistema vivo: ' + (clientes || []).length + ' cliente(s), ' +
+      (proyectos || []).length + ' proyecto(s), ' + criticos.length +
+      ' en estado crítico y ' + presencia.enLinea +
+      ' cliente(s) viendo su portal ahora mismo.'
+  };
+}
+
 function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
   const avance = Math.max(0, Math.min(100, numero(obra.avance, 0)));
   const lista = (v) => (Array.isArray(v) ? v : []);
@@ -2928,7 +4014,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow">' +
-    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.1.5.8.0D">' +
+    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.1.5.8.0U">' +
     '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
     '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
     'background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#111827;line-height:1.5}' +
@@ -2955,7 +4041,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
     '.mov{display:grid;grid-template-columns:118px 1fr;gap:10px}.mov time{color:#64748b;font-size:12px;font-weight:700}' +
     '@media(max-width:560px){.caja{padding:18px 12px 42px}h1{font-size:25px}.fotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mov{grid-template-columns:1fr;gap:2px}.adj img{max-width:180px;max-height:140px}}' +
     'footer{color:#94a3b8;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.8.0D" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.8.0U" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
     '<span class="solo">SOLO LECTURA PARA EL CLIENTE</span>' +
     (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
     '<h1>' + escaparHtml(obra.name) + '</h1>' +
@@ -3063,7 +4149,7 @@ function paginaClienteTodas(obras, expiraEn, token) {
     '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
     '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
     'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.8.0D" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.8.0U" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
     '<h1>Sus obras</h1>' +
     '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
     (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
@@ -3091,11 +4177,14 @@ function crearServidor(opciones) {
 
   const golpes = new Map();
   function ipCliente(req) {
-    const confiarProxy = String(env.VIGIA_TRUST_PROXY || '').toLowerCase() === 'true' ||
-      !!env.RENDER;
+    const ajusteProxy = String(env.VIGIA_TRUST_PROXY || '').toLowerCase();
+    const confiarProxy = ajusteProxy === 'true' || (ajusteProxy !== 'false' && !!env.RENDER);
     if (confiarProxy) {
-      const reenviada = String(req.headers['x-forwarded-for'] || '')
-        .split(',')[0].trim();
+      /* El proxy confiable agrega la IP real al FINAL de la cadena; el
+         primer valor lo puede falsificar el cliente para evadir limites. */
+      const partes = String(req.headers['x-forwarded-for'] || '')
+        .split(',').map((x) => x.trim()).filter(Boolean);
+      const reenviada = partes.length ? partes[partes.length - 1] : '';
       if (/^[0-9a-fA-F:.]{3,64}$/.test(reenviada)) return reenviada;
     }
     return String(req.socket && req.socket.remoteAddress || '');
@@ -3107,7 +4196,11 @@ function crearServidor(opciones) {
     const lista = (golpes.get(llave) || []).filter((t) => ahoraMs - t < 60000);
     lista.push(ahoraMs);
     golpes.set(llave, lista);
-    if (golpes.size > 5000) golpes.clear();
+    if (golpes.size > 5000) {
+      for (const [k, v] of golpes) {
+        if (!v.length || ahoraMs - v[v.length - 1] >= 60000) golpes.delete(k);
+      }
+    }
     if (lista.length > (maximo || 240)) throw new ErrorHttp(429, 'Demasiadas peticiones. Espera un minuto.');
   }
   function decodificar(v) {
@@ -3149,7 +4242,10 @@ function crearServidor(opciones) {
       throw new ErrorHttp(401, 'La sesion fue cerrada. Inicia sesion de nuevo.');
     }
     const recibida = String(req.headers['x-admin-key'] || '').trim() || bearer;
-    if (claveAdminValida(env, recibida)) return { usuario: usuarioAdminEsperado(env) };
+    if (recibida && claveAdminValida(env, recibida)) return { usuario: usuarioAdminEsperado(env) };
+    /* La clave admin no se puede probar sin limite: 10 fallos por minuto
+       y por IP, igual que el login. Sin esto era fuerza bruta directa. */
+    if (recibida) limitar(req, 'admin-clave-fallida', 10);
     throw new ErrorHttp(401, 'Sesion de administrador no valida o vencida.');
   }
 
@@ -3187,7 +4283,7 @@ function crearServidor(opciones) {
   }
 
   async function iniciarSesionAdmin(req, res) {
-    const cuerpo = await leerJson(req);
+    const cuerpo = await leerJson(req, 64 * 1024);
     const usuario = texto(cuerpo.usuario, 160).trim();
     const contrasena = String(cuerpo.contrasena || cuerpo.password || '');
     const mantener = !!cuerpo.mantener;
@@ -3217,7 +4313,7 @@ function crearServidor(opciones) {
 
 
   async function iniciarSesionAdminOauth(req, res) {
-    const cuerpo = await leerJson(req);
+    const cuerpo = await leerJson(req, 64 * 1024);
     const acceso = String(cuerpo.access_token || '');
     const mantener = !!cuerpo.mantener;
     if (!acceso) throw new ErrorHttp(400, 'Falta la sesion de Google o Apple.');
@@ -3256,7 +4352,7 @@ function crearServidor(opciones) {
   }
 
   async function recuperarSesionAdmin(req, res) {
-    const cuerpo = await leerJson(req);
+    const cuerpo = await leerJson(req, 64 * 1024);
     const usuario = texto(cuerpo.usuario, 160).trim();
     if (!usuario) throw new ErrorHttp(400, 'Escribe primero tu usuario administrador.');
     limitar(req, 'admin-recuperar:' + usuario.toLowerCase(), 5);
@@ -3449,7 +4545,7 @@ function crearServidor(opciones) {
           throw new ErrorHttp(403, 'El registro esta cerrado por ahora. Si ya tienes cuenta, inicia sesion.');
         }
         limitar(req, 'registro', 12);
-        const cuerpo = await leerJson(req);
+        const cuerpo = await leerJson(req, 64 * 1024);
         const correo = texto(cuerpo.email, 200).trim().toLowerCase();
         const contrasena = String(cuerpo.password || '');
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
@@ -3881,7 +4977,7 @@ function crearServidor(opciones) {
         throw new ErrorHttp(410, 'La transferencia bancaria no esta disponible. Usa tarjeta o PayPal en Ajustes > Planes y pagos.');
       }
       if (ruta === '/api/pagos/paypal/webhook' && req.method === 'POST') {
-        const evento = await leerJson(req);
+        const evento = await leerJson(req, 1024 * 1024);
         const webhookId = String(env.PAYPAL_WEBHOOK_ID || '').trim();
         const configWebhook = await leerConfigCobro(almacen);
         if (paypalModo(env, configWebhook) === 'live' && !webhookId) {
@@ -3945,15 +5041,19 @@ function crearServidor(opciones) {
       }
       if (req.method === 'GET' && /^\/api\/(?:fotos|archivos)\/f[a-f0-9]{36}$/.test(ruta)) {
         const tokenEnlace = url.searchParams.get('enlace');
+        let enlaceFoto = null;
         if (tokenEnlace) {
-          const enlaceFoto = await almacen.getEnlacePorHash(hash(tokenEnlace));
-          if (!enlaceFoto || enlaceFoto.revocado ||
-              new Date(enlaceFoto.expiraEn) <= new Date()) {
+          enlaceFoto = (await resolverEnlaceCliente(almacen, tokenEnlace)).enlace;
+          if (!enlaceVigente(enlaceFoto)) {
             throw new ErrorHttp(410, 'Este enlace ya no esta activo.');
           }
         }
         const foto = await obtenerArchivo(almacen, env, ruta.split('/').pop());
         if (!foto || !foto.buffer || !foto.buffer.length) throw new ErrorHttp(404, 'Archivo no encontrado.');
+        if (enlaceFoto && foto.usuarioId &&
+            String(foto.usuarioId) !== String(enlaceFoto.usuarioId)) {
+          throw new ErrorHttp(410, 'Este enlace ya no esta activo.');
+        }
         return responder(res, 200, foto.buffer, {
           'Content-Type': mimeSeguro(foto.mime),
           'Content-Length': String(foto.buffer.length),
@@ -3979,12 +5079,20 @@ function crearServidor(opciones) {
         const automatico = !!(cuerpo && cuerpo.automatico);
         const obraId = automatico ? 'auto' : texto(cuerpo && cuerpo.obraId, 120);
         if (!obraId) throw new ErrorHttp(400, 'Falta la obra del enlace.');
+        const guardadoEnlace = await almacen.getEstado(usuario.id).catch(() => null);
+        const estadoEnlace = guardadoEnlace && guardadoEnlace.estado
+          ? guardadoEnlace.estado : {};
+        let obraEnlace = null;
         if (obraId !== 'todas' && obraId !== 'auto') {
-          const guardado = await almacen.getEstado(usuario.id);
-          const obra = guardado && guardado.estado && Array.isArray(guardado.estado.obras)
-            ? guardado.estado.obras.find((o) => o && String(o.id) === obraId) : null;
-          if (!obra) throw new ErrorHttp(404, 'Esa obra no existe en su cuenta. Sincronice primero.');
+          obraEnlace = Array.isArray(estadoEnlace.obras)
+            ? estadoEnlace.obras.find((o) => o && String(o.id) === obraId) : null;
+          if (!obraEnlace) throw new ErrorHttp(404, 'Esa obra no existe en su cuenta. Sincronice primero.');
         }
+        const perfilEnlace = perfilDueno(estadoEnlace);
+        const nombreCliente = texto(cuerpo && cuerpo.nombreCliente, 120);
+        const slugEnlace = slugCliente(nombreCliente ||
+          (automatico ? (perfilEnlace.empresa || perfilEnlace.nombre)
+            : (obraEnlace ? obraEnlace.name : perfilEnlace.nombre)));
         const dias = automatico ? 365
           : ([7, 30, 90].includes(Number(cuerpo.dias)) ? Number(cuerpo.dias) : 30);
         if (automatico) {
@@ -4003,11 +5111,15 @@ function crearServidor(opciones) {
             }
           }
         }
-        const token = crypto.randomBytes(32).toString('base64')
-          .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        let token = '';
+        do {
+          token = crypto.randomBytes(32).toString('base64')
+            .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        } while (token.includes('--'));
         const enlace = {
           id: 'en' + crypto.randomBytes(8).toString('hex'),
           tokenHash: hash(token), usuarioId: usuario.id, obraId,
+          nombreCliente, slug: slugEnlace,
           creadoEn: ahora(),
           expiraEn: new Date(Date.now() + dias * 86400000).toISOString(),
           revocado: false, ultimoUso: null
@@ -4016,7 +5128,8 @@ function crearServidor(opciones) {
         const origen = origenPublico(req, env);
         return responder(res, 201, {
           ok: true, id: enlace.id, expiraEn: enlace.expiraEn,
-          url: origen + '/cliente/' + token
+          nombreCliente, slug: slugEnlace,
+          url: origen + '/cliente/' + (slugEnlace ? slugEnlace + '--' : '') + token
         });
       }
       if (ruta === '/api/enlaces' && req.method === 'GET') {
@@ -4026,6 +5139,7 @@ function crearServidor(opciones) {
         return responder(res, 200, {
           enlaces: lista.map((e) => ({
             id: e.id, obraId: e.obraId, creadoEn: e.creadoEn, expiraEn: e.expiraEn,
+            nombreCliente: e.nombreCliente || '', slug: e.slug || '',
             revocado: !!e.revocado, ultimoUso: e.ultimoUso || null,
             vigente: !e.revocado && new Date(e.expiraEn) > new Date()
           }))
@@ -4039,34 +5153,147 @@ function crearServidor(opciones) {
         if (!ok) throw new ErrorHttp(404, 'Ese enlace no existe en su cuenta.');
         return responder(res, 200, { ok: true });
       }
-      if (req.method === 'GET' && /^\/cliente\/[A-Za-z0-9_-]{20,80}(\/[A-Za-z0-9_-]{1,120})?$/.test(ruta)) {
-        limitar(req, 'cliente', 120);
+      if (req.method === 'GET' && /^\/cliente\/[A-Za-z0-9_-]{20,140}(\/[A-Za-z0-9_%-]{1,180})?$/.test(ruta)) {
+        limitar(req, 'cliente', 180);
         const partes = ruta.split('/');
-        const token = partes[2];
-        const obraPedida = partes[3] ? decodificar(partes[3]) : '';
-        const enlace = await almacen.getEnlacePorHash(hash(token));
-        if (!enlace || enlace.revocado || new Date(enlace.expiraEn) <= new Date()) {
-          return responder(res, 410, paginaEnlaceVencido());
-        }
-        const guardado = await almacen.getEstado(enlace.usuarioId);
-        const estado = guardado && guardado.estado ? guardado.estado : {};
-        const obras = (Array.isArray(estado.obras) ? estado.obras : [])
-          .filter((o) => o && !o.archivada);
-        almacen.tocarEnlace(enlace.id).catch(() => {});
-        const esTodas = enlace.obraId === 'todas' || enlace.obraId === 'auto';
-        if (esTodas && !obraPedida) {
-          return responder(res, 200, paginaClienteTodas(obras, enlace.expiraEn, token),
+        const contexto = await contextoPortalCliente(
+          almacen, env, partes[2], partes[3] ? decodificar(partes[3]) : '');
+        if (!contexto) return responder(res, 410, paginaEnlaceVencido());
+        almacen.tocarEnlace(contexto.enlace.id).catch(() => {});
+        let htmlCliente = '';
+        try { htmlCliente = fs.readFileSync(RUTA_CLIENTE, 'utf8'); } catch (e) { htmlCliente = ''; }
+        if (!htmlCliente) {
+          return responder(res, 200, paginaCliente(contexto.obra,
+            contexto.estado.entradas, contexto.enlace.expiraEn,
+            contexto.esTodas ? '/cliente/' + partes[2] : '', contexto.token),
             { 'X-Robots-Tag': 'noindex, nofollow' });
         }
-        const obraIdBuscada = esTodas ? obraPedida : String(enlace.obraId);
-        if (!esTodas && obraPedida && obraPedida !== String(enlace.obraId)) {
-          return responder(res, 410, paginaEnlaceVencido());
+        return responder(res, 200, htmlCliente, {
+          'X-Robots-Tag': 'noindex, nofollow',
+          'Cache-Control': 'no-store'
+        });
+      }
+      const coincidenciaClienteApi = ruta.match(
+        /^\/api\/cliente\/([A-Za-z0-9_-]{20,140})(?:\/(presencia|ia))?$/);
+      if (coincidenciaClienteApi &&
+          ((req.method === 'GET' && !coincidenciaClienteApi[2]) ||
+           (req.method === 'POST' && coincidenciaClienteApi[2]))) {
+        limitar(req, 'cliente-api', 240);
+        const cuerpoCliente = req.method === 'POST' ? await leerJson(req) : {};
+        const obraPedida = texto(
+          url.searchParams.get('obra') || (cuerpoCliente && cuerpoCliente.obraId) || '', 180);
+        const contexto = await contextoPortalCliente(
+          almacen, env, coincidenciaClienteApi[1], obraPedida);
+        if (!contexto) throw new ErrorHttp(410, 'Este enlace ya no esta activo.');
+        almacen.tocarEnlace(contexto.enlace.id).catch(() => {});
+        if (!coincidenciaClienteApi[2]) {
+          return responder(res, 200, contexto.portal,
+            { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
         }
-        const obra = obras.find((o) => String(o.id) === obraIdBuscada);
-        if (!obra) return responder(res, 410, paginaEnlaceVencido());
-        return responder(res, 200, paginaCliente(obra, estado.entradas, enlace.expiraEn,
-          esTodas ? '/cliente/' + token : '', token),
-          { 'X-Robots-Tag': 'noindex, nofollow' });
+        if (coincidenciaClienteApi[2] === 'presencia') {
+          const sesionId = texto(cuerpoCliente && cuerpoCliente.sesionId, 80)
+            .replace(/[^A-Za-z0-9_-]/g, '');
+          if (sesionId.length < 8) throw new ErrorHttp(400, 'Falta la sesion del portal.');
+          const estadoPresencia = ['activo', 'oculto', 'cerrado']
+            .includes(cuerpoCliente && cuerpoCliente.estado)
+            ? cuerpoCliente.estado : 'activo';
+          const presencia = await almacen.putPresencia({
+            id: 'pr' + hash(contexto.enlace.id + '|' + sesionId).slice(0, 24),
+            enlaceId: contexto.enlace.id, usuarioId: contexto.enlace.usuarioId,
+            obraId: texto(contexto.obra.id, 120), sesionId,
+            estado: estadoPresencia,
+            duenoSlug: contexto.enlace.slug ||
+              slugCliente(contexto.perfil.empresa || contexto.perfil.nombre),
+            ruta: texto(cuerpoCliente && cuerpoCliente.ruta, 160),
+            idioma: texto(cuerpoCliente && cuerpoCliente.idioma, 30),
+            plataforma: texto(cuerpoCliente && cuerpoCliente.plataforma, 60),
+            pantalla: texto(cuerpoCliente && cuerpoCliente.pantalla, 30),
+            zonaHoraria: texto(cuerpoCliente && cuerpoCliente.zonaHoraria, 60),
+            ipHash: hash(ipCliente(req)).slice(0, 24),
+            userAgent: texto(req.headers['user-agent'], 240),
+            creadoEn: ahora(), ultimoLatido: ahora()
+          });
+          return responder(res, 200, {
+            ok: true, presencia: presenciaPublica(presencia),
+            ia: { viva: contexto.portal.ia.viva, resumen: contexto.analisis.resumen,
+              alertas: contexto.analisis.alertas.length }
+          }, { 'Cache-Control': 'no-store' });
+        }
+        limitar(req, 'cliente-ia', 60);
+        if (!contexto.portal.ia.viva) {
+          return responder(res, 200, { ok: true, ia: {
+            respuesta: 'La IA de este proyecto esta desactivada en los ajustes del ingeniero.',
+            aclaraciones: [], alertas: [], sugerencias: []
+          } });
+        }
+        return responder(res, 200, { ok: true,
+          ia: responderIaViva(cuerpoCliente && cuerpoCliente.pregunta,
+            contexto.portal, contexto.analisis),
+          clima: contexto.clima }, { 'Cache-Control': 'no-store' });
+      }
+      if (ruta === '/api/ia/viva' && req.method === 'GET') {
+        const usuario = await usuarioPublico(req);
+        limitar(req, 'ia-viva:' + usuario.id, 120);
+        const guardado = await almacen.getEstado(usuario.id).catch(() => null);
+        const estado = guardado && guardado.estado ? guardado.estado : {};
+        const perfil = perfilDueno(estado);
+        const presencias = almacen.listPresencias
+          ? await almacen.listPresencias({ usuarioId: usuario.id }).catch(() => []) : [];
+        const enlaces = await almacen.listEnlaces(usuario.id, null).catch(() => []);
+        const ecosistema = analizarEcosistemaIa(estado, presencias, enlaces);
+        let clima = null;
+        if (perfil.tipoIa === 'completa' || perfil.tipoIa === 'clima') {
+          const conCoords = listaCliente(estado.obras)
+            .filter((o) => !o.archivada).map((o) => parseCoords(o)).find(Boolean);
+          if (conCoords) clima = await obtenerClimaIa(env, conCoords.lat, conCoords.lng);
+        }
+        return responder(res, 200, { ok: true, tipoIa: perfil.tipoIa,
+          viva: perfil.tipoIa !== 'apagada', ia: ecosistema, clima },
+          { 'Cache-Control': 'no-store' });
+      }
+      if (ruta === '/api/ia/preguntar' && req.method === 'POST') {
+        const usuario = await usuarioPublico(req);
+        limitar(req, 'ia-preguntar:' + usuario.id, 60);
+        const cuerpo = await leerJson(req);
+        const guardado = await almacen.getEstado(usuario.id).catch(() => null);
+        const estado = guardado && guardado.estado ? guardado.estado : {};
+        const perfil = perfilDueno(estado);
+        if (perfil.tipoIa === 'apagada') {
+          return responder(res, 200, { ok: true, ia: {
+            respuesta: 'La IA esta desactivada en Ajustes > IA de VIGIA.',
+            aclaraciones: [], alertas: [], sugerencias: [] } });
+        }
+        const pregunta = texto(cuerpo && cuerpo.pregunta, 500);
+        const q = normalizarPregunta(pregunta);
+        if (/cliente|viendo|portal|enlace|ecosistema|conectad/.test(q)) {
+          const presencias = almacen.listPresencias
+            ? await almacen.listPresencias({ usuarioId: usuario.id }).catch(() => []) : [];
+          const enlaces = await almacen.listEnlaces(usuario.id, null).catch(() => []);
+          const ecosistema = analizarEcosistemaIa(estado, presencias, enlaces);
+          return responder(res, 200, { ok: true, ia: {
+            respuesta: ecosistema.resumen, aclaraciones: [
+              'Cliente viendo ahora significa que su portal envio latido en los ultimos 90 segundos. No puede editar: solo ve, baja fotos y documentos, y me pregunta.'],
+            alertas: ecosistema.alertas, sugerencias: ['¿Qué obra necesita atención?',
+              '¿Va a llover?', 'Aclárame los puntos importantes']
+          }, ecosistema });
+        }
+        const obras = listaCliente(estado.obras).filter((o) => !o.archivada);
+        if (!obras.length) {
+          return responder(res, 200, { ok: true, ia: {
+            respuesta: 'Todavia no tienes obras activas. Crea la primera y empiezo a leer su avance, bitacora, fotos y clima.',
+            aclaraciones: [], alertas: [], sugerencias: [] } });
+        }
+        const obra = obraDesdeSegmento(obras, texto(cuerpo && cuerpo.obraId, 180)) ||
+          obras.slice().sort((a, b) =>
+            analizarObraIa(estado, a, null).salud -
+            analizarObraIa(estado, b, null).salud)[0];
+        const coords = parseCoords(obra);
+        const clima = (perfil.tipoIa === 'completa' || perfil.tipoIa === 'clima') && coords
+          ? await obtenerClimaIa(env, coords.lat, coords.lng) : null;
+        const portal = datosPortalCliente(estado, obra, '', null, guardado);
+        const analisis = analizarObraIa(estado, obra, clima);
+        return responder(res, 200, { ok: true,
+          ia: responderIaViva(pregunta, portal, analisis), clima, analisis });
       }
       if (ruta === '/api/estado' && req.method === 'GET') {
         const usuario = await usuarioPublico(req);
@@ -4080,6 +5307,7 @@ function crearServidor(opciones) {
       }
       if (ruta === '/api/estado' && req.method === 'PUT') {
         const usuario = await usuarioPublico(req);
+        limitar(req, 'estado:' + usuario.id, 180);
         const estado = await leerJson(req);
         if (!esObjeto(estado) || !Array.isArray(estado.obras)) {
           throw new ErrorHttp(400, 'El estado debe ser un objeto con la lista de obras.');
@@ -4164,7 +5392,8 @@ function crearServidor(opciones) {
       }
       if (ruta === '/api/accion' && req.method === 'POST') {
         const usuario = await usuarioPublico(req);
-        const accion = await leerJson(req);
+        limitar(req, 'accion:' + usuario.id, 600);
+        const accion = await leerJson(req, 64 * 1024);
         await almacen.addAccion(usuario, accion);
         const auditoria = {
           id: 'A-' + crypto.randomUUID().slice(0, 8).toUpperCase(),
@@ -4193,8 +5422,54 @@ function crearServidor(opciones) {
         return responder(res, 200, { ok: true, usuario: sesion.usuario, rol: 'Administrador', expiraEn: sesion.expiraEn || null });
       }
       if (ruta === '/api/admin/acciones' && req.method === 'POST') return await accionesAdmin(req, res);
+      if (ruta === '/api/admin/ia-viva' && req.method === 'GET') {
+        await exigirAdmin(req);
+        const clientesIa = await almacen.listRecords('nexgile_clients', 5000);
+        const proyectosIa = await almacen.listRecords('nexgile_projects', 5000);
+        const presenciasIa = almacen.listPresencias
+          ? await almacen.listPresencias({ limite: 500 }).catch(() => []) : [];
+        const enlacesIa = almacen.listEnlacesTodos
+          ? await almacen.listEnlacesTodos().catch(() => []) : [];
+        const ia = resumenIaAdmin(clientesIa, proyectosIa, presenciasIa);
+        ia.enlacesVigentes = enlacesIa.filter(enlaceVigente).length;
+        return responder(res, 200, { ok: true, ia }, { 'Cache-Control': 'no-store' });
+      }
+      if (ruta === '/api/admin/ia/preguntar' && req.method === 'POST') {
+        await exigirAdmin(req);
+        const cuerpo = await leerJson(req);
+        const clientesIa = await almacen.listRecords('nexgile_clients', 5000);
+        const proyectosIa = await almacen.listRecords('nexgile_projects', 5000);
+        const presenciasIa = almacen.listPresencias
+          ? await almacen.listPresencias({ limite: 500 }).catch(() => []) : [];
+        const ia = resumenIaAdmin(clientesIa, proyectosIa, presenciasIa);
+        const q = normalizarPregunta(cuerpo && cuerpo.pregunta);
+        let respuesta = ia.resumen;
+        if (/viendo|portal|conectad|presencia|cliente/.test(q)) {
+          respuesta = ia.presencia.enLinea
+            ? 'Ahora mismo hay ' + ia.presencia.enLinea + ' cliente(s) viendo su portal, de ' +
+              ia.presencia.usuariosEnLinea + ' cuenta(s) de ingeniero.'
+            : 'Ahora mismo ningun cliente esta viendo su portal. El ultimo latido queda guardado 7 dias.';
+        } else if (/critic|riesgo|problema|alerta/.test(q)) {
+          respuesta = ia.proyectosCriticos
+            ? 'Hay ' + ia.proyectosCriticos + ' proyecto(s) en estado critico y ' +
+              ia.sinMovimiento7Dias + ' sin movimiento en 7 dias.'
+            : 'No hay proyectos en estado critico. Sin movimiento en 7 dias: ' +
+              ia.sinMovimiento7Dias + '.';
+        }
+        return responder(res, 200, { ok: true, ia: {
+          respuesta,
+          aclaraciones: ['Viendo ahora = latido del portal en los ultimos 90 segundos. El cliente solo lee y baja; no edita la obra.'],
+          alertas: [], sugerencias: ['¿Quién está viendo su portal?',
+            '¿Qué proyectos están críticos?', '¿Cómo está el ecosistema?']
+        }, ecosistema: ia });
+      }
       if (ruta === '/api/admin/estado-comunicacion' && req.method === 'GET') {
         await exigirAdmin(req);
+        const presenciasCom = almacen.listPresencias
+          ? await almacen.listPresencias({ limite: 500 }).catch(() => []) : [];
+        const presenciaCom = resumenPresencias(presenciasCom);
+        const iaCom = { viva: true, clientesViendoAhora: presenciaCom.enLinea,
+          usuariosConClienteEnLinea: presenciaCom.usuariosEnLinea };
         if (almacen.contarRecords) {
           const clientes = await almacen.contarRecords('nexgile_clients');
           const proyectos = await almacen.contarRecords('nexgile_projects');
@@ -4204,7 +5479,10 @@ function crearServidor(opciones) {
             clientes: clientes.total,
             proyectosTotales: proyectos.total,
             proyectosDesdePublica: publicos.total,
-            ultimaSync: publicos.ultima || ''
+            ultimaSync: publicos.ultima || '',
+            presencia: { enLinea: presenciaCom.enLinea, total: presenciaCom.total,
+              usuariosEnLinea: presenciaCom.usuariosEnLinea },
+            ia: iaCom
           });
         }
         const clientes = await almacen.listRecords('nexgile_clients', 5000);
@@ -4215,7 +5493,10 @@ function crearServidor(opciones) {
           clientes: clientes.length,
           proyectosTotales: proyectos.length,
           proyectosDesdePublica: publicos.length,
-          ultimaSync: publicos.reduce((max, p) => (String(p.updated_at) > max ? String(p.updated_at) : max), '')
+          ultimaSync: publicos.reduce((max, p) => (String(p.updated_at) > max ? String(p.updated_at) : max), ''),
+          presencia: { enLinea: presenciaCom.enLinea, total: presenciaCom.total,
+            usuariosEnLinea: presenciaCom.usuariosEnLinea },
+          ia: iaCom
         });
       }
 
@@ -4281,5 +5562,8 @@ module.exports = {
   extraerFotosDelEstado, guardarFoto, extraerArchivosDelEstado, guardarArchivo,
   aplicarUrlsArchivo, extraerArchivoDeDocumento, obtenerArchivo,
   configStorage, supabaseStorageConfigurado, registrarUsuarioSupabase, VERSION,
-  mapearResultadosPhoton, conteoProtegido, reduccionProtegida
+  mapearResultadosPhoton, conteoProtegido, reduccionProtegida,
+  slugCliente, tokenDesdeSegmento, datosPortalCliente, interpretarClimaIa,
+  analizarObraIa, responderIaViva, analizarEcosistemaIa, resumenPresencias,
+  resumenIaAdmin, contextoPortalCliente
 };

@@ -3,7 +3,7 @@ services:
     name: nexgile-vigia
     runtime: node
     plan: free
-    buildCommand: npm install && (command -v g++ >/dev/null && g++ -O2 -std=c++17 -o 01-Backend/02-Cpp/motor-vigia 01-Backend/02-Cpp/motor.cpp || echo "sin g++: motor C++ no compilado")
+    buildCommand: npm install && if command -v g++ >/dev/null; then g++ -O2 -std=c++17 -o 01-Backend/02-Cpp/motor-vigia 01-Backend/02-Cpp/motor.cpp; else echo "sin g++: motor C++ no compilado"; fi
     startCommand: npm start
     healthCheckPath: /api/salud
     envVars:

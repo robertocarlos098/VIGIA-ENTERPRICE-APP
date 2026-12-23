@@ -18,11 +18,49 @@ Un solo backend sirve y comunica las dos aplicaciones sin mezclarlas:
   borra el token del navegador y lo revoca en el servidor.
   La pantalla tambien se ve al abrir el HTML suelto, pero entrar solo
   funciona desde Render en /privada, donde vive el backend.
-- Version actual: VIGIA 3.1.5.8.0D. Al subir una version nueva a Render,
+- Version actual: VIGIA 3.1.5.8.0U. Al subir una version nueva a Render,
   la publica y el admin revisan /api/version al abrir, al volver a la
   app, al recuperar internet y cada 5 minutos. Si hay version mayor,
   aparece Hay una actualizacion de VIGIA con el boton Actualizar la
   app. Actualizar recarga sin cerrar sesion ni borrar datos.
+- HTML corregido (3.1.5.8.0U): misma letra en codigo y estado,
+  menu y conteo de fotos con icono, camara y Abrir obra.
+- Tarjeta de obra (3.1.5.8.0M): codigo y estado pares con
+  icono segun su funcion; camara y Abrir obra en letra pequena.
+- Tema inmediato (3.1.5.8.0L): sin transiciones de color;
+  oscuro a claro y claro a oscuro cambian normal, al instante.
+- Filas fluidas (3.1.5.8.0K): codigo nuevo unico con variables
+  nuevas, sin capas I/J encima; la fila no cambia con el cursor.
+- Botones fluidos (3.1.5.8.0J): refuerzo visible de la I,
+  misma altura exacta y fila abierta sin fondo.
+- Botones fluidos (3.1.5.8.0I): codigo y estado alineados,
+  estado del GPS segun el tema y sin sombra al pasar el
+  cursor en publica, admin y cliente.
+- Obra y perfil (3.1.5.8.0H): tres puntos pequenos y visibles,
+  letras de la tarjeta como el resto y menus sin silueta negra
+  al pasar el cursor en publica, admin y cliente.
+- Tema gris premium (3.1.5.8.0G): solo tema, sin quitar funciones.
+  Oscuro gris muy oscuro, claro con letras oscuras, botones del
+  mapa segun el tema, sesion de obra premium con icono y botones
+  coherentes, y acceso un poco mas pequeno.
+- IA viva y portal del cliente (3.1.5.8.0F): la app publica NO cambia;
+  solo se agregan funciones. El enlace del cliente puede llevar su
+  nombre delante del codigo seguro (/cliente/nombre--CODIGO) y abre
+  02-Frontend/04-Cliente: solo lectura, avance, fotos, bitacora,
+  cronograma y documentos para bajar, sin montos y sin editar.
+  La IA viva lee obra, bitacora, fotos y clima en vivo, aclara los
+  puntos importantes y responde preguntas del cliente, del ingeniero
+  (Ajustes > Link de mi cliente) y del admin (tarjeta IA viva).
+  Presencia real: el portal late cada 30 s y el backend sabe quien
+  esta viendo su obra ahora (latido de los ultimos 90 segundos).
+- Parche final (3.1.5.8.0E): correcciones y funciones sin quitar ni
+  sustituir variables existentes. Presupuesto y gastos, valuaciones,
+  subcontratistas, clima, personal previsto, almacen, equipos y
+  herramientas llegan al admin; y lo que el admin crea o corrige en
+  inventario, equipos, notas, incidencias, gastos, subcontratistas y
+  valuaciones vuelve a la misma obra de la publica. Una sola copia
+  index.html por app, sin index_1/index_2/index_3, e interfaz suave
+  en claro y oscuro en movil, PC y laptop.
 - Temas y fotos (3.1.5.8.0D): misma app sin funciones duplicadas;
   tocar menus o acciones no marca azul en claro ni en oscuro; el tema
   claro queda claro en movil y PC; y en cada obra la accion de fotos

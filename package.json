@@ -1,6 +1,6 @@
 {
   "name": "nexgile-vigia-comunicacion",
-  "version": "3.1.5.8.0D",
+  "version": "3.1.5.8.0U",
   "private": true,
   "description": "Backend unico que comunica el area publica VIGIA con el area privada Nexgile ConstructIQ",
   "main": "01-Backend/server.js",
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node 01-Backend/server.js",
-    "test": "node 06-Pruebas/prueba-terminal.js && node 06-Pruebas/prueba-archivos.js && node 06-Pruebas/prueba-comunicacion.js && node 06-Pruebas/prueba-estabilidad.js && node 06-Pruebas/prueba-lanzamiento.js && node 06-Pruebas/prueba-pagos-banco.js && node 06-Pruebas/prueba-auditoria.js && node 06-Pruebas/prueba-enlaces.js && node 06-Pruebas/prueba-anuncios.js && node 06-Pruebas/prueba-motores.js && node 06-Pruebas/prueba-candados.js"
+    "test": "node 06-Pruebas/prueba-terminal.js && node 06-Pruebas/prueba-archivos.js && node 06-Pruebas/prueba-comunicacion.js && node 06-Pruebas/prueba-estabilidad.js && node 06-Pruebas/prueba-lanzamiento.js && node 06-Pruebas/prueba-pagos-banco.js && node 06-Pruebas/prueba-auditoria.js && node 06-Pruebas/prueba-enlaces.js && node 06-Pruebas/prueba-anuncios.js && node 06-Pruebas/prueba-motores.js && node 06-Pruebas/prueba-candados.js && node 06-Pruebas/prueba-ia-viva.js && node 06-Pruebas/prueba-tema-gris.js"
   },
   "dependencies": {
     "pg": "^8.13.1"

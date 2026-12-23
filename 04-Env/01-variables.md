@@ -8,7 +8,7 @@ el HTML, en GitHub ni en el frontend.
 | DATABASE_URL | Si | PostgreSQL de Supabase donde viven obras, clientes y proyectos |
 | SUPABASE_URL | Si | Proyecto Supabase de la sesion de clientes de VIGIA publica |
 | SUPABASE_ANON_KEY | Si | Clave anon o publishable de Supabase; es publica por diseno |
-| SUPABASE_SERVICE_ROLE_KEY | Para Storage | Clave service_role de Supabase; solo vive en Render y guarda fotos y PDF en Supabase Storage. Nunca va en el HTML ni en GitHub |
+| SUPABASE_SERVICE_ROLE_KEY | Si | Clave service_role de Supabase; solo vive en Render y guarda fotos y PDF en Supabase Storage. Nunca va en el HTML ni en GitHub |
 | SUPABASE_STORAGE_BUCKET | No | Bucket privado de archivos; por defecto vigia-archivos y el backend lo crea solo si no existe |
 | ADMIN_USER | Si | Usuario de la pantalla VIGIA ADMIN; en Render viene como admin |
 | ADMIN_PASSWORD | Si | Contrasena que escribes en VIGIA ADMIN |
@@ -31,12 +31,12 @@ reemplaza al sincronizar. ADMIN_SESSION_SECRET puede generarlo Render; es
 una firma interna y no se escribe en la pantalla de acceso.
 
 DATABASE_URL sale de Supabase > Connect o Settings > Database, usando la
-conexion Session del pooler. Si la clave de la base tiene caracteres
+conexion Transaction del pooler (puerto 6543). Si la clave de la base tiene caracteres
 especiales, en la URL deben ir codificados.
 
-Formato correcto de DATABASE_URL en Render (Session pooler):
+Formato correcto de DATABASE_URL en Render (Transaction pooler):
 
-postgresql://postgres.<referencia>:<clave-base-datos>@aws-1-us-east-2.pooler.supabase.com:5432/postgres
+postgresql://postgres.<referencia>:<clave-base-datos>@aws-1-us-east-2.pooler.supabase.com:6543/postgres
 
 El backend corrige automaticamente el usuario si en el pooler pusiste solo
 postgres, tomando la referencia desde SUPABASE_URL. No puede corregir una

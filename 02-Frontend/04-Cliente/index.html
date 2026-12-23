@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f5f6f8" />
+  <meta name="robots" content="noindex,nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>VIGIA | Portal del cliente</title>
+  <style>
+    :root{--ink:#18212b;--muted:#75808c;--line:#e8ebef;--paper:#fff;--bg:#f5f6f8;--accent:#bd3038;--accent-soft:#fff0f0;--green:#23845d;--shadow:0 12px 34px rgba(22,34,48,.06)}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button{font:inherit;cursor:pointer}.app{min-height:100vh}.topbar{height:72px;background:rgba(255,255,255,.92);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,5vw,72px);position:sticky;top:0;z-index:5;backdrop-filter:blur(14px)}.brand{display:flex;align-items:center;gap:11px;font-weight:800;letter-spacing:.13em}.brand-mark{width:34px;height:34px;border-radius:11px;background:var(--accent);display:grid;place-items:center;color:white;font-size:17px;box-shadow:0 5px 12px #bd303833}.brand small{display:block;font-size:9px;letter-spacing:.2em;color:var(--muted);font-weight:700;margin-top:-3px}.top-right{display:flex;align-items:center;gap:18px;color:var(--muted);font-size:13px}.secure{display:flex;align-items:center;gap:7px}.avatar{width:34px;height:34px;border-radius:50%;background:#e9edf1;color:#394653;display:grid;place-items:center;font-weight:700}.wrap{max-width:1160px;margin:auto;padding:38px 24px 64px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}h1{font-size:clamp(27px,4vw,38px);line-height:1.15;letter-spacing:-.04em;margin:7px 0 8px}.sub{color:var(--muted);margin:0}.welcome{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:26px}.project-code{font-size:12px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:99px;padding:9px 13px;white-space:nowrap}.hero{position:relative;min-height:290px;border-radius:22px;overflow:hidden;background-color:#65717b;background-image:linear-gradient(90deg,rgba(14,24,33,.84),rgba(14,24,33,.23));background-position:center;background-size:cover;color:#fff;display:flex;align-items:flex-end;padding:30px}.hero-content{max-width:580px}.hero .eyebrow{color:#ffd6d8}.hero h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.035em;margin:5px 0}.hero p{color:#e0e5e9;margin:0}.hero-meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:17px;color:#f0f2f4;font-size:13px}.hero-meta span{display:flex;align-items:center;gap:7px}.status{position:absolute;right:24px;top:24px;background:#ffffffeb;color:#216e50;padding:8px 12px;border-radius:99px;font-size:12px;font-weight:700}.dot{width:7px;height:7px;border-radius:50%;background:#32a875;display:inline-block}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0 28px}.stat,.panel{background:var(--paper);border:1px solid var(--line);border-radius:17px;box-shadow:var(--shadow)}.stat{padding:19px 20px}.stat-label{font-size:12px;color:var(--muted)}.stat-value{font-size:21px;font-weight:750;letter-spacing:-.03em;margin-top:5px}.stat-note{font-size:11px;color:var(--muted);margin-top:2px}.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,.8fr);gap:18px;align-items:start}.panel{padding:22px;margin-bottom:18px}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:17px}.panel h3{font-size:16px;margin:0;letter-spacing:-.02em}.muted{color:var(--muted);font-size:12px}.text-link{border:0;background:none;color:var(--accent);font-size:12px;font-weight:700;padding:5px}.tabs{display:flex;gap:6px;overflow:auto;border-bottom:1px solid var(--line);margin:-2px 0 18px}.tab{border:0;background:none;padding:10px 13px;color:var(--muted);font-size:13px;white-space:nowrap;border-bottom:2px solid transparent}.tab.active{color:var(--accent);border-color:var(--accent);font-weight:700}.gallery{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:9px}.photo{height:126px;border-radius:11px;overflow:hidden;position:relative;background:#d9dee2;cursor:pointer}.photo:first-child{height:261px;grid-row:span 2}.photo img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}.photo:hover img{transform:scale(1.04)}.photo span{position:absolute;left:9px;bottom:8px;background:#111a;color:white;border-radius:6px;padding:4px 7px;font-size:10px}.activity{display:flex;gap:13px;padding:13px 0;border-bottom:1px solid var(--line)}.activity:last-child{border:0;padding-bottom:0}.activity-icon{width:34px;height:34px;border-radius:10px;background:#f3f5f7;display:grid;place-items:center;flex:none}.activity strong{display:block;font-size:13px}.activity p{margin:2px 0;color:var(--muted);font-size:12px}.activity time{font-size:10px;color:#9aa3ac}.map{height:180px;border-radius:12px;overflow:hidden;position:relative;background-color:#e7ece8;background-image:linear-gradient(35deg,transparent 47%,#fff 48%,#fff 51%,transparent 52%),linear-gradient(120deg,transparent 45%,#fff 46%,#fff 49%,transparent 50%),linear-gradient(8deg,transparent 65%,#d3ddd3 66%,#d3ddd3 68%,transparent 69%);background-size:130px 100px,170px 120px,100% 100%}.map-label{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);background:#fff;padding:8px 11px;border-radius:9px;box-shadow:0 4px 14px #26352222;font-size:11px;font-weight:700;white-space:nowrap}.pin{display:inline-block;width:9px;height:9px;background:var(--accent);border:2px solid white;border-radius:50%;box-shadow:0 0 0 5px #bd303826;margin-right:6px}.map-foot{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:11px;color:var(--muted)}.document{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.document:last-child{border:0}.doc-icon{width:34px;height:38px;border-radius:8px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:10px;font-weight:800}.document strong{font-size:12px;display:block}.document small{color:var(--muted);font-size:10px}.download{margin-left:auto;border:1px solid var(--line);background:white;border-radius:8px;padding:6px 9px;color:#485460;font-size:11px}.footer{text-align:center;color:#9aa3ac;font-size:11px;padding:20px 0}.empty{padding:24px;text-align:center;color:var(--muted);font-size:13px;background:#fafbfc;border:1px dashed var(--line);border-radius:12px}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1d2934;color:white;padding:11px 16px;border-radius:10px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}.toast.show{opacity:1}.modal{display:none;position:fixed;inset:0;background:#101820dd;z-index:30;align-items:center;justify-content:center;padding:20px}.modal.open{display:flex}.modal img{max-width:min(100%,1000px);max-height:85vh;border-radius:12px}.modal button{position:absolute;right:22px;top:18px;background:#ffffff22;color:white;border:1px solid #ffffff55;border-radius:50%;width:40px;height:40px;font-size:22px}
+    @media(max-width:760px){.topbar{height:64px;padding:0 17px}.top-right .secure{display:none}.wrap{padding:27px 15px 40px}.welcome{align-items:flex-start;flex-direction:column}.project-code{font-size:11px}.hero{min-height:270px;padding:22px}.status{right:14px;top:14px}.stats{gap:8px}.stat{padding:14px 12px}.stat-value{font-size:17px}.stat-label{font-size:10px}.layout{grid-template-columns:1fr}.panel{padding:17px}.gallery{grid-template-columns:1fr 1fr}.photo{height:120px}.photo:first-child{height:249px}.top-right{gap:10px}.brand{font-size:13px}}
+    @media(max-width:390px){.stats{grid-template-columns:1fr}.stat{display:flex;justify-content:space-between;align-items:center}.stat-value{margin:0}.gallery{gap:6px}.photo{height:100px}.photo:first-child{height:206px}}
+  a.download{text-decoration:none;display:inline-block}.download:disabled,.text-link:disabled{opacity:.45;cursor:not-allowed}.photo img{background:#d9dee2}
+  
+    .hero{min-height:230px}
+    .gallery{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+    .photo,.photo:first-child{height:92px;grid-row:auto;border-radius:10px}
+    .photo span{left:6px;bottom:6px;max-width:calc(100% - 42px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 6px}
+    .photo-download{position:absolute;right:6px;bottom:6px;width:28px;height:28px;border:0;border-radius:50%;background:rgba(255,255,255,.94);color:#26313c;font-size:16px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}
+    .activity-body{min-width:0;flex:1}.activity-body time{display:block;margin-top:7px}
+    .chips{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+    .chip{background:#f3f5f7;border:1px solid var(--line);border-radius:99px;padding:4px 8px;color:#5b6875;font-size:10px;font-weight:650}
+    .log-thumbs{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
+    .log-thumb{width:56px;height:56px;border-radius:9px;overflow:hidden;background:#d9dee2;cursor:pointer;flex:none}
+    .log-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+    .item-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+    .update-wrap{border-bottom:1px solid var(--line)}.update-wrap:last-child{border-bottom:0}
+    .update-wrap .activity{border-bottom:0;padding-bottom:4px}.update-actions{padding:0 0 12px 52px;margin-top:0}
+    .schedule-item{padding:14px 0;border-bottom:1px solid var(--line)}
+    .schedule-item:last-child{border-bottom:0;padding-bottom:0}
+    .schedule-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+    .schedule-top strong{display:block;font-size:13px}.schedule-top small{color:var(--muted);font-size:10px}
+    .schedule-item p{color:var(--muted);font-size:12px;margin:7px 0}
+    .badge{border-radius:99px;padding:4px 8px;font-size:10px;font-weight:800;white-space:nowrap;background:#eef1f4;color:#5b6875}
+    .badge.active{background:#fff0f0;color:var(--accent)}.badge.done{background:#e7f4ee;color:var(--green)}.badge.late{background:#fff1d6;color:#9a6200}
+    .progress{height:7px;background:#edf0f3;border-radius:99px;overflow:hidden;margin-top:10px}
+    .progress span{display:block;height:100%;background:var(--accent);border-radius:99px}
+    .schedule-meta{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;margin-top:6px}
+    .detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .detail-item{background:#fafbfc;border:1px solid var(--line);border-radius:11px;padding:11px 12px;min-width:0}
+    .detail-item span{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.06em;font-weight:750}
+    .detail-item strong{display:block;font-size:13px;margin-top:3px;overflow-wrap:anywhere}
+    @media(max-width:760px){.hero{min-height:220px}.gallery{grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}.photo,.photo:first-child{height:82px}.detail-grid{grid-template-columns:1fr}.update-actions{padding-left:0}}
+    .ia-panel{margin:0 0 18px}
+    .ia-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .ia-dot{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(35,132,93,.45);animation:iaPulso 2s infinite}
+    @keyframes iaPulso{70%{box-shadow:0 0 0 9px rgba(35,132,93,0)}100%{box-shadow:0 0 0 0 rgba(35,132,93,0)}}
+    .ia-salud{margin-left:auto;font-weight:800;font-size:13px}
+    .ia-resumen{margin:10px 0 0}
+    .ia-clima{margin-top:12px;background:#f3f7fb;border:1px solid #dbe7f2;border-radius:12px;padding:12px 14px}
+    .ia-clima strong{display:block;margin-bottom:4px}
+    .ia-lista{margin:10px 0 0;padding-left:18px;color:#3d4a57}
+    .ia-lista li{margin:5px 0}
+    .ia-alerta{border-left:3px solid #d97706;background:#fff8ec;border-radius:0 10px 10px 0;padding:9px 12px;margin-top:9px}
+    .ia-alerta.alta{border-color:var(--accent);background:var(--accent-soft)}
+    .ia-alerta strong{display:block;font-size:13px}
+    .ia-alerta span{color:#5b6875;font-size:12.5px}
+    .ia-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+    .ia-chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 12px;font-size:12.5px;font-weight:650;color:#33414f}
+    .ia-form{display:flex;gap:8px;margin-top:12px}
+    .ia-form input{flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;padding:11px 13px;font:inherit;background:#fff;color:var(--ink)}
+    .ia-respuesta{margin-top:12px;background:#f7f8f9;border:1px solid var(--line);border-radius:12px;padding:12px 14px;white-space:pre-wrap}
+    .obras-selector{display:flex;align-items:center;gap:10px;margin:0 0 16px;flex-wrap:wrap}
+    .obras-selector select{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;background:#fff;color:var(--ink);max-width:100%}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">V</div><div>VIGÍA<small>CLIENT PORTAL</small></div></div>
+    <div class="top-right"><span class="secure">♧ &nbsp; Acceso privado y seguro</span><span>Vista de cliente</span><div class="avatar" id="clientAvatar">V</div></div>
+  </header>
+  <main class="wrap">
+    <section class="welcome">
+      <div><div class="eyebrow">Portal de proyecto</div><h1 id="welcomeTitle">Cargando tu proyecto</h1><p class="sub" id="welcomeSub">Estamos consultando la información compartida por tu ingeniero.</p></div>
+      <div class="project-code" id="projectCode">PROYECTO</div>
+    </section>
+    <section class="hero" id="hero">
+      <div class="status" id="projectStatus"><span class="dot"></span> Cargando</div>
+      <div class="hero-content"><div class="eyebrow">Tu proyecto</div><h2 id="projectName">Tu obra</h2><p id="projectDescription">Aquí verás las fotografías, la bitácora y los documentos que tu ingeniero comparta contigo.</p><div class="hero-meta"><span id="projectLocation">⌖ Ubicación de la obra</span><span id="projectUpdated">◷ Actualizando</span></div></div>
+    </section>
+    <section class="stats" aria-label="Resumen del proyecto">
+      <div class="stat"><div><div class="stat-label" id="statMainLabel">Estado del proyecto</div><div class="stat-note" id="statMainNote">Información compartida</div></div><div class="stat-value" id="statMainValue">—</div></div>
+      <div class="stat"><div><div class="stat-label">Último registro</div><div class="stat-note">Bitácora de obra</div></div><div class="stat-value" id="statLastValue">—</div></div>
+      <div class="stat"><div><div class="stat-label">Fotos compartidas</div><div class="stat-note">Galería del proyecto</div></div><div class="stat-value" id="statPhotosValue">0</div></div>
+    </section>
+    <div class="obras-selector" id="obrasSelector" hidden>
+      <label for="obraSelect"><strong>Tus obras</strong></label>
+      <select id="obraSelect" aria-label="Elegir obra"></select>
+      <span class="muted">Solo lectura: puedes ver y bajar, no editar.</span>
+    </div>
+    <section class="panel ia-panel" id="iaPanel" aria-label="IA viva de tu obra">
+      <div class="ia-head"><span class="ia-dot" aria-hidden="true"></span>
+        <div><h3 style="margin:0">IA viva de tu obra</h3>
+        <div class="muted">Lee avance, bitácora, fotos y clima. Te aclara los puntos.</div></div>
+        <span class="ia-salud" id="iaSalud"></span></div>
+      <p class="ia-resumen" id="iaResumen">Estoy leyendo tu proyecto…</p>
+      <div id="iaClima"></div>
+      <div id="iaAlertas"></div>
+      <ul class="ia-lista" id="iaAclaraciones"></ul>
+      <div class="ia-chips" id="iaChips"></div>
+      <form class="ia-form" id="iaForm">
+        <input id="iaPregunta" type="text" maxlength="500" autocomplete="off"
+          placeholder="Pregúntame: ¿va a llover? ¿cómo va? aclárame los puntos…">
+        <button class="download" type="submit" id="iaEnviar">Preguntar</button>
+      </form>
+      <div class="ia-respuesta" id="iaRespuesta" hidden></div>
+    </section>
+    <div class="layout">
+      <div>
+        <section class="panel">
+          <div class="panel-head"><div><h3>Actividad del proyecto</h3><div class="muted">Información publicada por el equipo de obra</div></div><button class="text-link" id="historyButton" type="button">Ver historial</button></div>
+          <div class="tabs" role="tablist"><button class="tab active" data-tab="photos">Fotografías</button><button class="tab" data-tab="log">Bitácora</button><button class="tab" data-tab="schedule">Cronograma</button><button class="tab" data-tab="work">Obra</button><button class="tab" data-tab="files">Documentos</button></div>
+          <div id="photos" class="tab-panel">
+<div class="panel-head"><span class="muted">Últimas imágenes compartidas</span><span class="muted" id="photosPeriod"></span><button class="download" id="downloadAllPhotosButton" data-client-download type="button" disabled>↓ Bajar todas</button></div>
+<div class="gallery" id="photoGallery"><div class="empty">Cargando fotografías…</div></div>
+</div>
+<div id="log" class="tab-panel" hidden>
+<div class="panel-head"><span class="muted">Acciones y registros publicados</span><button class="download" id="downloadLogButton" data-client-download type="button" disabled>↓ Bajar bitácora</button></div>
+<div id="logList"><div class="empty">Cargando bitácora…</div></div>
+</div>
+
+<div id="schedule" class="tab-panel" hidden>
+<div class="panel-head"><span class="muted">Etapas, fechas y avance de la obra</span><button class="download" id="downloadScheduleButton" data-client-download type="button" disabled>↓ Bajar cronograma</button></div>
+<div id="scheduleSummary"></div>
+<div id="scheduleList"><div class="empty">Cargando cronograma…</div></div>
+</div>
+<div id="work" class="tab-panel" hidden>
+<div class="panel-head"><span class="muted">Datos de la obra compartidos por tu ingeniero</span><button class="download" id="downloadWorkButton" data-client-download type="button" disabled>↓ Bajar ficha</button></div>
+<div id="workDetails"><div class="empty">Cargando información de la obra…</div></div>
+</div>
+<div id="files" class="tab-panel" hidden>
+<div id="fileList"><div class="empty">Cargando documentos…</div></div>
+</div>
+</section>
+        <section class="panel">
+          <div class="panel-head"><div><h3>Últimas actualizaciones</h3><div class="muted">Novedades compartidas con el cliente</div></div></div>
+<div id="updatesList"><div class="empty">Cargando actualizaciones…</div></div>
+</section>
+      </div>
+      <aside>
+        <section class="panel">
+          <div class="panel-head"><div><h3>Ubicación de la obra</h3><div class="muted">Referencia del proyecto</div></div><span style="font-size:18px">⌖</span></div>
+          <div class="map"><div class="map-label"><span class="pin"></span><span id="mapProjectName">Tu obra</span></div></div>
+          <div class="map-foot"><span id="mapLocation">Ubicación compartida</span><button class="text-link" id="mapButton" type="button" disabled>Abrir mapa ↗</button></div>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><div><h3>Información del proyecto</h3><div class="muted">Datos visibles para el cliente</div></div></div>
+          <div class="document"><div class="doc-icon">OB</div><div><strong>Proyecto</strong><small id="infoProjectName">—</small></div></div>
+          <div class="document"><div class="doc-icon">ID</div><div><strong>Código</strong><small id="infoProjectCode">—</small></div></div>
+          <div class="document"><div class="doc-icon">SUP</div><div><strong>Equipo responsable</strong><small id="infoEngineerName">Equipo de obra</small></div></div>
+          <div class="document"><div class="doc-icon">%</div><div><strong>Avance</strong><small id="infoProgress">—</small></div></div>
+          <div class="document"><div class="doc-icon">ET</div><div><strong>Etapa actual</strong><small id="infoStage">—</small></div></div>
+          <div class="document"><div class="doc-icon">FE</div><div><strong>Entrega estimada</strong><small id="infoDelivery">—</small></div></div>
+        </section>
+        <section class="panel">
+          <h3>¿Necesitas ayuda?</h3><p class="muted" id="contactText">Comunícate con el equipo responsable de tu proyecto.</p><button class="download" id="contactButton" type="button" style="width:100%;padding:10px" disabled>Contactar al equipo</button>
+        </section>
+      </aside>
+    </div>
+    <footer class="footer">VIGÍA CLIENT · Portal privado de consulta · © 2026 Vigía</footer>
+  </main>
+</div>
+<div class="modal" id="photoModal" onclick="closePhoto()"><button aria-label="Cerrar">×</button><img id="modalImage" src="" alt="Fotografía ampliada"></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+  const $=id=>document.getElementById(id);
+  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const pick=(obj,keys)=>{for(const key of keys){if(obj&&obj[key]!==undefined&&obj[key]!==null&&obj[key]!=='')return obj[key]}return ''};
+  const asArray=value=>Array.isArray(value)?value:[];
+  function safeUrl(value,allowDataImage){
+    const url=String(value||'').trim();
+    if(!url)return '';
+    if(allowDataImage&&/^data:image\//i.test(url))return url;
+    if(/^https:\/\//i.test(url)||/^\/(?!\/)/.test(url))return url;
+    return '';
+  }
+  function tokenFromUrl(){
+    const params=new URLSearchParams(location.search);
+    const fromQuery=params.get('token')||params.get('enlace')||params.get('link');
+    const hash=new URLSearchParams(location.hash.replace(/^#/,''));
+    const token=(fromQuery||hash.get('token')||'').trim();
+    if(token){
+      /* El token no queda en la barra ni en el historial: se borra de
+         query/hash apenas se lee (el de la ruta lo sirve el backend). */
+      try{history.replaceState(null,'',location.pathname)}catch(e){}
+      return token;
+    }
+    const parts=location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    const markers=['cliente','portal-cliente','portal','client'];
+    for(let i=0;i<parts.length;i++){if(markers.includes(parts[i].toLowerCase())&&parts[i+1]){const value=parts[i+1].trim();return value.includes('--')?value.split('--').pop():value}}
+    return '';
+  }
+  function obraFromUrl(){
+    const params=new URLSearchParams(location.search);
+    const fromQuery=params.get('obra')||params.get('obraId');
+    if(fromQuery)return fromQuery.trim();
+    const parts=location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    const markers=['cliente','portal-cliente','portal','client'];
+    for(let i=0;i<parts.length;i++){if(markers.includes(parts[i].toLowerCase())&&parts[i+2])return parts[i+2].trim()}
+    return '';
+  }
+  function parseDate(value){
+    if(!value)return null;
+    const date=new Date(value);
+    return Number.isNaN(date.getTime())?null:date;
+  }
+  function formatDate(value,withTime){
+    const date=parseDate(value);
+    if(!date)return String(value||'');
+    return new Intl.DateTimeFormat('es-DO',withTime?{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}:{day:'numeric',month:'short',year:'numeric'}).format(date);
+  }
+  function relativeDay(value){
+    const date=parseDate(value);
+    if(!date)return '—';
+    const today=new Date();today.setHours(0,0,0,0);
+    const day=new Date(date);day.setHours(0,0,0,0);
+    const diff=Math.round((today-day)/86400000);
+    if(diff===0)return 'Hoy';
+    if(diff===1)return 'Ayer';
+    return formatDate(value,false);
+  }
+  function initials(name){
+    const parts=String(name||'').trim().split(/\s+/).filter(Boolean);
+    return (parts[0]?.[0]||'V')+(parts[1]?.[0]||'');
+  }
+  function normalize(payload){
+    const root=payload&&payload.data&&typeof payload.data==='object'?payload.data:(payload||{});
+    const cliente=root.cliente&&typeof root.cliente==='object'?root.cliente:{};
+    const ingeniero=root.ingeniero&&typeof root.ingeniero==='object'?root.ingeniero:(root.equipo&&typeof root.equipo==='object'?root.equipo:{});
+    const obra=root.obra&&typeof root.obra==='object'?root.obra:(root.proyecto&&typeof root.proyecto==='object'?root.proyecto:root);
+    const fotos=asArray(root.fotos||obra.fotos).map(f=>typeof f==='string'?{url:f}:f).filter(f=>safeUrl(pick(f,['url','src','foto','imagen','archivo_url']),true));
+    const bitacora=asArray(root.bitacora||root.registros||obra.bitacora);
+    const documentos=asArray(root.documentos||root.archivos||obra.documentos);
+    const actualizaciones=asArray(root.actualizaciones||root.actividad);
+    const cronograma=asArray(root.cronograma||root.etapas||obra.cronograma||obra.etapas);
+    const resumen=(root.resumen&&typeof root.resumen==='object')?root.resumen:((obra.resumen&&typeof obra.resumen==='object')?obra.resumen:{});
+    const ia=(root.ia&&typeof root.ia==='object')?root.ia:{};
+    const clima=(root.clima&&typeof root.clima==='object')?root.clima:null;
+    const obras=asArray(root.obras);
+    return {root,cliente,ingeniero,obra,fotos,bitacora,documentos,actualizaciones,cronograma,resumen,ia,clima,obras};
+  }
+  function itemDate(item){return pick(item,['fecha','creado_en','created_at','publicado_en','actualizado_en','updated_at'])}
+  function sortNewest(items){return [...items].sort((a,b)=>(parseDate(itemDate(b))?.getTime()||0)-(parseDate(itemDate(a))?.getTime()||0))}
+  function activityHtml(icon,title,text,date){
+    return `<div class="activity"><div class="activity-icon">${esc(icon)}</div><div><strong>${esc(title)}</strong>${text?`<p>${esc(text)}</p>`:''}${date?`<time>${esc(formatDate(date,true))}</time>`:''}</div></div>`;
+  }
+
+  function percentValue(value){
+    const number=Number(value);
+    return Number.isFinite(number)?Math.max(0,Math.min(100,Math.round(number))):null;
+  }
+  function moneyValue(value,currency){
+    const number=Number(value);
+    if(!Number.isFinite(number))return '';
+    try{return new Intl.NumberFormat('es-DO',{style:'currency',currency:currency||'DOP',maximumFractionDigits:0}).format(number)}
+    catch(error){return number.toLocaleString('es-DO')}
+  }
+  function daysUntil(value){
+    const date=parseDate(value);
+    if(!date)return null;
+    const today=new Date();today.setHours(0,0,0,0);
+    const target=new Date(date);target.setHours(0,0,0,0);
+    return Math.round((target-today)/86400000);
+  }
+  function stageStatus(stage){
+    const raw=String(pick(stage,['estado','status'])||'').toLowerCase();
+    const progress=percentValue(pick(stage,['avance','porcentaje','progreso']));
+    if(progress===100||/complet|termin|finaliz/.test(raw))return {label:'Completada',className:'done',progress:100};
+    if(/retras|vencid|atras/.test(raw))return {label:'Retrasada',className:'late',progress:progress??0};
+    if(/curso|ejecuc|progreso|iniciad/.test(raw)||(progress!==null&&progress>0))return {label:'En curso',className:'active',progress:progress??0};
+    return {label:'Pendiente',className:'pending',progress:progress??0};
+  }
+  function chipsHtml(items){
+    const clean=items.filter(Boolean);
+    return clean.length?`<div class="chips">${clean.map(item=>`<span class="chip">${esc(item)}</span>`).join('')}</div>`:'';
+  }
+  let currentData=null;
+  let lastSignature='';
+  function render(payload){
+    const {cliente,ingeniero,obra,fotos,bitacora,documentos,actualizaciones,cronograma,resumen,ia,clima,obras}=normalize(payload);
+    currentData={cliente,ingeniero,obra,fotos,bitacora,documentos,actualizaciones,cronograma,resumen,ia,clima,obras};
+    const clientName=pick(cliente,['nombre','name'])||pick(payload,['cliente_nombre'])||'';
+    const projectName=pick(obra,['nombre','titulo','name'])||'Tu obra';
+    const code=pick(obra,['codigo','code','id'])||'';
+    const status=pick(obra,['estado','status'])||'En ejecución';
+    const locationText=pick(obra,['ubicacion','direccion','location'])||'Ubicación de la obra';
+    const updated=pick(obra,['actualizado_en','updated_at','ultima_actualizacion'])||itemDate(sortNewest([...bitacora,...fotos,...documentos])[0]||{});
+    const engineerName=pick(ingeniero,['nombre','name'])||pick(obra,['ingeniero_nombre','responsable'])||'Equipo de obra';
+    const avanceRaw=pick(obra,['avance','porcentaje_avance','progreso']);
+    const avance=avanceRaw===''?'':Number(avanceRaw);
+
+    $('clientAvatar').textContent=initials(clientName||projectName).toUpperCase();
+    $('welcomeTitle').textContent=clientName?`Bienvenido, ${clientName}`:'Bienvenido a tu proyecto';
+    $('welcomeSub').textContent='Consulta la información y las actualizaciones de tu obra.';
+    $('projectCode').textContent=code?`PROYECTO · ${code}`:'PROYECTO';
+    $('projectStatus').innerHTML=`<span class="dot"></span> ${esc(status)}`;
+    $('projectName').textContent=projectName;
+    $('projectDescription').textContent=pick(obra,['descripcion','description'])||'Aquí verás las fotografías, la bitácora y los documentos que tu ingeniero comparta contigo.';
+    $('projectLocation').textContent=`⌖ ${locationText}`;
+    $('projectUpdated').textContent=updated?`◷ Actualizado: ${formatDate(updated,false)}`:'◷ Sin actualizaciones todavía';
+    $('mapProjectName').textContent=projectName;
+    $('mapLocation').textContent=locationText;
+    $('infoProjectName').textContent=projectName;
+    $('infoProjectCode').textContent=code||'—';
+    $('infoEngineerName').textContent=engineerName;
+    document.title=`Vigía Client | ${projectName}`;
+
+    if(Number.isFinite(avance)){
+      $('statMainLabel').textContent='Avance del proyecto';
+      $('statMainNote').textContent=status;
+      $('statMainValue').textContent=`${Math.max(0,Math.min(100,Math.round(avance)))}%`;
+    }else{
+      $('statMainLabel').textContent='Estado del proyecto';
+      $('statMainNote').textContent='Información compartida';
+      $('statMainValue').textContent=status;
+    }
+    const sortedLog=sortNewest(bitacora);
+    $('statLastValue').textContent=sortedLog.length?relativeDay(itemDate(sortedLog[0])):'—';
+    $('statPhotosValue').textContent=String(fotos.length);
+
+    const cover=safeUrl(pick(obra,['foto_portada','portada','foto','imagen']),true)||safeUrl(pick(sortNewest(fotos)[0]||{},['url','src','foto','imagen','archivo_url']),true);
+    $('hero').style.backgroundImage=cover?`linear-gradient(90deg,rgba(14,24,33,.84),rgba(14,24,33,.23)),url("${cover.replace(/"/g,'%22')}")`:'linear-gradient(90deg,rgba(14,24,33,.84),rgba(14,24,33,.23))';
+
+    const sortedPhotos=sortNewest(fotos);
+    const firstPhotoDate=sortedPhotos.length?parseDate(itemDate(sortedPhotos[0])):null;
+    $('photosPeriod').textContent=firstPhotoDate?new Intl.DateTimeFormat('es-DO',{month:'long',year:'numeric'}).format(firstPhotoDate):'';
+    $('photoGallery').innerHTML=sortedPhotos.length?sortedPhotos.map((photo,index)=>{
+      const url=safeUrl(pick(photo,['url','src','foto','imagen','archivo_url']),true);
+      const label=pick(photo,['descripcion','titulo','nombre','alt'])||'Fotografía de la obra';
+      return `<div class="photo" onclick="openPhoto(this)"><img src="${esc(url)}" alt="${esc(label)}" loading="lazy"><span>${esc(label)}</span><button class="photo-download" type="button" title="Bajar foto" aria-label="Bajar foto" data-download-photo="${index}">↓</button></div>`;
+    }).join(''):'<div class="empty">Tu ingeniero todavía no ha compartido fotografías.</div>';
+
+    $('logList').innerHTML=sortedLog.length?sortedLog.map((entry,index)=>{
+      const entryPhotos=asArray(entry.fotos||entry.imagenes||entry.adjuntos).map(photo=>typeof photo==='string'?safeUrl(photo,true):safeUrl(pick(photo,['url','src','foto','imagen','archivo_url']),true)).filter(Boolean);
+      const photoCount=Number(pick(entry,['cantidad_fotos','fotos_count']))||entryPhotos.length;
+      const avanceDia=percentValue(pick(entry,['avance_dia','avance','porcentaje_avance']));
+      const meta=chipsHtml([
+        pick(entry,['autor','ingeniero','registrado_por','responsable'])?`Registró: ${pick(entry,['autor','ingeniero','registrado_por','responsable'])}`:'',
+        pick(entry,['tipo','categoria','actividad'])?`Actividad: ${pick(entry,['tipo','categoria','actividad'])}`:'',
+        pick(entry,['clima','tiempo'])?`Clima: ${pick(entry,['clima','tiempo'])}`:'',
+        avanceDia!==null?`Avance: ${avanceDia}%`:'',
+        pick(entry,['personal','cantidad_personal','trabajadores'])?`Personal: ${pick(entry,['personal','cantidad_personal','trabajadores'])}`:'',
+        pick(entry,['equipos','maquinaria'])?`Equipos: ${pick(entry,['equipos','maquinaria'])}`:'',
+        photoCount?`${photoCount} foto${photoCount===1?'':'s'}`:''
+      ]);
+      const nextTask=pick(entry,['proxima_actividad','siguiente_actividad','proximo_paso']);
+      const observation=pick(entry,['observacion','observaciones','nota_publica']);
+      const thumbs=entryPhotos.length?`<div class="log-thumbs">${entryPhotos.slice(0,6).map(url=>`<div class="log-thumb" onclick="openPhoto(this)"><img src="${esc(url)}" alt="Foto de bitácora" loading="lazy"></div>`).join('')}</div>`:'';
+      return `<div class="activity"><div class="activity-icon">▤</div><div class="activity-body"><strong>${esc(pick(entry,['titulo','title'])||'Registro de bitácora')}</strong>${pick(entry,['descripcion','texto','contenido','detalle'])?`<p>${esc(pick(entry,['descripcion','texto','contenido','detalle']))}</p>`:''}${observation?`<p><b>Observación:</b> ${esc(observation)}</p>`:''}${nextTask?`<p><b>Próxima actividad:</b> ${esc(nextTask)}</p>`:''}${meta}${thumbs}<div class="item-actions"><button class="download" type="button" data-download-log="${index}">↓ Bajar acción</button>${entryPhotos.length?`<button class="download" type="button" data-download-log-photos="${index}">↓ Bajar fotos</button>`:''}</div><time>${esc(formatDate(itemDate(entry),true))}</time></div></div>`;
+    }).join(''):'<div class="empty">Todavía no hay registros de bitácora compartidos.</div>';
+
+    const sortedDocs=sortNewest(documentos);
+    $('fileList').innerHTML=sortedDocs.length?sortedDocs.map((doc,index)=>{
+      const name=pick(doc,['nombre','titulo','name'])||'Documento del proyecto';
+      const url=safeUrl(pick(doc,['url','archivo_url','enlace','link']),false);
+      const type=String(pick(doc,['tipo','extension'])||name.split('.').pop()||'DOC').replace('.','').slice(0,4).toUpperCase();
+      const detail=[formatDate(itemDate(doc),false),type].filter(Boolean).join(' · ');
+      return `<div class="document"><div class="doc-icon">${esc(type)}</div><div><strong>${esc(name)}</strong><small>${esc(detail)}</small></div>${url?`<a class="download" href="${esc(url)}" target="_blank" rel="noopener">Ver</a><button class="download" type="button" data-download-doc="${index}">↓ Bajar</button>`:'<button class="download" type="button" disabled>Ver</button>'}</div>`;
+    }).join(''):'<div class="empty">Los documentos aparecerán aquí cuando tu ingeniero los comparta.</div>';
+
+
+    const sortedSchedule=[...cronograma].sort((a,b)=>{
+      const orderA=Number(pick(a,['orden','secuencia']));const orderB=Number(pick(b,['orden','secuencia']));
+      if(Number.isFinite(orderA)&&Number.isFinite(orderB)&&orderA!==orderB)return orderA-orderB;
+      return (parseDate(pick(a,['inicio','fecha_inicio','start']))?.getTime()||0)-(parseDate(pick(b,['inicio','fecha_inicio','start']))?.getTime()||0);
+    });
+    const currentStage=sortedSchedule.find(stage=>stageStatus(stage).className==='active')||sortedSchedule.find(stage=>stageStatus(stage).className!=='done');
+    const nextStage=sortedSchedule.find(stage=>stage!==currentStage&&stageStatus(stage).className==='pending');
+    const deliveryDate=pick(obra,['fecha_entrega','entrega_estimada','fecha_fin','fin_estimado'])||pick(resumen,['fecha_entrega','entrega_estimada']);
+    const startDate=pick(obra,['fecha_inicio','inicio','start_date'])||pick(resumen,['fecha_inicio']);
+    const deliveryDays=daysUntil(deliveryDate);
+    $('scheduleSummary').innerHTML=chipsHtml([
+      startDate?`Inicio: ${formatDate(startDate,false)}`:'',
+      deliveryDate?`Entrega: ${formatDate(deliveryDate,false)}`:'',
+      deliveryDays!==null?(deliveryDays>=0?`Faltan ${deliveryDays} días`:`${Math.abs(deliveryDays)} días de retraso`):'',
+      currentStage?`Etapa actual: ${pick(currentStage,['nombre','titulo','etapa'])||'En curso'}`:'',
+      nextStage?`Siguiente: ${pick(nextStage,['nombre','titulo','etapa'])}`:''
+    ]);
+    $('scheduleList').innerHTML=sortedSchedule.length?sortedSchedule.map((stage,index)=>{
+      const state=stageStatus(stage);
+      const start=pick(stage,['inicio','fecha_inicio','start']);
+      const end=pick(stage,['fin','fecha_fin','entrega','end']);
+      const endDays=daysUntil(end);
+      const timing=state.className==='done'?'Terminada':endDays===null?'':endDays>=0?`Faltan ${endDays} días`:`${Math.abs(endDays)} días de retraso`;
+      return `<div class="schedule-item"><div class="schedule-top"><div><strong>${esc(pick(stage,['nombre','titulo','etapa'])||'Etapa de obra')}</strong><small>${esc([start?formatDate(start,false):'',end?formatDate(end,false):''].filter(Boolean).join(' → '))}${pick(stage,['responsable','encargado'])?` · ${esc(pick(stage,['responsable','encargado']))}`:''}</small></div><span class="badge ${state.className}">${state.label}</span></div>${pick(stage,['descripcion','detalle'])?`<p>${esc(pick(stage,['descripcion','detalle']))}</p>`:''}<div class="progress"><span style="width:${state.progress}%"></span></div><div class="schedule-meta"><span>${state.progress}%</span><span>${esc(timing)}</span></div><div class="item-actions"><button class="download" type="button" data-download-stage="${index}">↓ Bajar etapa</button></div></div>`;
+    }).join(''):'<div class="empty">Tu ingeniero todavía no ha compartido el cronograma.</div>';
+
+    const workItems=[
+      ['Proyecto',projectName],['Código',code],['Tipo de obra',pick(obra,['tipo','tipo_obra','categoria'])],
+      ['Estado',status],['Cliente',clientName],['Ingeniero responsable',engineerName],
+      ['Ubicación',locationText],['Fecha de inicio',startDate?formatDate(startDate,false):''],
+      ['Entrega estimada',deliveryDate?formatDate(deliveryDate,false):''],
+      ['Avance general',Number.isFinite(avance)?`${percentValue(avance)}%`:''],
+      ['Etapa actual',currentStage?pick(currentStage,['nombre','titulo','etapa']):pick(obra,['etapa_actual'])],
+      ['Próxima etapa',nextStage?pick(nextStage,['nombre','titulo','etapa']):pick(obra,['proxima_etapa'])],
+      ['Alcance publicado',pick(obra,['alcance','alcance_publicado'])]
+    ].filter(item=>item[1]!==''&&item[1]!==undefined&&item[1]!==null);
+    $('workDetails').innerHTML=workItems.length?`<div class="detail-grid">${workItems.map(item=>`<div class="detail-item"><span>${esc(item[0])}</span><strong>${esc(item[1])}</strong></div>`).join('')}</div>`:'<div class="empty">Todavía no hay datos de la obra compartidos.</div>';
+    $('infoDelivery').textContent=deliveryDate?formatDate(deliveryDate,false):'—';
+    $('infoProgress').textContent=Number.isFinite(avance)?`${percentValue(avance)}%`:status;
+    $('infoStage').textContent=currentStage?pick(currentStage,['nombre','titulo','etapa']):(pick(obra,['etapa_actual'])||'—');
+
+    let updates=sortNewest(actualizaciones);
+    if(!updates.length){
+      updates=sortNewest([
+        ...sortedLog.map(x=>({titulo:pick(x,['titulo','title'])||'Actualización de bitácora',descripcion:pick(x,['descripcion','texto','contenido','detalle']),fecha:itemDate(x),icono:'✓'})),
+        ...sortedPhotos.map(x=>({titulo:'Nueva fotografía compartida',descripcion:pick(x,['descripcion','titulo','nombre']),fecha:itemDate(x),icono:'▧'})),
+        ...sortedDocs.map(x=>({titulo:'Documento compartido',descripcion:pick(x,['nombre','titulo','name']),fecha:itemDate(x),icono:'▤'}))
+      ]);
+    }
+    $('updatesList').innerHTML=updates.length?updates.slice(0,5).map((item,index)=>`<div class="update-wrap">${activityHtml(
+      pick(item,['icono','icon'])||'✓',
+      pick(item,['titulo','title'])||'Actualización del proyecto',
+      pick(item,['descripcion','texto','detalle']),
+      itemDate(item))}<div class="item-actions update-actions"><button class="download" type="button" data-download-update="${index}">↓ Bajar acción</button></div></div>`).join(''):'<div class="empty">Cuando tu ingeniero comparta novedades, aparecerán aquí.</div>';
+    window.vigiaPortalData={cliente,ingeniero,obra,projectName,code,clientName,engineerName,status,locationText,startDate,deliveryDate,avance,fotos:sortedPhotos,bitacora:sortedLog,documentos:sortedDocs,cronograma:sortedSchedule,actualizaciones:updates.slice(0,5),ia,clima,obras};
+    renderIa(ia,clima);
+    renderSelectorObras(obras,obra.id);
+    document.querySelectorAll('[data-client-download]').forEach(b=>{b.disabled=false});
+
+    const lat=Number(pick(obra,['lat','latitud','latitude']));
+    const lng=Number(pick(obra,['lng','lon','longitud','longitude']));
+    const mapButton=$('mapButton');
+    const mapQuery=Number.isFinite(lat)&&Number.isFinite(lng)&&pick(obra,['lat','latitud','latitude'])!==''?`${lat},${lng}`:(locationText&&locationText!=='Ubicación de la obra'?locationText:'');
+    mapButton.disabled=!mapQuery;
+    mapButton.onclick=mapQuery?()=>window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`,'_blank','noopener'):null;
+
+    const whatsapp=String(pick(ingeniero,['whatsapp','telefono','phone'])||pick(obra,['telefono_contacto','whatsapp'])).replace(/\D/g,'');
+    const contactButton=$('contactButton');
+    $('contactText').textContent=engineerName&&engineerName!=='Equipo de obra'?`Comunícate con ${engineerName}, responsable de tu proyecto.`:'Comunícate con el equipo responsable de tu proyecto.';
+    contactButton.disabled=!whatsapp;
+    contactButton.textContent=whatsapp?'Contactar por WhatsApp':'Contacto no configurado';
+    contactButton.onclick=whatsapp?()=>window.open(`https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hola, te escribo por mi proyecto ${projectName} en VIGIA.`)}`,'_blank','noopener'):null;
+  }
+  function showError(title,message){
+    $('welcomeTitle').textContent=title;
+    $('welcomeSub').textContent=message;
+    $('projectStatus').innerHTML='<span class="dot"></span> Acceso no disponible';
+    $('projectName').textContent='Portal del cliente';
+    $('projectDescription').textContent=message;
+    $('projectUpdated').textContent='◷ Revisa el enlace recibido';
+    $('photoGallery').innerHTML=`<div class="empty">${esc(message)}</div>`;
+    $('logList').innerHTML=`<div class="empty">${esc(message)}</div>`;
+    $('fileList').innerHTML=`<div class="empty">${esc(message)}</div>`;
+    $('updatesList').innerHTML=`<div class="empty">${esc(message)}</div>`;
+    $('scheduleSummary').innerHTML='';
+    $('scheduleList').innerHTML=`<div class="empty">${esc(message)}</div>`;
+    $('workDetails').innerHTML=`<div class="empty">${esc(message)}</div>`;
+  }
+  async function loadPortal(isRefresh){
+    const token=tokenFromUrl();
+    if(!token){
+      showError('Abre tu enlace de cliente','Este portal se abre desde el enlace que te envió tu ingeniero. Pídele que te lo comparta otra vez.');
+      return;
+    }
+    try{
+      const obraPedida=obraFromUrl();
+      const response=await fetch(`/api/cliente/${encodeURIComponent(token)}${obraPedida?`?obra=${encodeURIComponent(obraPedida)}`:''}`,{headers:{Accept:'application/json'},cache:'no-store',credentials:'same-origin'});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok||payload.ok===false){
+        const message=payload.error||payload.mensaje||(response.status===410?'Este enlace expiró. Pide uno nuevo a tu ingeniero.':response.status===401||response.status===403||response.status===404?'Este enlace no es válido o fue desactivado por tu ingeniero.':'No pudimos cargar tu proyecto en este momento.');
+        showError('No pudimos abrir tu proyecto',message);
+        return;
+      }
+      const signature=JSON.stringify(payload);
+      if(isRefresh&&lastSignature&&signature!==lastSignature)showToast('Tu ingeniero compartió una nueva actualización');
+      lastSignature=signature;
+      render(payload);
+      if(window.vigiaIniciarPresencia)window.vigiaIniciarPresencia();
+    }catch(error){
+      if(!currentData)showError('Sin conexión con VIGIA','Revisa tu conexión y vuelve a abrir el enlace. Si sigue igual, avísale a tu ingeniero.');
+    }
+  }
+  document.querySelectorAll('.tab').forEach(button=>button.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===button));
+    document.querySelectorAll('.tab-panel').forEach(p=>p.hidden=p.id!==button.dataset.tab);
+  }));
+  $('historyButton').addEventListener('click',()=>{
+    document.querySelector('[data-tab="log"]').click();
+    $('log').scrollIntoView({behavior:'smooth',block:'start'});
+  });
+  function openPhoto(el){const img=el.querySelector('img');document.getElementById('modalImage').src=img.src;document.getElementById('photoModal').classList.add('open')}
+  function closePhoto(){document.getElementById('photoModal').classList.remove('open')}
+  function showToast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove('show'),2600)}
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closePhoto()});
+  loadPortal(false);
+  setInterval(()=>{if(!document.hidden)loadPortal(true)},45000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadPortal(true)});
+
+
+  // Presencia ligera: avisa que el cliente está usando su enlace sin cargar la app.
+  let presenciaIniciada=false;
+  function slugDuenoDesdeUrl(){
+    const params=new URLSearchParams(location.search);
+    const fromQuery=params.get('dueno')||params.get('nombre')||params.get('cliente');
+    if(fromQuery)return fromQuery.trim();
+    const parts=location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    const markers=['cliente','portal-cliente','portal','client'];
+    for(let i=0;i<parts.length;i++){
+      if(markers.includes(parts[i].toLowerCase())&&parts[i+1]&&parts[i+1].includes('--')){
+        return parts[i+1].split('--').slice(0,-1).join('--');
+      }
+    }
+    return '';
+  }
+  function sesionClienteId(){
+    let id=sessionStorage.getItem('vigia_cliente_sesion');
+    if(!id){
+      id=crypto.randomUUID?crypto.randomUUID():'sesion-'+Date.now()+'-'+Math.random().toString(16).slice(2);
+      sessionStorage.setItem('vigia_cliente_sesion',id);
+    }
+    return id;
+  }
+  function datosPresencia(estado){
+    return {
+      sesionId:sesionClienteId(),
+      obraId:(currentData&&currentData.obra&&currentData.obra.id)||obraFromUrl(),
+      estado,
+      duenoSlug:slugDuenoDesdeUrl(),
+      ruta:location.pathname,
+      idioma:navigator.language||'',
+      plataforma:(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'',
+      pantalla:`${window.innerWidth}x${window.innerHeight}`,
+      zonaHoraria:Intl.DateTimeFormat().resolvedOptions().timeZone||'',
+      enviado_en:new Date().toISOString()
+    };
+  }
+  async function enviarPresencia(estado){
+    const token=tokenFromUrl();
+    if(!token)return;
+    try{
+      await fetch(`/api/cliente/${encodeURIComponent(token)}/presencia`,{
+        method:'POST',
+        headers:{'Content-Type':'application/json',Accept:'application/json'},
+        body:JSON.stringify(datosPresencia(estado)),
+        cache:'no-store',credentials:'same-origin',keepalive:true
+      });
+    }catch(error){
+      // Sin reintentos agresivos: el próximo latido confirma si sigue vivo.
+    }
+  }
+  window.vigiaIniciarPresencia=function(){
+    if(presenciaIniciada)return;
+    presenciaIniciada=true;
+    enviarPresencia('activo');
+    setInterval(()=>{if(!document.hidden)enviarPresencia('activo')},30000);
+    document.addEventListener('visibilitychange',()=>enviarPresencia(document.hidden?'oculto':'activo'));
+    window.addEventListener('pagehide',()=>{
+      const token=tokenFromUrl();
+      if(!token)return;
+      const body=JSON.stringify(datosPresencia('cerrado'));
+      if(navigator.sendBeacon){
+        navigator.sendBeacon(`/api/cliente/${encodeURIComponent(token)}/presencia`,new Blob([body],{type:'application/json'}));
+      }else{
+        fetch(`/api/cliente/${encodeURIComponent(token)}/presencia`,{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true}).catch(()=>{});
+      }
+    });
+  };
+
+
+  let ultimaRespuestaIa='';
+  function renderIa(ia,clima){
+    const panel=$('iaPanel');if(!panel)return;
+    if(!ia||ia.viva===false){
+      $('iaResumen').textContent='La IA de este proyecto está desactivada en los ajustes de tu ingeniero.';
+      $('iaSalud').textContent='';$('iaClima').innerHTML='';$('iaAlertas').innerHTML='';
+      $('iaAclaraciones').innerHTML='';$('iaChips').innerHTML='';
+      $('iaPregunta').disabled=true;$('iaEnviar').disabled=true;
+      return;
+    }
+    $('iaPregunta').disabled=false;$('iaEnviar').disabled=false;
+    $('iaSalud').textContent=Number.isFinite(Number(ia.salud))?`Salud ${ia.salud}/100 · ${ia.nivel||''}`:'';
+    $('iaResumen').textContent=ia.resumen||'Estoy atenta a tu obra.';
+    $('iaClima').innerHTML=clima?`<div class="ia-clima"><strong>Clima de la obra · riesgo ${esc(clima.riesgo||'bajo')}</strong>${esc(clima.lectura||'')}${asArray(clima.recomendaciones).length?`<div>${esc(clima.recomendaciones[0])}</div>`:''}</div>`:'';
+    $('iaAlertas').innerHTML=asArray(ia.alertas).slice(0,4).map(a=>
+      `<div class="ia-alerta ${esc(a.nivel||'')}"><strong>${esc(a.titulo||'Punto a cuidar')}</strong><span>${esc(a.detalle||'')}</span></div>`).join('');
+    $('iaAclaraciones').innerHTML=asArray(ia.aclaraciones).slice(0,5).map(a=>`<li>${esc(a)}</li>`).join('');
+    const sugerencias=['¿Cómo va mi obra?','¿Va a llover?','¿Cuándo es la entrega?','¿Qué hicieron último?','Aclárame los puntos importantes'];
+    $('iaChips').innerHTML=sugerencias.map(p=>`<button class="ia-chip" type="button" data-ia-pregunta="${esc(p)}">${esc(p)}</button>`).join('');
+    if(ultimaRespuestaIa){$('iaRespuesta').hidden=false;$('iaRespuesta').textContent=ultimaRespuestaIa}
+  }
+  function renderSelectorObras(obras,obraActualId){
+    const caja=$('obrasSelector');const select=$('obraSelect');
+    if(!caja||!select)return;
+    if(!Array.isArray(obras)||obras.length<2){caja.hidden=true;return}
+    caja.hidden=false;
+    select.innerHTML=obras.map(o=>`<option value="${esc(o.id)}" ${String(o.id)===String(obraActualId)?'selected':''}>${esc(o.nombre||'Obra')} · ${esc(o.avance??0)}%</option>`).join('');
+  }
+  async function preguntarIa(pregunta){
+    const token=tokenFromUrl();const textoPregunta=String(pregunta||'').trim();
+    if(!token||!textoPregunta)return;
+    const caja=$('iaRespuesta');caja.hidden=false;caja.textContent='Pensando con los datos de tu obra y el clima…';
+    $('iaEnviar').disabled=true;
+    try{
+      const obraId=(currentData&&currentData.obra&&currentData.obra.id)||obraFromUrl();
+      const response=await fetch(`/api/cliente/${encodeURIComponent(token)}/ia`,{
+        method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
+        body:JSON.stringify({pregunta:textoPregunta,obraId}),cache:'no-store',credentials:'same-origin'});
+      const payload=await response.json().catch(()=>({}));
+      const ia=payload.ia||{};
+      const partes=[ia.respuesta||'No pude responder en este momento.'];
+      asArray(ia.aclaraciones).slice(0,4).forEach(a=>partes.push('• '+a));
+      ultimaRespuestaIa=partes.join('\n');
+      caja.textContent=ultimaRespuestaIa;
+    }catch(error){
+      caja.textContent='Sin conexión con la IA en este momento. Revisa tu conexión y pregúntame otra vez.';
+    }finally{$('iaEnviar').disabled=false}
+  }
+  document.addEventListener('click',event=>{
+    const chip=event.target.closest('[data-ia-pregunta]');
+    if(chip)preguntarIa(chip.dataset.iaPregunta);
+  });
+  $('iaForm').addEventListener('submit',event=>{
+    event.preventDefault();
+    const pregunta=$('iaPregunta').value;$('iaPregunta').value='';
+    preguntarIa(pregunta);
+  });
+  $('obraSelect').addEventListener('change',event=>{
+    const url=new URL(location.href);
+    url.searchParams.set('obra',event.target.value);
+    location.href=url.toString();
+  });
+
+  // Descargas del cliente: solo lectura. Bajar no modifica la obra ni el admin.
+  function nombreArchivoSeguro(value,fallback){
+    const clean=String(value||fallback||'vigia').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,90);
+    return clean||fallback||'vigia';
+  }
+  function descargarBlob(blob,filename){
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+  }
+  function extensionDesdeUrl(url,type){
+    const clean=String(url||'').split('?')[0];
+    const match=clean.match(/\.([a-zA-Z0-9]{2,5})$/);
+    if(match)return match[1].toLowerCase();
+    if(type&&type.includes('png'))return 'png';
+    if(type&&type.includes('webp'))return 'webp';
+    if(type&&type.includes('pdf'))return 'pdf';
+    return 'jpg';
+  }
+  async function descargarUrl(url,filename){
+    if(!url){showToast('Este archivo todavía no tiene enlace de descarga');return}
+    try{
+      const response=await fetch(url,{cache:'no-store'});
+      if(!response.ok)throw new Error('No se pudo descargar');
+      const blob=await response.blob();
+      descargarBlob(blob,filename);
+      showToast('Descarga iniciada');
+    }catch(error){
+      window.open(url,'_blank','noopener');
+      showToast('Se abrió el archivo para guardarlo desde ahí');
+    }
+  }
+  const crcTable=(()=>{const table=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;table[n]=c>>>0}return table})();
+  function crc32(bytes){let crc=0xffffffff;for(let i=0;i<bytes.length;i++)crc=crcTable[(crc^bytes[i])&0xff]^(crc>>>8);return (crc^0xffffffff)>>>0}
+  function crearZip(files){
+    const encoder=new TextEncoder();const chunks=[];const central=[];let offset=0;
+    const now=new Date();const dosTime=((now.getHours()&31)<<11)|((now.getMinutes()&63)<<5)|((Math.floor(now.getSeconds()/2))&31);
+    const dosDate=(((Math.max(1980,now.getFullYear())-1980)&127)<<9)|(((now.getMonth()+1)&15)<<5)|(now.getDate()&31);
+    files.forEach(file=>{
+      const nameBytes=encoder.encode(file.name);const data=new Uint8Array(file.data);const crc=crc32(data);
+      const local=new DataView(new ArrayBuffer(30));
+      local.setUint32(0,0x04034b50,true);local.setUint16(4,20,true);local.setUint16(6,0x0800,true);
+      local.setUint16(8,0,true);local.setUint16(10,dosTime,true);local.setUint16(12,dosDate,true);
+      local.setUint32(14,crc,true);local.setUint32(18,data.length,true);local.setUint32(22,data.length,true);
+      local.setUint16(26,nameBytes.length,true);local.setUint16(28,0,true);
+      chunks.push(new Uint8Array(local.buffer),nameBytes,data);
+      const head=new DataView(new ArrayBuffer(46));
+      head.setUint32(0,0x02014b50,true);head.setUint16(4,20,true);head.setUint16(6,20,true);head.setUint16(8,0x0800,true);
+      head.setUint16(10,0,true);head.setUint16(12,dosTime,true);head.setUint16(14,dosDate,true);
+      head.setUint32(16,crc,true);head.setUint32(20,data.length,true);head.setUint32(24,data.length,true);
+      head.setUint16(28,nameBytes.length,true);head.setUint32(42,offset,true);
+      central.push(new Uint8Array(head.buffer),nameBytes);
+      offset+=30+nameBytes.length+data.length;
+    });
+    const centralSize=central.reduce((sum,part)=>sum+part.length,0);
+    const end=new DataView(new ArrayBuffer(22));
+    end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);
+    end.setUint32(12,centralSize,true);end.setUint32(16,offset,true);
+    return new Blob([...chunks,...central,new Uint8Array(end.buffer)],{type:'application/zip'});
+  }
+  async function descargarFotosZip(photos,zipName){
+    const valid=(photos||[]).map(photo=>{
+      if(typeof photo==='string')return {url:safeUrl(photo,true),nombre:'foto-obra'};
+      return {url:safeUrl(pick(photo,['url','src','foto','imagen','archivo_url']),true),nombre:pick(photo,['nombre','descripcion','titulo','alt'])||'foto-obra'};
+    }).filter(photo=>photo.url);
+    if(!valid.length){showToast('No hay fotos para bajar');return}
+    if(valid.length===1){await descargarUrl(valid[0].url,`${nombreArchivoSeguro(valid[0].nombre,'foto-obra')}.${extensionDesdeUrl(valid[0].url)}`);return}
+    showToast(`Preparando ${valid.length} fotos…`);
+    const files=[];const failed=[];
+    for(let i=0;i<valid.length;i++){
+      try{
+        const response=await fetch(valid[i].url,{cache:'no-store'});
+        if(!response.ok)throw new Error('fetch');
+        const blob=await response.blob();
+        files.push({name:`${String(i+1).padStart(2,'0')}-${nombreArchivoSeguro(valid[i].nombre,'foto-obra')}.${extensionDesdeUrl(valid[i].url,blob.type)}`,data:await blob.arrayBuffer()});
+      }catch(error){failed.push(valid[i].url)}
+    }
+    if(failed.length)files.push({name:'enlaces-no-descargados.txt',data:new TextEncoder().encode(failed.join('\n')).buffer});
+    if(!files.length){showToast('No se pudieron bajar las fotos');return}
+    descargarBlob(crearZip(files),zipName);
+    showToast(failed.length?'ZIP creado con enlaces de las fotos que no bajaron':'Fotos descargadas en ZIP');
+  }
+  function pdfEscape(value){
+    return String(value||'').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)').replace(/[^\x09\x0a\x0d\x20-\x7e\xa0-\xff]/g,' ');
+  }
+  function wrapPdfLine(line,max){
+    const words=String(line||'').split(/\s+/).filter(Boolean);const lines=[];let current='';
+    words.forEach(word=>{
+      if((current+' '+word).trim().length>max){if(current)lines.push(current);current=word}
+      else current=(current+' '+word).trim();
+    });
+    if(current||!lines.length)lines.push(current);
+    return lines;
+  }
+  function crearPdf(titulo,lineas){
+    const all=[];
+    wrapPdfLine(titulo,58).forEach(line=>all.push({text:line,size:16,gap:24}));
+    all.push({text:'VIGIA · Portal del cliente',size:10,gap:20});
+    (lineas||[]).forEach(line=>{
+      if(line===''){all.push({text:'',size:11,gap:10});return}
+      wrapPdfLine(line,92).forEach(part=>all.push({text:part,size:11,gap:15}));
+    });
+    const pages=[];let page=[];let y=742;
+    all.forEach(item=>{if(y-item.gap<48){pages.push(page);page=[];y=742}page.push({...item,y});y-=item.gap});
+    if(page.length||!pages.length)pages.push(page);
+    const objects=[];
+    const addObject=body=>{objects.push(body);return objects.length};
+    const fontId=addObject('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    const pageIds=[];
+    pages.forEach(items=>{
+      const stream=items.map(item=>`BT /F1 ${item.size} Tf 48 ${item.y} Td (${pdfEscape(item.text)}) Tj ET`).join('\n');
+      const contentId=addObject(`<< /Length ${new TextEncoder().encode(stream).length} >>\nstream\n${stream}\nendstream`);
+      const pageId=addObject(`<< /Type /Page /Parent 0 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentId} 0 R >>`);
+      pageIds.push(pageId);
+    });
+    const pagesId=addObject(`<< /Type /Pages /Kids [${pageIds.map(id=>`${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`);
+    pageIds.forEach(id=>{objects[id-1]=objects[id-1].replace('/Parent 0 0 R',`/Parent ${pagesId} 0 R`)});
+    const catalogId=addObject(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
+    let pdf='%PDF-1.4\n';const offsets=[0];
+    objects.forEach((body,index)=>{offsets.push(new TextEncoder().encode(pdf).length);pdf+=`${index+1} 0 obj\n${body}\nendobj\n`});
+    const xref=new TextEncoder().encode(pdf).length;
+    pdf+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;
+    for(let i=1;i<=objects.length;i++)pdf+=`${String(offsets[i]).padStart(10,'0')} 00000 n \n`;
+    pdf+=`trailer\n<< /Size ${objects.length+1} /Root ${catalogId} 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    const bytes=new Uint8Array(pdf.length);
+    for(let i=0;i<pdf.length;i++)bytes[i]=pdf.charCodeAt(i)&0xff;
+    return new Blob([bytes],{type:'application/pdf'});
+  }
+  function descargarPdf(titulo,lineas,filename){
+    descargarBlob(crearPdf(titulo,lineas),filename);
+    showToast('PDF descargado');
+  }
+  function datosPortal(){return window.vigiaPortalData||{}}
+  function lineasObra(){
+    const d=datosPortal();const obra=d.obra||{};
+    return [
+      `Obra: ${d.projectName||pick(obra,['nombre','titulo'])||''}`,
+      `Código: ${d.code||pick(obra,['codigo','id'])||''}`,
+      `Cliente: ${d.clientName||''}`,
+      `Ingeniero responsable: ${d.engineerName||''}`,
+      `Estado: ${d.status||pick(obra,['estado'])||''}`,
+      `Ubicación: ${d.locationText||pick(obra,['ubicacion','direccion'])||''}`,
+      d.startDate?`Fecha de inicio: ${formatDate(d.startDate,false)}`:'',
+      d.deliveryDate?`Entrega estimada: ${formatDate(d.deliveryDate,false)}`:'',
+      Number.isFinite(d.avance)?`Avance general: ${percentValue(d.avance)}%`:''
+    ].filter(Boolean);
+  }
+  function lineasBitacora(entry){
+    const photos=asArray(entry.fotos||entry.imagenes||entry.adjuntos).map(photo=>typeof photo==='string'?safeUrl(photo,true):safeUrl(pick(photo,['url','src','foto','imagen','archivo_url']),true)).filter(Boolean);
+    return [
+      ...lineasObra(),'',
+      `Fecha: ${formatDate(itemDate(entry),true)}`,
+      `Actividad: ${pick(entry,['tipo','categoria','actividad'])||pick(entry,['titulo','title'])||''}`,
+      `Registró: ${pick(entry,['autor','ingeniero','registrado_por','responsable'])||''}`,
+      pick(entry,['clima','tiempo'])?`Clima: ${pick(entry,['clima','tiempo'])}`:'',
+      pick(entry,['avance_dia','avance','porcentaje_avance'])!==''?`Avance: ${pick(entry,['avance_dia','avance','porcentaje_avance'])}%`:'',
+      pick(entry,['personal','cantidad_personal','trabajadores'])?`Personal: ${pick(entry,['personal','cantidad_personal','trabajadores'])}`:'',
+      pick(entry,['equipos','maquinaria'])?`Equipos: ${pick(entry,['equipos','maquinaria'])}`:'',
+      '',pick(entry,['descripcion','texto','contenido','detalle'])||'',
+      pick(entry,['observacion','observaciones','nota_publica'])?`Observación: ${pick(entry,['observacion','observaciones','nota_publica'])}`:'',
+      pick(entry,['proxima_actividad','siguiente_actividad','proximo_paso'])?`Próxima actividad: ${pick(entry,['proxima_actividad','siguiente_actividad','proximo_paso'])}`:'',
+      photos.length?'':'',photos.length?'Fotos de esta acción:':'',...photos
+    ].filter((line,index,arr)=>line!==''||arr[index-1]!=='');
+  }
+  function lineasEtapa(stage){
+    const state=stageStatus(stage);
+    return [
+      ...lineasObra(),'',
+      `Etapa: ${pick(stage,['nombre','titulo','etapa'])||''}`,
+      `Estado: ${state.label}`,
+      `Avance: ${state.progress}%`,
+      pick(stage,['inicio','fecha_inicio','start'])?`Inicio: ${formatDate(pick(stage,['inicio','fecha_inicio','start']),false)}`:'',
+      pick(stage,['fin','fecha_fin','entrega','end'])?`Fin: ${formatDate(pick(stage,['fin','fecha_fin','entrega','end']),false)}`:'',
+      pick(stage,['responsable','encargado'])?`Responsable: ${pick(stage,['responsable','encargado'])}`:'',
+      '',pick(stage,['descripcion','detalle'])||''
+    ].filter(Boolean);
+  }
+  document.addEventListener('click',async event=>{
+    const button=event.target.closest('[data-download-photo],[data-download-log],[data-download-log-photos],[data-download-stage],[data-download-doc],[data-download-update]');
+    if(!button)return;
+    event.preventDefault();event.stopPropagation();
+    const d=datosPortal();
+    if(button.dataset.downloadPhoto!==undefined){
+      const photo=(d.fotos||[])[Number(button.dataset.downloadPhoto)];
+      const url=photo?safeUrl(pick(photo,['url','src','foto','imagen','archivo_url']),true):'';
+      await descargarUrl(url,`${nombreArchivoSeguro(pick(photo||{},['nombre','descripcion','titulo','alt'])||'foto-obra','foto-obra')}.${extensionDesdeUrl(url)}`);
+    }else if(button.dataset.downloadLog!==undefined){
+      const entry=(d.bitacora||[])[Number(button.dataset.downloadLog)];
+      if(entry)descargarPdf(pick(entry,['titulo','title'])||'Registro de bitácora',lineasBitacora(entry),`${nombreArchivoSeguro(pick(entry,['titulo','title'])||'bitacora','bitacora')}.pdf`);
+    }else if(button.dataset.downloadLogPhotos!==undefined){
+      const entry=(d.bitacora||[])[Number(button.dataset.downloadLogPhotos)];
+      if(entry)await descargarFotosZip(asArray(entry.fotos||entry.imagenes||entry.adjuntos),`${nombreArchivoSeguro(pick(entry,['titulo','title'])||'fotos-accion','fotos-accion')}.zip`);
+    }else if(button.dataset.downloadStage!==undefined){
+      const stage=(d.cronograma||[])[Number(button.dataset.downloadStage)];
+      if(stage)descargarPdf(pick(stage,['nombre','titulo','etapa'])||'Etapa de obra',lineasEtapa(stage),`${nombreArchivoSeguro(pick(stage,['nombre','titulo','etapa'])||'etapa','etapa')}.pdf`);
+    }else if(button.dataset.downloadDoc!==undefined){
+      const doc=(d.documentos||[])[Number(button.dataset.downloadDoc)];
+      const url=doc?safeUrl(pick(doc,['url','archivo_url','enlace','link']),false):'';
+      await descargarUrl(url,nombreArchivoSeguro(pick(doc||{},['nombre','titulo','name'])||'documento-obra','documento-obra'));
+    }else if(button.dataset.downloadUpdate!==undefined){
+      const item=(d.actualizaciones||[])[Number(button.dataset.downloadUpdate)];
+      if(item)descargarPdf(pick(item,['titulo','title'])||'Actualización de obra',[...lineasObra(),'',`Fecha: ${formatDate(itemDate(item),true)}`,'',pick(item,['descripcion','texto','detalle'])||''],`${nombreArchivoSeguro(pick(item,['titulo','title'])||'actualizacion','actualizacion')}.pdf`);
+    }
+  },true);
+  $('downloadAllPhotosButton').addEventListener('click',()=>descargarFotosZip(datosPortal().fotos||[],`fotos-${nombreArchivoSeguro(datosPortal().projectName||'obra','obra')}.zip`));
+  $('downloadLogButton').addEventListener('click',()=>{
+    const d=datosPortal();const lines=[...lineasObra()];
+    (d.bitacora||[]).forEach(entry=>{lines.push('','----------------------------------------',...lineasBitacora(entry).slice(lineasObra().length+1))});
+    descargarPdf('Bitácora de la obra',lines,`bitacora-${nombreArchivoSeguro(d.projectName||'obra','obra')}.pdf`);
+  });
+  $('downloadScheduleButton').addEventListener('click',()=>{
+    const d=datosPortal();const lines=[...lineasObra()];
+    (d.cronograma||[]).forEach(stage=>{lines.push('','----------------------------------------',...lineasEtapa(stage).slice(lineasObra().length+1))});
+    descargarPdf('Cronograma de la obra',lines,`cronograma-${nombreArchivoSeguro(d.projectName||'obra','obra')}.pdf`);
+  });
+  $('downloadWorkButton').addEventListener('click',()=>{
+    const d=datosPortal();const lines=[...lineasObra(),'','CRONOGRAMA'];
+    (d.cronograma||[]).forEach(stage=>lines.push(`${pick(stage,['nombre','titulo','etapa'])||'Etapa'} · ${stageStatus(stage).label} · ${stageStatus(stage).progress}%`));
+    lines.push('','BITÁCORA');
+    (d.bitacora||[]).forEach(entry=>lines.push(`${formatDate(itemDate(entry),false)} · ${pick(entry,['titulo','title'])||'Registro'}`));
+    descargarPdf(`Ficha de obra · ${d.projectName||''}`,lines,`obra-${nombreArchivoSeguro(d.projectName||'vigia','vigia')}.pdf`);
+  });
+
+</script>
+
+<style id="vigia-cliente-tema-h">
+/* 3.1.5.8.0H: solo apariencia del portal del cliente. Letras
+   negras en claro, gris muy oscuro si el equipo esta en oscuro,
+   y botones sin silueta negra al pasar el cursor. */
+:root{--ink:#171717;--muted:#525252;--line:#e0e0e0;--paper:#ffffff;
+  --bg:#f2f2f2;--shadow:0 12px 34px rgba(0,0,0,.06)}
+.tab,.text-link,.download{border-radius:10px}
+.tab:hover,.text-link:hover,.download:hover{background:#f5f5f5;color:#171717}
+.tab.active{color:#171717;border-color:#171717}
+.text-link{color:#171717}
+button:focus-visible,a:focus-visible{
+  outline:2px solid #a3a3a3;outline-offset:-2px}
+@media(prefers-color-scheme:dark){
+  :root{--ink:#f5f5f5;--muted:#c9c9c9;--line:#3a3a3e;--paper:#1e1e20;
+    --bg:#111113;--accent-soft:#2b1a1a;--shadow:0 12px 34px rgba(0,0,0,.35)}
+  .topbar{background:rgba(30,30,32,.92)}
+  .avatar,.activity-icon,.chip,.empty{background:#28282b;color:#f5f5f5}
+  .project-code,.download,.map-label{background:var(--paper);color:var(--ink)}
+  .tab:hover,.text-link:hover,.download:hover{background:#28282b;color:#f5f5f5}
+  .tab.active{color:#f5f5f5;border-color:#f5f5f5}
+  .text-link{color:#f5f5f5}
+  .toast{background:#28282b;color:#f5f5f5}
+  .footer,.activity time{color:#a3a3a3}
+}
+</style>
+
+<style id="vigia-cliente-filas-k">
+/* 3.1.5.8.0K: codigo nuevo unico, variables nuevas. */
+:root{--vigia-cliente-fila:transparent;--vigia-cliente-boton:var(--paper)}
+.tab,.text-link{background:var(--vigia-cliente-fila);transition:none}
+.tab:hover,.tab:focus,.text-link:hover,.text-link:focus{
+  background:var(--vigia-cliente-fila);box-shadow:none}
+.download:hover,.download:focus{
+  background:var(--vigia-cliente-boton);box-shadow:none}
+button:hover{box-shadow:none}
+</style>
+
+<style id="vigia-menus-perfil-s">
+/* 3.1.5.8.0U: pestañas del cliente como grupo de menu. Solo estilo. */
+.tabs{gap:4px!important;border:1px solid var(--line)!important;border-radius:16px;
+  padding:5px;background:rgba(127,127,127,.06)}
+.tab{min-height:44px;border-radius:12px!important;border-bottom:0!important;
+  font-size:14px;font-weight:600}
+.tab.active{background:rgba(127,127,127,.14)}
+.tab:focus-visible{outline:2px solid #2563eb;outline-offset:-2px}
+</style>
+</body>
+</html>

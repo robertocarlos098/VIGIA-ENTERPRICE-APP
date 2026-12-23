@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VIGIA · Área Administrativa</title>
-<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=3.1.5.8.0D">
-<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=3.1.5.8.0D">
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=3.1.5.8.0U">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=3.1.5.8.0U">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -394,7 +394,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <section id="login">
   <form class="login-caja" id="form-login">
     <div class="login-top">
-      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=3.1.5.8.0D" alt="VIGIA · Control Legal de Obra">
+      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=3.1.5.8.0U" alt="VIGIA · Control Legal de Obra">
       <h1>ADMINISTRACIÓN <span>DE VIGIA</span></h1>
       <p>Panel de Administración</p>
     </div>
@@ -481,13 +481,13 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 </section>
 
 <div id="aviso"></div>
-<div id="visor"><img id="visor-img" alt="Foto de obra"><iframe id="visor-pdf" title="Documento PDF" style="display:none"></iframe><div class="pie"><span id="visor-nombre"></span>
+<div id="visor"><img id="visor-img" alt="Foto de obra"><iframe id="visor-pdf" title="Documento PDF" sandbox="" style="display:none"></iframe><div class="pie"><span id="visor-nombre"></span>
 <button class="btn" id="visor-descargar">Descargar</button><button class="btn" id="visor-cerrar">Cerrar</button></div></div>
 
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '3.1.5.8.0D';
+var VERSION_ADMIN = '3.1.5.8.0U';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],cobro:null};
 var vista = 'dashboard';
@@ -793,6 +793,7 @@ function iniciarBarraAdmin(){
 }
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function urlSegura(u){u=String(u||'').trim();return (/^https:\/\//i.test(u)||/^\/(?!\/)/.test(u))?u:''}
 function dinero(n){return 'RD$ '+Number(n||0).toLocaleString(idiomaAdmin==='en'?'en-US':'es-DO',{maximumFractionDigits:0})}
 function aviso(t){var a=document.getElementById('aviso');a.textContent=textoAdmin(t);a.style.display='block';setTimeout(function(){a.style.display='none'},3400)}
 /* Actualizacion del sistema: si Render ya sirve una version mayor que
@@ -1419,7 +1420,7 @@ function detalleProyecto(r){
  '<button class="ver-todo" id="cerrar-detalle">Cerrar ✕</button></h3>'+
  '<p style="color:var(--gris);margin-top:6px">'+esc(p.client||'')+' · '+esc(p.region||p.location||'')+
  (p.manager?' · Responsable: '+esc(p.manager):'')+
- (gps?' · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+gps.value.lat+','+gps.value.lng+'">Ver GPS en el mapa</a>':'')+'</p>'+
+ (gps&&isFinite(Number(gps.value.lat))&&isFinite(Number(gps.value.lng))?' · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+Number(gps.value.lat)+','+Number(gps.value.lng)+'">Ver GPS en el mapa</a>':'')+'</p>'+
  '<div class="medicion">'+
  '<div class="dato"><span>Presupuesto</span><b>'+dinero(m.pres)+'</b></div>'+
  '<div class="dato"><span>Gastado</span><b>'+dinero(m.gast)+'</b></div>'+
@@ -1427,7 +1428,13 @@ function detalleProyecto(r){
  '<div class="dato"><span>Avance de obra</span><b>'+m.avance+'%</b></div>'+
  '<div class="dato"><span>Fecha de entrega</span><b>'+(p.deadline?esc(String(p.deadline).slice(0,10).split('-').reverse().join('/')):'Sin fecha')+'</b></div>'+
  '<div class="dato"><span>Penalidad acumulada</span><b>'+dinero(penalidadProyecto(p).acumulada)+
- (penalidadProyecto(p).atraso?' ('+penalidadProyecto(p).atraso+' día(s) de atraso)':'')+'</b></div></div>'+
+ (penalidadProyecto(p).atraso?' ('+penalidadProyecto(p).atraso+' día(s) de atraso)':'')+'</b></div>'+
+ '<div class="dato"><span>Personas previstas</span><b>'+esc(p.vigia&&p.vigia.personasPrevistas!=null?p.vigia.personasPrevistas:(p.team||1))+
+ (p.vigia&&p.vigia.notaPersonal?' · '+esc(p.vigia.notaPersonal):'')+'</b></div>'+
+ '<div class="dato"><span>Valuaciones</span><b>'+dinero(p.vigia?p.vigia.valuacionesTotal||0:0)+'</b></div>'+
+ '<div class="dato"><span>Subcontratistas</span><b>'+dinero(p.vigia?p.vigia.subcontratosPagado||0:0)+
+ ' pagado de '+dinero(p.vigia?p.vigia.subcontratosTotal||0:0)+'</b></div>'+
+ '<div class="dato"><span>Clima</span><b>'+esc(p.vigia?p.vigia.climaHoras||0:0)+' horas perdidas</b></div></div>'+
  '<div class="formulario">'+
  '<label>Nombre<input id="ed-nombre" value="'+esc(p.name)+'"></label>'+
  '<label>Cliente<input id="ed-cliente" value="'+esc(p.client||'')+'"></label>'+
@@ -1451,12 +1458,19 @@ function detalleProyecto(r){
  '<button class="btn peligro" data-borrar="nexgile_projects|'+esc(r.id)+'">Borrar proyecto</button></div>'+
  '<div class="formulario" style="border-top:1px solid var(--borde);padding-top:14px">'+
  '<label>Subir documento PDF<input type="file" id="subir-archivo" accept=".pdf,application/pdf"></label>'+
- '<label>Tipo<select id="subir-tipo"><option>Documento</option><option>Evidencia</option><option>Seguridad</option><option>Informe</option><option>Nota</option><option>Incidencia</option></select></label>'+
+ '<label>Tipo<select id="subir-tipo"><option>Documento</option><option>Evidencia</option><option>Seguridad</option><option>Informe</option><option>Nota</option><option>Incidencia</option><option>Presupuesto</option><option>Gasto</option><option>Valuación</option><option>Subcontratista</option><option>Clima</option><option>Equipo</option><option>Herramienta</option><option>Almacén</option><option>Plano</option><option>Visita</option><option>Ensayo</option><option>Asistencia</option><option>Vencimiento</option></select></label>'+
  '<label id="subir-seguridad-tipo-wrap" hidden>Tipo de seguridad<select id="subir-seguridad-tipo"><option>Cierre de calle</option><option>Área segura</option><option>Desvío</option><option>Señalización</option><option>Paso peatonal</option></select></label>'+
  '<label id="subir-calle-wrap" hidden>Calle o tramo<input id="subir-calle" placeholder="Calle o tramo"></label>'+
  '<label id="subir-descripcion-wrap" hidden>Descripción<input id="subir-descripcion-seguridad" placeholder="Descripción del cierre o área segura"></label>'+
  '<label>Estado<select id="subir-estado"><option>Pendiente</option><option>En Revisión</option><option>Aprobado</option><option>Recibida</option><option>Activo</option><option>Programado</option><option>Retirado</option></select></label>'+
  '<label>Nota<input id="subir-nota" placeholder="Descripción breve"></label>'+
+ '<label>Monto RD$<input type="number" id="subir-monto" min="0" step="0.01" placeholder="0.00"></label>'+
+ '<label>Cantidad<input type="number" id="subir-cantidad" min="0" step="0.01" placeholder="0"></label>'+
+ '<label>Unidad<input id="subir-unidad" placeholder="u, funda, m3"></label>'+
+ '<label>Mínimo<input type="number" id="subir-minimo" min="0" step="0.01" placeholder="0"></label>'+
+ '<label>Rol<input id="subir-rol" placeholder="Rol del equipo"></label>'+
+ '<label>Turno<input id="subir-turno" placeholder="Jornada completa"></label>'+
+ '<label>Horas perdidas<input type="number" id="subir-horas" min="0" step="0.5" placeholder="0"></label>'+
  '<button class="btn primario" id="subir-documento">Subir a la obra</button></div>'+
  '<div class="resumen-fotos">'+
  '<div class="dato"><span>Fotos recibidas</span><b>'+fotos.length+'</b></div>'+
@@ -1466,14 +1480,14 @@ function detalleProyecto(r){
  '<h3 style="margin-top:26px">Documentos y control ('+otros.length+')</h3>'+
  tablaDocumentos(otros)+'</div>';
 }
-var ESTADOS_DOC=['Pendiente','En Revisión','Aprobado','Rechazado','Recibida','Recibido','Buena','Alta','Media','Baja','Activo','Programado','Retirado'];
+var ESTADOS_DOC=['Pendiente','En Revisión','Aprobado','Rechazado','Recibida','Recibido','Buena','Alta','Media','Baja','Activo','Programado','Retirado','En orden','Cerca del límite','Excedido','Sin presupuesto','Registrado','Registrada','Pagado','Abierta','Cerrada'];
 var opcionesEstadoCache=Object.create(null);
 function opcionesEstado(actual){
  var clave=String(actual||'');
  if(opcionesEstadoCache[clave])return opcionesEstadoCache[clave];
  var lista=ESTADOS_DOC.concat(ESTADOS_DOC.indexOf(actual)>=0||!actual?[]:[actual]);
  var html=lista.map(function(e){
-  return '<option'+(actual===e?' selected':'')+'>'+e+'</option>'}).join('');
+  return '<option'+(actual===e?' selected':'')+'>'+esc(e)+'</option>'}).join('');
  opcionesEstadoCache[clave]=html;
  return html;
 }
@@ -1484,7 +1498,7 @@ function tablaDocumentos(lista){
  lista.map(function(d){var v=d.value;
   var esPdfDoc=v.formato==='PDF'||v.mime==='application/pdf'||/^data:application\/pdf/.test(v.src||'');
   var nombreDoc=v.type==='Foto'?'Foto recibida':v.name;
-  return '<tr><td><b>'+esc(nombreDoc)+'</b>'+(v.type==='Seguridad'&&v.notes?'<br><small>'+esc(v.notes)+'</small>':'')+'</td><td>'+esc(nombreProyecto(v.project))+'</td><td>'+esc(v.type)+'</td>'+
+  return '<tr><td><b>'+esc(nombreDoc)+'</b>'+(v.type!=='Foto'&&v.notes&&v.notes!==v.name?'<br><small>'+esc(v.notes)+'</small>':'')+'</td><td>'+esc(nombreProyecto(v.project))+'</td><td>'+esc(v.type)+'</td>'+
   '<td>'+esc([v.formato,v.size].filter(Boolean).join(' · ')||'—')+'</td><td>'+esc(v.by||'—')+'</td>'+
   '<td>'+esc(v.date||'—')+'</td><td><select class="estado" data-doc-estado="'+esc(d.id)+'">'+
   opcionesEstado(v.status)+'</select></td>'+
@@ -1524,6 +1538,9 @@ function vInventario(){
  '<label>Material / herramienta<input id="ni-nombre" placeholder="Ej. Cemento x50 fundas"></label>'+
  '<label>Tipo<select id="ni-tipo"><option>Almacén</option><option>Herramienta</option></select></label>'+
  '<label>Estado<select id="ni-estado"><option>Recibido</option><option>Buena</option><option>Pendiente</option><option>Alta</option><option>Media</option><option>Baja</option></select></label>'+
+ '<label>Cantidad<input type="number" id="ni-cantidad" min="0" step="0.01" placeholder="0"></label>'+
+ '<label>Unidad<input id="ni-unidad" placeholder="u, funda, m3"></label>'+
+ '<label>Mínimo<input type="number" id="ni-minimo" min="0" step="0.01" placeholder="0"></label>'+
  '<button class="btn primario" id="crear-inventario">Guardar registro</button></div></div>'+
  '<div class="caja"><h3>Inventario Total: '+lista.length+' registro(s)</h3><div style="height:14px"></div>'+
  tablaDocumentos(lista)+'</div>';
@@ -1536,6 +1553,9 @@ function vEquipos(){
  '<label>Equipo / herramienta<input id="ne-nombre" placeholder="Ej. Cuadrilla A · Estructura"></label>'+
  '<label>Tipo<select id="ne-tipo"><option>Equipo</option><option>Herramienta</option></select></label>'+
  '<label>Estado<select id="ne-estado"><option>Activo</option><option>Buena</option><option>Pendiente</option></select></label>'+
+ '<label>Rol<input id="ne-rol" placeholder="Ej. Estructura"></label>'+
+ '<label>Turno<input id="ne-turno" placeholder="Jornada completa"></label>'+
+ '<label>Cantidad<input type="number" id="ne-cantidad" min="0" step="1" placeholder="1"></label>'+
  '<button class="btn primario" id="crear-equipo">Guardar equipo</button></div></div>'+
  '<div class="caja"><h3>⛑️ Equipos en Uso: '+docsDe(['Equipo']).length+'</h3><div style="height:14px"></div>'+
  tablaDocumentos(lista)+'</div>';
@@ -1553,7 +1573,7 @@ function vPersonal(){
  var filasActivos=listaActivos.concat(listaNoActivos).map(function(c){
   var v=c.value||{},activo=usuarioActivo(v);
   return '<tr><td><b>'+esc(v.name||v.email||'—')+'</b><br><span style="color:var(--gris)">'+esc(v.email||'')+'</span></td>'+
-   '<td>'+esc(v.plan||'—')+'</td><td>'+(v.vigia?v.vigia.obras:0)+'</td>'+
+   '<td>'+esc(v.plan||'—')+'</td><td>'+(v.vigia?(Number(v.vigia.obras)||0):0)+'</td>'+
    '<td>'+(v.expiry?esc(String(v.expiry).slice(0,10).split('-').reverse().join('/')):'—')+'</td>'+
    '<td><span class="badge '+(activo?'verde':'rojo')+'">'+(activo?'Activo':'No activo')+'</span></td></tr>';
  }).join('');
@@ -1574,7 +1594,7 @@ function vPersonal(){
  '<div class="columnas"><div class="caja"><h3>Clientes ('+clientes.length+')</h3>'+
  (clientes.length?clientes.map(function(c){var v=c.value;
   return '<div class="actividad" style="align-items:flex-start"><div class="circulo" style="background:#8b5cf6">'+esc(String(c.value.name||c.value.email||'C').charAt(0).toUpperCase())+'</div><div style="flex:1"><b>'+
-  esc(v.name||v.email)+'</b><span>'+esc(v.email||'')+' · '+(v.vigia?v.vigia.obras:0)+' obra(s)'+
+  esc(v.name||v.email)+'</b><span>'+esc(v.email||'')+' · '+(v.vigia?(Number(v.vigia.obras)||0):0)+' obra(s)'+
   (v.expiry?' · '+(v.plan==='Prueba gratuita'?'Mes gratis hasta ':'Vence ')+esc(String(v.expiry).slice(0,10)):'')+'</span>'+
   '<div class="cliente-control"><select data-cliente-plan="'+esc(c.id)+'">'+
   ['Prueba gratuita','Básico','Profesional','Empresa'].map(function(pl){return '<option'+(v.plan===pl?' selected':'')+'>'+pl+'</option>'}).join('')+'</select>'+
@@ -1632,9 +1652,9 @@ function vAnuncios(){
  var filas=lista.length?lista.map(function(r){var a=r.value;
   var vigencia=[a.inicio?'Desde '+a.inicio:'',a.fin?'Hasta '+a.fin:''].filter(Boolean).join(' · ')||'Sin fecha limite';
   return '<div class="actividad" style="align-items:flex-start;flex-wrap:wrap">'+
-   (a.imagen?'<img src="'+esc(a.imagen)+'" alt="" style="width:86px;height:58px;object-fit:cover;border-radius:9px;border:1px solid var(--borde)">':'')+
+   (urlSegura(a.imagen)?'<img src="'+esc(urlSegura(a.imagen))+'" alt="" style="width:86px;height:58px;object-fit:cover;border-radius:9px;border:1px solid var(--borde)">':'')+
    '<div style="flex:1 1 260px;min-width:0"><b>'+esc(a.titulo||'Anuncio')+'</b><span>'+esc(a.texto||'Sin texto')+'<br>'+esc(vigencia)+' · Orden '+esc(a.orden||0)+
-   (a.enlace?'<br><a href="'+esc(a.enlace)+'" target="_blank" rel="noopener">'+esc(a.enlace)+'</a>':'')+'</span></div>'+
+   (urlSegura(a.enlace)?'<br><a href="'+esc(urlSegura(a.enlace))+'" target="_blank" rel="noopener">'+esc(a.enlace)+'</a>':'')+'</span></div>'+
    '<div>'+badgeEstado(a.activo===false?'Pausado':'Activo')+'</div>'+
    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto">'+
    '<button class="btn" data-anuncio-editar="'+esc(r.id)+'">Editar</button>'+
@@ -1707,7 +1727,7 @@ function tarjetaCobroAdmin(){
   return '<div class="actividad"><div><b>'+esc(v.plan||'Alquiler')+' · '+
   (v.moneda==='DOP'?'RD$':'')+esc(v.moneda==='DOP'?'':(v.moneda||'USD')+' ')+
   Number(v.monto||0).toFixed(2)+'</b><span>'+esc(detalle)+
-  (v.comprobanteUrl?' · <a href="'+esc(v.comprobanteUrl)+'" target="_blank" rel="noopener">Ver comprobante</a>':'')+
+  (urlSegura(v.comprobanteUrl)?' · <a href="'+esc(urlSegura(v.comprobanteUrl))+'" target="_blank" rel="noopener">Ver comprobante</a>':'')+
   '</span></div>'+
   (pendiente?'<div style="display:flex;gap:8px;margin-left:auto">'+
    '<button class="btn primario" data-aprobar-trf="'+esc(v.id)+'">Aprobar y activar</button>'+
@@ -1994,20 +2014,32 @@ function enlazar(){
   var nombre=document.getElementById('ni-nombre').value.trim();
   if(!document.getElementById('ni-proyecto').value){aviso('Primero crea o recibe un proyecto.');return}
   if(!nombre){aviso('Escribe el material o herramienta.');return}
+  var tipoInv=document.getElementById('ni-tipo').value;
+  var cantInv=Number(document.getElementById('ni-cantidad').value)||0;
+  var unidadInv=document.getElementById('ni-unidad').value.trim()||'u';
   ejecutar(ci,'Guardando…',function(){return crearDocumento('D',
-   document.getElementById('ni-proyecto').value,nombre,
-   document.getElementById('ni-tipo').value,document.getElementById('ni-estado').value)},
-   'Inventario guardado en la base real.');
+   document.getElementById('ni-proyecto').value,nombre,tipoInv,
+   document.getElementById('ni-estado').value,{
+    nombreBase:nombre,material:tipoInv==='Almacén'?nombre:'',
+    cant:cantInv,unidad:unidadInv,
+    minimo:Number(document.getElementById('ni-minimo').value)||0,
+    notes:nombre+(cantInv?' · '+cantInv+' '+unidadInv:'')})},
+   'Inventario guardado y enviado a la pública.');
  };
  var ce=document.getElementById('crear-equipo');
  if(ce)ce.onclick=function(){
   var nombre=document.getElementById('ne-nombre').value.trim();
   if(!document.getElementById('ne-proyecto').value){aviso('Primero crea o recibe un proyecto.');return}
   if(!nombre){aviso('Escribe el equipo o herramienta.');return}
+  var rolEq=document.getElementById('ne-rol').value.trim();
+  var turnoEq=document.getElementById('ne-turno').value.trim()||'Jornada completa';
   ejecutar(ce,'Guardando…',function(){return crearDocumento('D',
    document.getElementById('ne-proyecto').value,nombre,
-   document.getElementById('ne-tipo').value,document.getElementById('ne-estado').value)},
-   'Equipo guardado en la base real.');
+   document.getElementById('ne-tipo').value,document.getElementById('ne-estado').value,{
+    nombreBase:nombre,rol:rolEq,turno:turnoEq,
+    cant:Number(document.getElementById('ne-cantidad').value)||1,
+    notes:[nombre,rolEq,turnoEq].filter(Boolean).join(' · ')})},
+   'Equipo guardado y enviado a la pública.');
  };
  var cc=document.getElementById('crear-cliente');
  if(cc)cc.onclick=function(){
@@ -2052,8 +2084,16 @@ function enlazar(){
    document.getElementById('subir-descripcion-seguridad').value.trim():'';
   if(esSeguridad&&!descripcionSeguridad&&!nota){
    aviso('Escribe la descripción del cierre o área segura.');return}
+  var sinPdf=['Seguridad','Nota','Incidencia','Presupuesto','Gasto','Valuación',
+   'Subcontratista','Clima','Equipo','Herramienta','Almacén','Plano','Visita',
+   'Ensayo','Asistencia','Vencimiento'].indexOf(tipo)>=0;
+  var montoSubida=Number(document.getElementById('subir-monto').value)||0;
+  if(sinPdf&&!nota&&!descripcionSeguridad&&(!input.files||!input.files[0])){
+   aviso('Escribe el nombre o la nota del registro.');return}
+  if((tipo==='Gasto'||tipo==='Presupuesto')&&montoSubida<=0){
+   aviso('Escribe el monto en RD$.');return}
   if(!input.files||!input.files[0]){
-   if(!esSeguridad){aviso('Elige un PDF primero.');return}
+   if(!sinPdf){aviso('Elige un PDF primero.');return}
   }else if(!/\.pdf$/i.test(input.files[0].name)&&input.files[0].type!=='application/pdf'){
    aviso('En el admin no se suben fotos. Solo se cuenta la cantidad que sube el cliente.');return}
   var proyectoId=proyectoAbierto;
@@ -2070,6 +2110,20 @@ function enlazar(){
    }
    if(esSeguridad)Object.assign(extra,{tipoSeguridad:tipoSeguridad,calle:calle,
     descripcionSeguridad:descripcionSeguridad||nota});
+   var cantidadSubida=Number(document.getElementById('subir-cantidad').value)||0;
+   Object.assign(extra,{nombreBase:nombre,material:tipo==='Almacén'?nombre:'',
+    monto:montoSubida,presupuesto:tipo==='Presupuesto'?montoSubida:0,
+    concepto:tipo==='Gasto'?nombre:'',contrato:tipo==='Subcontratista'?montoSubida:0,
+    alcance:tipo==='Subcontratista'?nota:'',cant:cantidadSubida,
+    unidad:document.getElementById('subir-unidad').value.trim()||'u',
+    minimo:Number(document.getElementById('subir-minimo').value)||0,
+    rol:document.getElementById('subir-rol').value.trim(),
+    turno:document.getElementById('subir-turno').value.trim()||'Jornada completa',
+    condicion:tipo==='Clima'?(nota||'Otro'):'',
+    horas:Number(document.getElementById('subir-horas').value)||0,
+    numero:tipo==='Valuación'?nombre:'',periodo:tipo==='Valuación'?hoyISO():'',
+    montoContrato:tipo==='Valuación'?montoSubida:0,
+    aprobadoPor:tipo==='Valuación'?'Administrador':''});
    return crearDocumento('D',proyectoId,nombre,tipo,
     document.getElementById('subir-estado').value,extra);
   },esSeguridad?'Seguridad guardada en la obra.':'Archivo subido a la obra.');
@@ -2128,6 +2182,7 @@ function enlazar(){
    var esPdf=d.value.formato==='PDF'||d.value.mime==='application/pdf'||/^data:application\/pdf/.test(d.value.src)||/\.pdf$/i.test(d.value.archivoNombre||d.value.name||'');
    var vImg=document.getElementById('visor-img'),vPdf=document.getElementById('visor-pdf');
    if(!esPdf)return;
+   if(!/^(data:application\/pdf;base64,|https:\/\/|\/api\/(fotos|archivos)\/)/.test(String(d.value.src)))return;
     vImg.style.display='none';vImg.removeAttribute('src');vPdf.style.display='block';vPdf.src=d.value.src;
    document.getElementById('visor-nombre').textContent=d.value.name+' · '+(d.value.formato||'')+' · '+(d.value.size||'');
    document.getElementById('visor-descargar').onclick=function(){
@@ -2141,7 +2196,9 @@ function enlazar(){
     lineas.push([p.name,p.client||'',m.pres,m.gast,m.rest,m.avance,
     (indices.documentosPorProyecto[p.id]||[]).length])});
   var texto=lineas.map(function(l){return l.map(function(c){
-   return '"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\n');
+   var v=String(c==null?'':c);
+   if(/^[=+\-@\t\r]/.test(v))v="'"+v;
+   return '"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\n');
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\ufeff'+texto],{type:'text/csv;charset=utf-8'}));
   a.download='reporte-vigia.csv';a.click();URL.revokeObjectURL(a.href)};
@@ -2315,7 +2372,7 @@ if(token){
 /* Smooth UI: respuestas discretas, menus sin saltos y tablas faciles
    de navegar en computadora, tableta y telefono. Sin animaciones
    excesivas y respetando reducir movimiento. */
-.btn,button,input,select,textarea{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .12s ease}
+.btn,button,input,select,textarea{transition:transform .12s ease}
 .btn:active,button:active{transform:scale(.98)}
 .btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
 .modal.open .mbox{animation:vigia-suave .18s ease both}
@@ -2461,6 +2518,172 @@ body.tema-oscuro tr.clic:hover td{background:var(--superficie)!important}
 .formulario label[hidden]{display:none!important}
 
 body.tema-oscuro ::selection{background:rgba(163,163,163,.35)}
+
+/* 3.1.5.8.0E: interfaz suave. Solo transiciones cortas;
+   no cambia tamanos, funciones ni variables. */
+body,aside,nav button,.btn,.herr-btn,.caja,.tarjeta,.accion,
+.menu-flotante,.notificacion,.dato,input,select,textarea,tr.clic td{
+  transition:opacity .12s ease}
+.contenido,.menu-flotante,.modal .caja,.drawer{
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+button:active{opacity:.92}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+<script id="vigia-admin-ia-viva">
+/* 3.1.5.8.0F: tarjeta agregada de IA viva en el panel. No cambia
+   ninguna vista existente: se suma debajo del estado del sistema. */
+(function(){
+  'use strict';
+  function tokenAdmin(){
+    try{ return localStorage.getItem('vigia_admin_token')||sessionStorage.getItem('vigia_admin_token')||''; }
+    catch(e){ return ''; }
+  }
+  function pedir(ruta,metodo,cuerpo){
+    var t=tokenAdmin();
+    var op={method:metodo||'GET',cache:'no-store',
+      headers:{'Accept':'application/json','Authorization':'Bearer '+t,'X-Admin-Session':t}};
+    if(cuerpo!==undefined){ op.headers['Content-Type']='application/json'; op.body=JSON.stringify(cuerpo); }
+    return fetch(ruta,op).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(d){
+        if(!r.ok) throw new Error(d.error||('HTTP '+r.status));
+        return d;
+      });
+    });
+  }
+  function esc(s){
+    return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];
+    });
+  }
+  var ultimoResumen='';
+  function pintarTarjeta(){
+    if(!tokenAdmin()) return;
+    if(document.getElementById('ia-viva-admin')) return;
+    var sistema=document.querySelector('#panel .sistema');
+    if(!sistema||!sistema.parentNode) return;
+    var caja=document.createElement('div');
+    caja.className='caja';
+    caja.id='ia-viva-admin';
+    caja.style.marginTop='16px';
+    caja.innerHTML='<h3><span class="rojo">●</span> IA viva del ecosistema</h3>'+
+      '<p class="mini" id="ia-viva-admin-resumen">Leyendo clientes, proyectos y portales…</p>'+
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">'+
+      '<input class="inp" id="ia-viva-admin-pregunta" maxlength="500" style="flex:1;min-width:220px" '+
+      'placeholder="Pregunta: ¿quien esta viendo su portal? ¿que esta critico?">'+
+      '<button class="btn" id="ia-viva-admin-enviar" type="button">Preguntar</button></div>'+
+      '<p class="mini" id="ia-viva-admin-respuesta" style="margin-top:10px;white-space:pre-wrap" hidden></p>';
+    sistema.parentNode.insertBefore(caja,sistema.nextSibling);
+    if(ultimoResumen) document.getElementById('ia-viva-admin-resumen').textContent=ultimoResumen;
+    document.getElementById('ia-viva-admin-enviar').addEventListener('click',preguntar);
+    document.getElementById('ia-viva-admin-pregunta').addEventListener('keydown',function(ev){
+      if(ev.key==='Enter'){ ev.preventDefault(); preguntar(); }
+    });
+    refrescar();
+  }
+  function refrescar(){
+    if(!tokenAdmin()) return;
+    pedir('/api/admin/ia-viva').then(function(d){
+      var ia=d.ia||{};
+      ultimoResumen=ia.resumen||'IA viva atenta al ecosistema.';
+      var el=document.getElementById('ia-viva-admin-resumen');
+      if(el) el.textContent=ultimoResumen;
+    }).catch(function(){ /* se reintenta solo */ });
+  }
+  function preguntar(){
+    var campo=document.getElementById('ia-viva-admin-pregunta');
+    var caja=document.getElementById('ia-viva-admin-respuesta');
+    var pregunta=campo.value.trim();
+    if(!pregunta) return;
+    caja.hidden=false; caja.textContent='Pensando con el ecosistema…';
+    pedir('/api/admin/ia/preguntar','POST',{pregunta:pregunta}).then(function(d){
+      var ia=d.ia||{};
+      var partes=[ia.respuesta||'No pude responder ahora.'];
+      (ia.aclaraciones||[]).slice(0,4).forEach(function(a){ partes.push('• '+a); });
+      caja.textContent=partes.join('\n');
+      refrescar();
+    }).catch(function(){ caja.textContent='Sin conexion con la IA ahora.'; });
+  }
+  var pendiente=false;
+  function programar(){
+    if(pendiente) return; pendiente=true;
+    setTimeout(function(){ pendiente=false; pintarTarjeta(); },250);
+  }
+  if(window.MutationObserver) new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
+  pintarTarjeta();
+  setInterval(function(){ pintarTarjeta(); refrescar(); },30000);
+})();
+</script>
+
+<style id="vigia-admin-tema-h">
+/* 3.1.5.8.0H: solo apariencia del admin. Mismo gris muy oscuro
+   que la publica y menus sin silueta negra al pasar el cursor. */
+body.tema-oscuro{--fondo:#111113;--borde:#3a3a3e;--texto:#f5f5f5;
+  --gris:#c9c9c9;--superficie:#1e1e20;--superficie2:#28282b;
+  --oscuro:#161618;--oscuro2:#1e1e20;color-scheme:dark}
+body.tema-oscuro aside{
+  background:linear-gradient(180deg,#1e1e20,#161618)!important;
+  color:#f5f5f5!important;border-right:1px solid #3a3a3e}
+nav button,.menu-flotante button,.notificacion,.herr-btn,.accion{
+  border-radius:12px}
+body nav button:hover,body nav button:focus,
+body .menu-flotante button:hover,body .menu-flotante button:focus,
+body .notificacion:hover,body .notificacion:focus,
+body .herr-btn:hover,body .accion:hover{
+  box-shadow:none!important;outline:none!important}
+body:not(.tema-oscuro) nav button:hover,
+body:not(.tema-oscuro) .menu-flotante button:hover,
+body:not(.tema-oscuro) .notificacion:hover{
+  background:#f5f5f5!important;color:#171717!important}
+body.tema-oscuro nav button:hover,body.tema-oscuro nav button:focus,
+body.tema-oscuro .menu-flotante button:hover,
+body.tema-oscuro .menu-flotante button:focus,
+body.tema-oscuro .notificacion:hover,body.tema-oscuro .notificacion:focus{
+  background:#28282b!important;color:#f5f5f5!important}
+body.tema-oscuro nav button.activo{background:var(--rojo)!important;color:#fff!important}
+body nav button:focus-visible,body .menu-flotante button:focus-visible,
+body .notificacion:focus-visible,body .herr-btn:focus-visible,
+body .accion:focus-visible{
+  outline:2px solid #a3a3a3!important;outline-offset:-2px}
+body.tema-oscuro .menu-flotante,body.tema-oscuro .caja,
+body.tema-oscuro .tarjeta,body.tema-oscuro .barra{
+  background:var(--superficie)!important;color:var(--texto)!important;
+  border-color:var(--borde)!important}
+</style>
+
+<style id="vigia-admin-filas-k">
+/* 3.1.5.8.0U: codigo nuevo unico, variables nuevas. La fila no
+   cambia con el cursor y el boton conserva su fondo. */
+body{--vigia-admin-fila:transparent;--vigia-admin-boton:var(--superficie)}
+body nav button,body .menu-flotante button,body .notificacion{
+  background:var(--vigia-admin-fila)!important;transition:none!important}
+body nav button:hover,body nav button:focus,body nav button:active,
+body .menu-flotante button:hover,body .menu-flotante button:focus,
+body .menu-flotante button:active,
+body .notificacion:hover,body .notificacion:focus,body .notificacion:active{
+  background:var(--vigia-admin-fila)!important;
+  box-shadow:none!important;outline:none!important}
+body nav button.activo,body nav button.activo:hover,
+body nav button.activo:focus{background:var(--rojo)!important;color:#fff!important}
+body .herr-btn:hover,body .herr-btn:focus,
+body .accion:hover,body .accion:focus{
+  background:var(--vigia-admin-boton)!important;box-shadow:none!important}
+body button:hover{box-shadow:none!important}
+</style>
+
+<style id="vigia-menus-perfil-s">
+/* 3.1.5.8.0U: menu del admin con el formato de Perfil. Solo estilo. */
+.menu-flotante{border-radius:18px!important;z-index:80!important;
+  box-shadow:0 18px 44px rgba(0,0,0,.28)!important}
+#menu-usuario button{min-height:50px;padding:10px 16px!important;
+  font-size:14.5px;font-weight:600;white-space:nowrap;align-items:center;
+  background-image:linear-gradient(var(--borde),var(--borde));
+  background-size:calc(100% - 32px) 1px;background-position:16px 100%;
+  background-repeat:no-repeat}
+#menu-usuario button:last-child{background-image:none}
+#menu-usuario button:focus-visible{outline:2px solid #2563eb;outline-offset:-2px}
+.sistema-grupo{font-size:14px!important;font-weight:650;text-transform:none!important;
+  letter-spacing:0!important;margin:18px 4px 8px!important}
 </style>
 </body>
 </html>

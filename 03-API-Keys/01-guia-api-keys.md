@@ -7,7 +7,7 @@ en .env.example.
 
 | Clave | De donde sale | Donde se pone |
 | --- | --- | --- |
-| DATABASE_URL | Supabase > Connect, Session pooler | Render > Environment |
+| DATABASE_URL | Supabase > Connect, Transaction pooler (puerto 6543) | Render > Environment |
 | SUPABASE_URL | Supabase > Settings > API | Render > Environment |
 | SUPABASE_ANON_KEY | Supabase > Settings > API, clave anon/publishable | Render > Environment |
 | ADMIN_PASSWORD | La eliges tu | Render > Environment |

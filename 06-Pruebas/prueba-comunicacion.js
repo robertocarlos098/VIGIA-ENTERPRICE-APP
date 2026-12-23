@@ -208,7 +208,20 @@ async function main() {
         fotos: [{ id: 'f1', name: 'frente.jpg', fecha: '2026-12-18', gps: true, src: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' }],
         evidencias: [{ id: 'e1', texto: 'Vaciado de losa nivel 3', estado: 'Pendiente', fecha: '2026-12-18' }],
         seguridad: [{ id: 's1', tipo: 'Cierre de calle', estado: 'Activo', calle: 'Calle Duarte', descripcion: 'Cierre parcial con conos y paso peatonal', fecha: '2026-12-18' }],
-        equipos: [{ id: 'eq1', nombre: 'Cuadrilla A', rol: 'Estructura', turno: 'Mañana' }], herramientas: [{ id: 'h1', nombre: 'Mezcladora', cant: 2, estado: 'Buena' }], almacen: [{ id: 'a1', material: 'Cemento', cant: 50, unidad: 'fundas' }], incidencias: [{ id: 'i1', descripcion: 'Falta acero', severidad: 'Alta', fecha: '2026-12-18' }], notas: [{ id: 'n1', texto: 'Llego el acero', fecha: '2026-12-18' }]
+        equipos: [{ id: 'eq1', nombre: 'Cuadrilla A', rol: 'Estructura', turno: 'Mañana', cant: 10 }], herramientas: [{ id: 'h1', nombre: 'Mezcladora', cant: 2, estado: 'Buena' }], almacen: [{ id: 'a1', material: 'Cemento', cant: 50, unidad: 'fundas', minimo: 10 }], incidencias: [{ id: 'i1', descripcion: 'Falta acero', severidad: 'Alta', fecha: '2026-12-18' }], notas: [{ id: 'n1', texto: 'Llego el acero', fecha: '2026-12-18' }],
+        personasPrevistas: 18, notaPersonal: 'Cuadrilla completa',
+        presupuesto: [{ id: 'p1', nombre: 'Hormigón', presupuesto: 1000000,
+          gastos: [{ id: 'g1', fecha: '2026-12-18', concepto: 'Cemento y arena', monto: 250000 }] }],
+        valuaciones: [{ id: 'v1', numero: '1', periodo: 'Diciembre', montoContrato: 4820000,
+          avanceAnterior: 0, avanceAprobado: 35, monto: 300000, aprobadoPor: 'Ing. Prueba', fecha: '2026-12-18' }],
+        subcontratistas: [{ id: 'sc1', nombre: 'Acero RD', alcance: 'Armado de acero', contrato: 500000,
+          pagos: [{ id: 'pg1', fecha: '2026-12-18', monto: 200000 }] }],
+        clima: [{ id: 'cl1', fecha: '2026-12-18', condicion: 'Lluvia', horas: 6, nota: 'Paro parcial' }],
+        planos: [{ id: 'pl1', nombre: 'Plano estructural E-01', estado: 'Aprobado', fecha: '2026-12-18' }],
+        visitas: [{ id: 'vi1', nombre: 'Visita municipal', estado: 'Recibida', fecha: '2026-12-18' }],
+        ensayos: [{ id: 'ens1', nombre: 'Ensayo de hormigón', estado: 'Aprobado', fecha: '2026-12-18' }],
+        asistencia: [{ id: 'as1', nombre: 'Asistencia 18/12', estado: 'Recibida', fecha: '2026-12-18' }],
+        vencimientos: [{ id: 've1', nombre: 'Permiso municipal', estado: 'Pendiente', fecha: '2027-01-18' }]
       }],
       lugares: [],
       entradas: [{ id: 'en1', fecha: '2026-12-18', tipo: 'ACTA', act: 'Inspeccion de columnas', resp: 'Ing. Prueba', obra: 'obra-1', estado: 'Aprobado' }]
@@ -258,9 +271,16 @@ async function main() {
     assert.strictEqual(proyecto.progress, 35);
     assert.strictEqual(proyecto.lat, 18.4273);
     assert.strictEqual(proyecto.client, 'Cliente Prueba');
+    assert.strictEqual(proyecto.spent, 250000, 'gastado real desde presupuesto/gastos');
+    assert.strictEqual(proyecto.team, 18, 'personas previstas llegan al admin');
+    assert.strictEqual(proyecto.docs, 18, 'conteo de documentos de todos los modulos');
+    assert.strictEqual(proyecto.vigia.valuacionesTotal, 300000);
+    assert.strictEqual(proyecto.vigia.subcontratosTotal, 500000);
+    assert.strictEqual(proyecto.vigia.subcontratosPagado, 200000);
+    assert.strictEqual(proyecto.vigia.climaHoras, 6);
 
     const documentos = await listar('nexgile_documents');
-    assert.strictEqual(documentos.length, 8, 'evidencia + seguridad + nota + foto + equipo + herramienta + almacen + incidencia');
+    assert.strictEqual(documentos.length, 18, 'todos los modulos de la obra llegan al admin');
     const seguridadDoc = documentos.map((d) => d.value).find((d) => d.type === 'Seguridad');
     assert.ok(seguridadDoc, 'el cierre de calle llega a la privada como Seguridad');
     assert.strictEqual(seguridadDoc.status, 'Activo');
@@ -319,7 +339,7 @@ async function main() {
     r = await pedir(puerto, 'PUT', '/api/estado', estadoCliente,
       Object.assign({ 'X-Vigia-Version': String(r.json.version) }, sesion));
     assert.strictEqual(r.status, 200, JSON.stringify(r.json));
-    assert.strictEqual((await listar('nexgile_documents')).length, 9, 'sin documentos duplicados');
+    assert.strictEqual((await listar('nexgile_documents')).length, 19, 'sin documentos duplicados');
 
     // Cierre de calle creado desde la privada llega a Seguridad en la publica.
     r = await pedir(puerto, 'POST', '/api/admin/acciones', {
@@ -351,6 +371,76 @@ async function main() {
     r = await pedir(puerto, 'GET', '/api/estado', null, sesion);
     assert.strictEqual(r.json.estado.obras[0].evidencias.find((x) => x.id === 'e1').estado, 'Aprobado',
       'aprobar evidencia en admin se refleja en la publica');
+    assert.strictEqual(r.json.estado.obras[0].evidencias.find((x) => x.id === 'e1').texto,
+      'Vaciado de losa nivel 3', 'cambiar estado no duplica ni reescribe la evidencia');
+
+    // Crear desde admin en cada modulo llega a su variable en la publica.
+    const creacionesAdmin = [
+      { id: 'D-ADM-NOTA', name: 'Nota del admin', type: 'Nota', status: 'Recibida', notes: 'Nota del admin' },
+      { id: 'D-ADM-INC', name: 'Incidencia del admin', type: 'Incidencia', status: 'Abierta', notes: 'Revisar acero', severidad: 'Alta' },
+      { id: 'D-ADM-EQ', name: 'Cuadrilla B', type: 'Equipo', status: 'Activo', nombreBase: 'Cuadrilla B', rol: 'Acero', turno: 'Tarde', cant: 6 },
+      { id: 'D-ADM-HER', name: 'Taladro', type: 'Herramienta', status: 'Buena', nombreBase: 'Taladro', cant: 3 },
+      { id: 'D-ADM-ALM', name: 'Arena', type: 'Almacén', status: 'Recibido', material: 'Arena', cant: 20, unidad: 'm3', minimo: 5 },
+      { id: 'D-ADM-PRES', name: 'Acero', type: 'Presupuesto', status: 'En orden', nombreBase: 'Acero', presupuesto: 400000, monto: 400000 },
+      { id: 'D-ADM-GASTO', name: 'Varillas', type: 'Gasto', status: 'Registrado', concepto: 'Varillas', monto: 50000, partidaId: 'p1' },
+      { id: 'D-ADM-VAL', name: 'Valuación 2', type: 'Valuación', status: 'Registrada', numero: '2', periodo: 'Enero', montoContrato: 4820000, avanceAnterior: 35, avanceAprobado: 60, monto: 100000, aprobadoPor: 'Administrador' },
+      { id: 'D-ADM-SUB', name: 'Plomería RD', type: 'Subcontratista', status: 'Activo', nombreBase: 'Plomería RD', alcance: 'Tuberías', contrato: 150000, monto: 150000 },
+      { id: 'D-ADM-CLIMA', name: 'Viento', type: 'Clima', status: 'Registrado', condicion: 'Viento', horas: 3, nota: 'Paro de grúa' },
+      { id: 'D-ADM-PLANO', name: 'Plano admin', type: 'Plano', status: 'Aprobado', notes: 'Plano admin' }
+    ];
+    for (const valor of creacionesAdmin) {
+      r = await pedir(puerto, 'POST', '/api/admin/acciones', {
+        action: 'records.create', collection: 'nexgile_documents',
+        value: Object.assign({ project: proyecto.id, date: '2026-12-22' }, valor)
+      }, admin);
+      assert.strictEqual(r.status, 201, valor.type + ' ' + JSON.stringify(r.json));
+    }
+    r = await pedir(puerto, 'GET', '/api/estado', null, sesion);
+    const obraAdmin = r.json.estado.obras[0];
+    assert.ok(obraAdmin.notas.some((x) => x.id === 'adm-D-ADM-NOTA'));
+    assert.ok(obraAdmin.incidencias.some((x) => x.id === 'adm-D-ADM-INC'));
+    assert.strictEqual(obraAdmin.equipos.find((x) => x.id === 'adm-D-ADM-EQ').cant, 6);
+    assert.strictEqual(obraAdmin.herramientas.find((x) => x.id === 'adm-D-ADM-HER').cant, 3);
+    assert.strictEqual(obraAdmin.almacen.find((x) => x.id === 'adm-D-ADM-ALM').material, 'Arena');
+    assert.strictEqual(obraAdmin.presupuesto.find((x) => x.id === 'adm-D-ADM-PRES').presupuesto, 400000);
+    assert.strictEqual(obraAdmin.presupuesto.find((x) => x.id === 'p1')
+      .gastos.find((x) => x.id === 'adm-D-ADM-GASTO').monto, 50000);
+    assert.strictEqual(obraAdmin.valuaciones.find((x) => x.id === 'adm-D-ADM-VAL').monto, 100000);
+    assert.strictEqual(obraAdmin.subcontratistas.find((x) => x.id === 'adm-D-ADM-SUB').contrato, 150000);
+    assert.strictEqual(obraAdmin.clima.find((x) => x.id === 'adm-D-ADM-CLIMA').horas, 3);
+    assert.ok(obraAdmin.planos.some((x) => x.id === 'adm-D-ADM-PLANO'));
+    const versionAdmin = r.json.version;
+    r = await pedir(puerto, 'PUT', '/api/estado', r.json.estado,
+      Object.assign({ 'X-Vigia-Version': String(versionAdmin) }, sesion));
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    assert.strictEqual((await listar('nexgile_documents')).length, 31,
+      'resincronizar no duplica lo creado por el admin');
+
+    // Editar campos estructurados y borrar un gasto tambien regresa.
+    const docsActuales = await listar('nexgile_documents');
+    const almacenDoc = docsActuales.find((d) => d.value.type === 'Almacén' && d.value.vigia && d.value.vigia.itemId === 'a1');
+    r = await pedir(puerto, 'POST', '/api/admin/acciones', {
+      action: 'records.replace', collection: 'nexgile_documents', id: almacenDoc.id,
+      value: Object.assign({}, almacenDoc.value, { cant: 75, minimo: 15 })
+    }, admin);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    const partidaDoc = (await listar('nexgile_documents'))
+      .find((d) => d.value.type === 'Presupuesto' && d.value.vigia && d.value.vigia.itemId === 'p1');
+    r = await pedir(puerto, 'POST', '/api/admin/acciones', {
+      action: 'records.replace', collection: 'nexgile_documents', id: partidaDoc.id,
+      value: Object.assign({}, partidaDoc.value, { presupuesto: 1200000 })
+    }, admin);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    const gastoDoc = (await listar('nexgile_documents'))
+      .find((d) => d.value.type === 'Gasto' && d.value.vigia && d.value.vigia.itemId === 'g1');
+    r = await pedir(puerto, 'POST', '/api/admin/acciones',
+      { action: 'records.delete', collection: 'nexgile_documents', id: gastoDoc.id }, admin);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    r = await pedir(puerto, 'GET', '/api/estado', null, sesion);
+    assert.strictEqual(r.json.estado.obras[0].almacen.find((x) => x.id === 'a1').cant, 75);
+    assert.strictEqual(r.json.estado.obras[0].presupuesto.find((x) => x.id === 'p1').presupuesto, 1200000);
+    assert.ok(!r.json.estado.obras[0].presupuesto.find((x) => x.id === 'p1')
+      .gastos.some((x) => x.id === 'g1'), 'borrar gasto en admin lo quita de la publica');
 
     // Editar y borrar la tarea creada por admin se refleja en la publica.
     const tareaAdm = (await listar('nexgile_tasks')).find((t) => t.id === 'T-ADM-1');

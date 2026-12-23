@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<!-- VIGIA 3.1.5.8.0D publica: misma app, sin funciones duplicadas; tocar no marca azul y claro queda claro -->
+<!-- VIGIA 3.1.5.8.0E publica: parche final de correcciones y funciones, sin quitar ni sustituir lo que existe -->
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>VIGIA - Obras y Bitácora</title>
-<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.8.0D">
-<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.8.0D">
+<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.8.0U">
+<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.8.0U">
 <meta name="theme-color" content="#b91c1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -594,11 +594,12 @@ body.dark .gps .glist{background:#0f172a;border-color:#334155}
   .resumen-numero{font-size:23px}
   .gps .gmap{height:280px;min-height:280px}
 }
+</style>
 <style id="gps-localizador-premium">
 /* VIGIA Premium Engineering Experience: fondo claro, logo rojo,
    transiciones suaves solo con transform y opacity (60 FPS). */
 .marca b{color:#b91c1c;letter-spacing:.06em}
-.btn,.acc,.glist button,.resumen-card,.card{transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease,background-color .16s ease}
+.btn,.acc,.glist button,.resumen-card,.card{transition:transform .12s ease}
 .btn:hover,.acc:hover{transform:translateY(-1px)}
 .btn:active,.acc:active,.glist button:active{transform:scale(.98)}
 .btn:focus-visible,.acc:focus-visible,.inp:focus-visible,.sel:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
@@ -743,7 +744,7 @@ body.alto-contraste.fondo-ejecutivo{background:#ffffff;color:#000000}
 .vi-metrica b{display:block;font-size:15px;color:#111827;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vi-metrica small{display:block;font-size:11px;color:#64748b;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vi-subtitulo{font-size:11px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;color:#64748b;margin:14px 0 8px}
-.vi-horas{display:grid;grid-template-columns:repeat(8,minmax(66px,1fr));gap:7px;scrollbar-width:thin;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}overflow-x:auto;padding-bottom:2px}
+.vi-horas{display:grid;grid-template-columns:repeat(8,minmax(66px,1fr));gap:7px;scrollbar-width:thin;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;overflow-x:auto;padding-bottom:2px}
 .vi-hora{border:1px solid #eef2f7;background:#fbfdff;border-radius:10px;padding:7px;text-align:center;min-width:66px}
 .vi-hora span{display:block;font-size:11px;font-weight:800;color:#64748b}
 .vi-hora svg{width:24px;height:24px;color:#d97706;margin:5px auto 2px;display:block}
@@ -1202,6 +1203,8 @@ body.dark #m-ajustes .set-row small{color:#9fb0c5}
   <div class="sec"><div class="sh"><h4>Equipos de trabajo</h4></div><div style="margin:10px 0 8px"><button class="btn sm" style="min-height:30px;padding:4px 10px;font-size:11px" data-sesacc="equipo">Agregar</button></div><div id="ses-equipos"></div></div>
   <div class="sec"><div class="sh"><h4>Herramientas</h4></div><div style="margin:10px 0 8px"><button class="btn sm" style="min-height:30px;padding:4px 10px;font-size:11px" data-sesacc="herramienta">Agregar</button></div><div id="ses-herramientas"></div></div>
   <div class="sec"><div class="sh"><h4>Stock de almacén</h4></div><div style="margin:10px 0 8px"><button class="btn sm" style="min-height:30px;padding:4px 10px;font-size:11px" data-sesacc="almacen">Agregar</button></div><div id="ses-almacen"></div></div>
+  <div class="sec"><div class="sh"><h4>Control de material</h4></div><div style="margin:10px 0 8px"><button class="btn sm" style="min-height:30px;padding:4px 10px;font-size:11px" data-sesacc="material">Agregar</button></div><div id="ses-materiales"></div></div>
+  <div class="sec"><div class="sh"><h4>Gastos por empleados</h4></div><div style="margin:10px 0 8px"><button class="btn sm" style="min-height:30px;padding:4px 10px;font-size:11px" data-sesacc="gastoEmpleado">Agregar</button></div><div id="ses-gastos-empleados"></div></div>
   <div class="sec"><div class="sh"><h4>Bloc de notas</h4></div><div style="margin:10px 0 8px"><button class="btn sm" style="min-height:30px;padding:4px 10px;font-size:11px" data-sesacc="nota">Agregar</button></div><div id="ses-notas"></div></div>
   <div class="sec">
     <div class="sh"><h4>Fotos</h4></div>
@@ -1223,6 +1226,8 @@ body.dark #m-ajustes .set-row small{color:#9fb0c5}
     <button class="acc" data-acc="equipo"><b>Equipo de trabajo</b><small>Cuadrilla, rol y turno</small></button>
     <button class="acc" data-acc="herramienta"><b>Herramienta</b><small>Cantidad y estado</small></button>
     <button class="acc" data-acc="almacen"><b>Stock de almacén</b><small>Material con mínimo y alerta</small></button>
+    <button class="acc" data-acc="material"><b>Control de material</b><small>Entradas, salidas y consumo por obra</small></button>
+    <button class="acc" data-acc="gastoEmpleado"><b>Gastos por empleados</b><small>Salario, dieta y transporte por empleado</small></button>
     <button class="acc" data-acc="nota"><b>Bloc de notas</b><small>Nota libre por obra</small></button>
   </div>
 </div></div>
@@ -2969,8 +2974,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       '<div class="tw"><table class="arch-tabla"><thead><tr><th>OBRA</th><th>CÓDIGO</th><th>ZONA</th><th>AVANCE</th><th>ACCIONES</th></tr></thead><tbody>'+
       lista.map(function(o){
         return '<tr><td>'+esc(o.name)+'</td><td>'+esc(o.code)+'</td><td>'+esc(o.zone||'')+'</td><td>'+esc(o.avance)+'%</td>'+
-          '<td class="arch-acc"><button type="button" class="btn sm" data-act="recuperar-obra" data-id="'+o.id+'">Recuperar</button> '+
-          '<button type="button" class="btn sm red" data-act="borrar-obra" data-id="'+o.id+'">Eliminar definitivamente</button></td></tr>';
+          '<td class="arch-acc"><button type="button" class="btn sm" data-act="recuperar-obra" data-id="'+esc(o.id)+'">Recuperar</button> '+
+          '<button type="button" class="btn sm red" data-act="borrar-obra" data-id="'+esc(o.id)+'">Eliminar definitivamente</button></td></tr>';
       }).join('')+
       '</tbody></table></div>';
   }
@@ -2981,21 +2986,32 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     document.getElementById('obras-count').textContent=activas.length+(activas.length===1?' obra':' obras');
     var html=activas.map(function(o){
       var c=COL[o.estado]||'#64748b';
+      var icoCodigo='<svg class="vigia-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.2L5 21V4a1 1 0 0 1 1-1z"/></svg>';
+      var icoEstado=o.estado==='Activo'
+        ? '<svg class="vigia-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.6 16.6 4.9 11.9l-1.7 1.7 6.4 6.4L20.8 8.8l-1.7-1.7z"/></svg>'
+        : o.estado==='Crítico'
+        ? '<svg class="vigia-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M12 4 21.5 20h-19z"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 10v4.4"/><circle cx="12" cy="17.2" r="1.25" fill="currentColor"/></svg>'
+        : '<svg class="vigia-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2.2"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 7.4V12l3.4 2"/></svg>';
+      var icoCamara='<svg class="vigia-ico vigia-ico-camara" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 8h2.6l1.7-2.4h7.4L17.4 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.3" fill="var(--vigia-superficie)"/></svg>';
+      var icoEditar='<svg class="vigia-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 20h4.6L20 8.6a2.3 2.3 0 0 0-3.3-3.3L5.3 16.7z"/></svg>';
+      var icoArchivar=icoCodigo;
+      var icoMenu='<svg class="vigia-ico vigia-ico-menu" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.1" fill="currentColor"/><circle cx="12" cy="12" r="2.1" fill="currentColor"/><circle cx="19" cy="12" r="2.1" fill="currentColor"/></svg>';
+      var icoFoto='<svg class="vigia-ico vigia-ico-foto" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm3.2 3.2a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8zM5 17.5h14l-4.4-5.2-3 3.4-2.1-2.3z"/></svg>';
       var pen=window.VIGIA_CALCULOS ? VIGIA_CALCULOS.penalidadObra(o, new Date()) : null;
       var penTxt=!pen || !pen.tipo ? 'Sin penalidad'
         : pen.acumulada>0 ? 'RD$ '+pen.acumulada.toLocaleString('es-DO',{minimumFractionDigits:2,maximumFractionDigits:2})+' acumulada'
         : 'RD$ '+pen.porDia.toLocaleString('es-DO',{minimumFractionDigits:2,maximumFractionDigits:2})+' por día';
-      var img=o.fotos.length?'<img class="img" loading="lazy" decoding="async" src="'+o.fotos[0].src+'" alt="'+esc(o.name)+'">':'<div class="noimg">Sin foto</div>';
+      var img=o.fotos.length?'<img class="img" loading="lazy" decoding="async" src="'+esc(o.fotos[0].src)+'" alt="'+esc(o.name)+'">':'<div class="noimg">Sin foto</div>';
       return '<div class="card" data-card="'+o.id+'">'+
         '<div class="acts"><div class="menu">'+
-          '<button type="button" class="menu-btn" data-act="menu-obra" data-id="'+o.id+'" aria-haspopup="true" aria-label="Opciones de la obra">...</button>'+
+          '<button type="button" class="menu-btn" data-act="menu-obra" data-id="'+esc(o.id)+'" aria-haspopup="true" aria-label="Opciones de la obra">'+icoMenu+'</button>'+
           '<div class="menu-lista" role="menu" hidden>'+
-            '<button type="button" role="menuitem" data-act="edit-obra" data-id="'+o.id+'">Editar</button>'+
-            '<button type="button" role="menuitem" data-act="del-obra" data-id="'+o.id+'">Archivar</button>'+
+            '<button type="button" role="menuitem" data-act="edit-obra" data-id="'+esc(o.id)+'">'+icoEditar+'Editar</button>'+
+            '<button type="button" role="menuitem" data-act="del-obra" data-id="'+esc(o.id)+'">'+icoArchivar+'Archivar</button>'+
           '</div></div></div>'+
         img+
         '<div class="cap"><div class="u">'+[esc(o.zone), esc(o.coords)].filter(Boolean).join(', ')+'</div></div>'+
-        '<div class="tag" style="background:'+c+'1a"><span class="badge" style="background:'+c+'">'+esc(o.code)+'</span><span class="pill" style="background:'+c+'">'+esc(o.estado)+'</span></div>'+
+        '<div class="tag" style="background:'+c+'1a"><span class="badge" style="background:'+c+'">'+icoCodigo+esc(o.code)+'</span><span class="pill" style="background:'+c+'">'+icoEstado+esc(o.estado)+'</span></div>'+
         '<div class="body">'+
           '<div class="name">'+esc(o.name)+'</div>'+
           '<div class="sub">'+esc(o.sub)+'</div>'+
@@ -3004,7 +3020,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           '<div class="row"><span>'+esc(o.resp)+'</span><b>'+esc(o.monto)+'</b></div>'+
           '<div class="row"><span>'+esc(o.zone)+'</span></div>'+
           '<div class="row"><span>Penalidad</span><b>'+esc(penTxt)+'</b></div>'+
-          '<button type="button" class="fotos" data-act="fotos" data-id="'+o.id+'" aria-label="Abrir sesion de fotos de '+esc(o.name)+'"><span class="fotos-conteo">'+o.fotos.length+(o.fotos.length===1?' foto':' fotos')+'</span><span class="fotos-abrir">Abrir sesión</span></button>'+
+          '<button type="button" class="fotos" data-act="fotos" data-id="'+esc(o.id)+'" aria-label="Abrir obra '+esc(o.name)+'"><span class="fotos-conteo">'+icoFoto+o.fotos.length+(o.fotos.length===1?' foto':' fotos')+'</span><span class="fotos-abrir">'+icoCamara+'Abrir obra</span></button>'+
         '</div></div>';
     }).join('');
     document.getElementById('obras').innerHTML=html||'<p class="empty">Sin obras todavía. Agrega la primera.</p>';
@@ -3017,7 +3033,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     eSel.innerHTML='<option>Todos</option>'+ESTADOS_E.map(function(t){return '<option>'+t+'</option>';}).join('');
     tSel.value=tv; eSel.value=ev;
     var oSel=document.getElementById('e-obra');
-    oSel.innerHTML='<option value="">General</option>'+obrasActivas().map(function(o){return '<option value="'+o.id+'">'+esc(o.name)+'</option>';}).join('');
+    oSel.innerHTML='<option value="">General</option>'+obrasActivas().map(function(o){return '<option value="'+esc(o.id)+'">'+esc(o.name)+'</option>';}).join('');
   }
 
   function renderEntradas(){
@@ -3033,7 +3049,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         '<td><span class="tipo">'+esc(x.tipo)+'</span></td>'+
         '<td style="font-weight:600">'+esc(x.act)+'</td>'+
         '<td>'+esc(x.resp)+'</td>'+
-        (o?'<td><button class="link" data-act="fotos" data-id="'+o.id+'">'+esc(o.name)+'</button></td>':'<td>General</td>')+
+        (o?'<td><button class="link" data-act="fotos" data-id="'+esc(o.id)+'">'+esc(o.name)+'</button></td>':'<td>General</td>')+
         '<td>'+nf+' fotos</td>'+
         '<td><span class="pill" style="background:'+c+'">'+esc(x.estado)+'</span></td>'+
         
@@ -3458,7 +3474,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if(editingObra){
       var o=obraById(editingObra); Object.assign(o,v); obraGuardada=o;
     } else {
-      v.id=uid('o'); v.fotos=[]; v.evidencias=[]; v.seguridad=[]; v.equipos=[]; v.herramientas=[]; v.almacen=[]; v.notas=[]; state.obras.push(v);
+      v.id=uid('o'); v.fotos=[]; v.evidencias=[]; v.seguridad=[]; v.equipos=[]; v.herramientas=[]; v.almacen=[]; v.materiales=[]; v.gastosEmpleados=[]; v.notas=[]; state.obras.push(v);
       obraGuardada=v;
     }
     save(); closeModals(); renderAll();
@@ -3537,12 +3553,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   document.getElementById('f-estado').addEventListener('change', renderEntradas);
 
   /* ---------- acciones por obra ---------- */
-  var ARRK={evidencia:'evidencias',seguridad:'seguridad',equipo:'equipos',herramienta:'herramientas',almacen:'almacen',nota:'notas'};
+  var ARRK={evidencia:'evidencias',seguridad:'seguridad',equipo:'equipos',herramienta:'herramientas',almacen:'almacen',material:'materiales',gastoEmpleado:'gastosEmpleados',nota:'notas'};
   var GEN={
     evidencia:{t:'Evidencia de estado',c:[{n:'estado',l:'Estado',tp:'sel',o:['Avance','Riesgo','Incidencia','Cierre']},{n:'texto',l:'Descripción',tp:'area',full:1,req:1},{n:'foto',l:'Foto o PDF (opcional)',tp:'file',full:1}]},
     equipo:{t:'Equipo de trabajo',c:[{n:'nombre',l:'Nombre o cuadrilla',tp:'txt',req:1},{n:'rol',l:'Rol',tp:'txt'},{n:'turno',l:'Turno',tp:'sel',o:['Mañana','Tarde','Noche','Jornada completa']}]},
     herramienta:{t:'Herramienta',c:[{n:'nombre',l:'Herramienta',tp:'txt',req:1},{n:'cant',l:'Cantidad',tp:'num',def:1},{n:'estado',l:'Estado',tp:'sel',o:['Buena','En reparación','Perdida']}]},
     almacen:{t:'Stock de almacén',c:[{n:'material',l:'Material',tp:'txt',req:1},{n:'cant',l:'Cantidad',tp:'num',def:0},{n:'unidad',l:'Unidad',tp:'txt',def:'u'},{n:'minimo',l:'Mínimo',tp:'num',def:0}]},
+    material:{t:'Control de material',c:[{n:'movimiento',l:'Movimiento',tp:'sel',o:['Entrada','Salida','Consumo','Devolución']},{n:'material',l:'Material',tp:'txt',req:1},{n:'cant',l:'Cantidad',tp:'num',def:0},{n:'unidad',l:'Unidad',tp:'txt',def:'u'},{n:'responsable',l:'Responsable',tp:'txt'},{n:'destino',l:'Destino o uso',tp:'txt',full:1}]},
+    gastoEmpleado:{t:'Gastos por empleados',c:[{n:'empleado',l:'Empleado',tp:'txt',req:1},{n:'concepto',l:'Concepto',tp:'sel',o:['Salario','Dieta','Transporte','Horas extra','Herramienta personal','Otro']},{n:'monto',l:'Monto RD$',tp:'num',def:0},{n:'fechaGasto',l:'Fecha',tp:'date'},{n:'metodo',l:'Método',tp:'sel',o:['Efectivo','Transferencia','Tarjeta']},{n:'nota',l:'Nota',tp:'area',full:1}]},
     nota:{t:'Bloc de notas',c:[{n:'texto',l:'Nota',tp:'area',full:1,req:1}]},
     seguridad:{t:'Área segura y cierres de calle',c:[{n:'tipo',l:'Tipo',tp:'sel',o:['Área segura','Cierre de calle','Desvío','Señalización','Paso peatonal']},{n:'estado',l:'Estado',tp:'sel',o:['Activo','Programado','Retirado']},{n:'calle',l:'Calle o tramo',tp:'txt'},{n:'descripcion',l:'Descripción',tp:'area',full:1,req:1},{n:'foto',l:'Foto o PDF (opcional)',tp:'file',full:1}]}
   };
@@ -3561,7 +3579,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     document.getElementById('mg-title').textContent=cfg.t;
     document.getElementById('mg-sub').textContent='Se registrará también en la bitácora legal.';
     var h='<label>Obra<select class="sel" name="obra">'+obrasActivas().map(function(o){
-      return '<option value="'+o.id+'"'+(o.id===obraId?' selected':'')+'>'+esc(o.name)+'</option>';
+      return '<option value="'+esc(o.id)+'"'+(o.id===obraId?' selected':'')+'>'+esc(o.name)+'</option>';
     }).join('')+'</select></label>';
     cfg.c.forEach(function(c){
       var cls=c.full?' class="full"':'';
@@ -3569,7 +3587,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       if(c.tp==='sel') h+='<label'+cls+'>'+esc(c.l)+'<select class="sel" name="'+c.n+'">'+c.o.map(function(x){return '<option>'+esc(x)+'</option>';}).join('')+'</select></label>';
       else if(c.tp==='area') h+='<label'+cls+'>'+esc(c.l)+'<textarea class="inp" rows="3" name="'+c.n+'"'+req+'></textarea></label>';
       else if(c.tp==='file') h+='<label'+cls+'>'+esc(c.l)+'<input class="inp" type="file" accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.dib,.avif,.heic,.heif,.tif,.tiff,.svg,.ico" name="'+c.n+'"></label>';
-      else if(c.tp==='num') h+='<label'+cls+'>'+esc(c.l)+'<input class="inp" type="number" min="0" name="'+c.n+'" value="'+(c.def||0)+'"'+req+'></label>';
+      else if(c.tp==='num') h+='<label'+cls+'>'+esc(c.l)+'<input class="inp" type="number" min="0" step="any" name="'+c.n+'" value="'+(c.def||0)+'"'+req+'></label>';
+      else if(c.tp==='date') h+='<label'+cls+'>'+esc(c.l)+'<input class="inp" type="date" name="'+c.n+'"'+req+'></label>';
       else h+='<label'+cls+'>'+esc(c.l)+'<input class="inp" name="'+c.n+'" value="'+esc(c.def||'')+'"'+req+'></label>';
     });
     document.getElementById('mg-campos').innerHTML=h;
@@ -3599,6 +3618,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       var bajo=v.cant<=v.minimo;
       act='Almacén: '+v.material+' - '+v.cant+' '+v.unidad+(bajo?' | BAJO MÍNIMO':'');
       if(bajo){ tipoB='OBSERVACIÓN'; est='Pendiente'; }
+    } else if(tipo==='material'){
+      act='Material ('+v.movimiento+'): '+v.material+' - '+v.cant+' '+v.unidad+
+        (v.responsable?' | Responsable: '+v.responsable:'')+(v.destino?' | '+v.destino:'');
+    } else if(tipo==='gastoEmpleado'){
+      act='Gasto empleado: '+v.empleado+' - '+v.concepto+' RD$ '+Number(v.monto||0).toLocaleString('es-DO')+
+        (v.metodo?' ('+v.metodo+')':'')+(v.nota?' | '+v.nota:'');
     } else {
       act='Nota: '+v.texto;
     }
@@ -3621,6 +3646,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       var item=Object.assign({id:uid(tipo.slice(0,3)), fecha:new Date().toISOString()}, v);
       if(fotoId) item.fotoId=fotoId;
       if(adjunto) item.adjunto=adjunto;
+      if(!Array.isArray(o[ARRK[tipo]])) o[ARRK[tipo]]=[];
       o[ARRK[tipo]].push(item);
       registrarBitacora(tipo,o,v);
       save(); cerrarGen(); renderAll();
@@ -3658,6 +3684,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     (o.equipos||[]).forEach(function(x){ items.push({f:x.fecha,t:'Equipo',d:x.nombre+(x.turno?' ('+x.turno+')':'')}); });
     (o.herramientas||[]).forEach(function(x){ items.push({f:x.fecha,t:'Herramienta',d:x.nombre+' x '+x.cant+' - '+x.estado}); });
     (o.almacen||[]).forEach(function(x){ items.push({f:x.fecha,t:'Almacén',d:x.material+' - '+x.cant+' '+x.unidad}); });
+    (o.materiales||[]).forEach(function(x){ items.push({f:x.fecha,t:'Material',d:x.movimiento+': '+x.material+' - '+x.cant+' '+x.unidad}); });
+    (o.gastosEmpleados||[]).forEach(function(x){ items.push({f:x.fecha,t:'Gasto empleado',d:x.empleado+' - '+x.concepto+' RD$ '+Number(x.monto||0).toLocaleString('es-DO')}); });
     (o.notas||[]).forEach(function(x){ items.push({f:x.fecha,t:'Nota',d:x.texto}); });
     (o.fotos||[]).forEach(function(x){ items.push({f:x.fecha,t:'Foto',d:x.name}); });
     items.sort(function(a,b){ return String(b.f||'').localeCompare(String(a.f||'')); });
@@ -3670,7 +3698,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     function fila(arr,nombre,texto){
       var lista=o[arr]||[];
       return lista.length ? lista.map(function(x){
-        return '<div class="srow"><span>'+texto(x)+'</span><button class="icon-s" data-del="'+arr+'" data-id="'+x.id+'" title="Eliminar">Eliminar</button></div>';
+        return '<div class="srow"><span>'+texto(x)+'</span><button class="icon-s" data-del="'+arr+'" data-id="'+esc(x.id)+'" title="Eliminar">Eliminar</button></div>';
       }).join('') : '<p class="empty-s">Sin registros.</p>';
     }
     document.getElementById('ses-evidencias').innerHTML=fila('evidencias','',function(x){
@@ -3695,6 +3723,16 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       var bajo=x.cant<=x.minimo;
       return esc(x.material)+' - <b>'+x.cant+' '+esc(x.unidad)+'</b>'+(bajo?' <span class="low">bajo mínimo</span>':'');
     });
+    document.getElementById('ses-materiales').innerHTML=fila('materiales','',function(x){
+      return '<b>'+esc(x.movimiento)+'</b> | '+esc(x.material)+' - '+x.cant+' '+esc(x.unidad)+
+        (x.responsable?' | '+esc(x.responsable):'')+(x.destino?' | '+esc(x.destino):'');
+    });
+    var totalGastos=(o.gastosEmpleados||[]).reduce(function(s,x){ return s+(Number(x.monto)||0); },0);
+    document.getElementById('ses-gastos-empleados').innerHTML=fila('gastosEmpleados','',function(x){
+      return '<b>'+esc(x.empleado)+'</b> | '+esc(x.concepto)+' | <b>RD$ '+Number(x.monto||0).toLocaleString('es-DO')+'</b>'+
+        (x.fechaGasto?' | '+esc(x.fechaGasto):'')+(x.metodo?' | '+esc(x.metodo):'');
+    })+((o.gastosEmpleados||[]).length
+      ? '<div class="srow"><span><b>Total gastos por empleados</b></span><b>RD$ '+totalGastos.toLocaleString('es-DO')+'</b></div>' : '');
     document.getElementById('ses-notas').innerHTML=fila('notas','',function(x){ return esc(x.texto); });
 
     var ub=document.getElementById('ses-ubic');
@@ -3705,10 +3743,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if(bt) bt.dataset.id=o.id;
     var grid=document.getElementById('mf-grid');
     grid.innerHTML=(o.fotos||[]).map(function(f,i){
-      return '<div class="ph1"><img loading="lazy" decoding="async" src="'+f.src+'" alt=""><span class="lbl">Foto '+(i+1)+'</span>'+
+      return '<div class="ph1"><img loading="lazy" decoding="async" src="'+esc(f.src)+'" alt=""><span class="lbl">Foto '+(i+1)+'</span>'+
         '<span class="lbl2">'+esc(f.name)+'</span>'+
-        '<button class="rm" data-act="del-foto" data-id="'+f.id+'">Eliminar</button>'+
-        '<button class="rm gps-btn" data-act="gps-foto" data-id="'+f.id+'" style="'+(f.gps?'background:#2563eb':'')+'">'+(f.gps?'En GPS':'Al GPS')+'</button></div>';
+        '<button class="rm" data-act="del-foto" data-id="'+esc(f.id)+'">Eliminar</button>'+
+        '<button class="rm gps-btn" data-act="gps-foto" data-id="'+esc(f.id)+'" style="'+(f.gps?'background:#2563eb':'')+'">'+(f.gps?'En GPS':'Al GPS')+'</button></div>';
     }).join('');
     document.getElementById('mf-empty').style.display=(o.fotos||[]).length?'none':'block';
   }
@@ -3856,8 +3894,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function aplicarDesdeFormulario(){
     ajustes=leerAjustesDelFormulario();
-    guardarAjustes();
     aplicarAjustes();
+    guardarAjustes();
     pintarPrivacidad();
     var e=document.getElementById('ajustes-estado');
     if(e) e.textContent='Cambios guardados a las '+new Date().toLocaleTimeString('es-DO',{hour:'2-digit',minute:'2-digit'});
@@ -4026,7 +4064,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         if(marcadores[key]){
           marcadores[key].setLatLng(ll);
         } else {
-          var icon=L.divIcon({className:'', html:'<img class="pin-foto" src="'+f.src+'" alt="">', iconSize:[44,44], iconAnchor:[22,22]});
+          var icon=L.divIcon({className:'', html:'<img class="pin-foto" src="'+esc(f.src)+'" alt="">', iconSize:[44,44], iconAnchor:[22,22]});
           marcadores[key]=L.marker(ll,{icon:icon}).addTo(map).bindTooltip(esc(f.name)+' - '+esc(o.name));
         }
       });
@@ -4057,8 +4095,19 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       window.__vigiaGpsWatch=null;
     }
     var primeraLectura=true;
+    var ultimaLecturaGps={epoch:0,lat:null,lng:null};
     window.__vigiaGpsWatch=navigator.geolocation.watchPosition(function(pos){
       var ll=[pos.coords.latitude,pos.coords.longitude];
+      /* Buffer local: no repintar el mapa con cada lectura. Solo pasa
+         si pasaron 3 s o te moviste unos 5 m; nunca HTTP por lectura. */
+      var ahoraEpoch=Date.now();
+      if(!primeraLectura && ultimaLecturaGps.lat!==null){
+        var dLat=(ll[0]-ultimaLecturaGps.lat)*111320;
+        var dLng=(ll[1]-ultimaLecturaGps.lng)*111320*Math.cos(ll[0]*Math.PI/180);
+        var movido=Math.sqrt(dLat*dLat+dLng*dLng);
+        if(ahoraEpoch-ultimaLecturaGps.epoch<3000 && movido<5) return;
+      }
+      ultimaLecturaGps={epoch:ahoraEpoch,lat:ll[0],lng:ll[1]};
       if(miPos){ miPos.setLatLng(ll); }
       else { miPos=L.marker(ll,{icon:L.divIcon({className:'vigia-pin-wrap',html:'<span class="vigia-mi-ubicacion"><span class="vigia-pin-pulso"></span><span class="vigia-mi-punto"></span></span>',iconSize:[34,34],iconAnchor:[17,17]})}).addTo(map).bindTooltip('Tu ubicación'); }
       if(primeraLectura){
@@ -4109,7 +4158,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var sel=document.getElementById('ga-obra'); if(!sel) return;
     var v=sel.value;
     sel.innerHTML=obrasActivas().map(function(o){
-      return '<option value="'+o.id+'">'+esc(o.name)+(o.area?' (área)':'')+'</option>';
+      return '<option value="'+esc(o.id)+'">'+esc(o.name)+(o.area?' (área)':'')+'</option>';
     }).join('') || '<option value="">Sin obras</option>';
     if(v && obraById(v)) sel.value=v;
   }
@@ -4217,7 +4266,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function fillLugares(sel){
     var s=document.getElementById('fo-lugar'); if(!s) return;
     s.innerHTML='<option value="">- Sin lugar -</option>'+state.lugares.map(function(l){
-      return '<option value="'+l.id+'">'+esc(l.tipo)+': '+esc(l.nombre)+'</option>';
+      return '<option value="'+esc(l.id)+'">'+esc(l.tipo)+': '+esc(l.nombre)+'</option>';
     }).join('');
     s.value=sel||'';
   }
@@ -5206,7 +5255,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     bloque.innerHTML=
       '<label class="bit-campo">Plantilla<select class="sel" id="bit-plantilla">'+
         '<option value="">Sin plantilla</option>'+
-        Object.keys(PLANTILLAS).map(function(k){ return '<option value="'+k+'">'+PLANTILLAS[k].titulo+'</option>'; }).join('')+
+        Object.keys(PLANTILLAS).map(function(k){ return '<option value="'+esc(k)+'">'+PLANTILLAS[k].titulo+'</option>'; }).join('')+
       '</select></label>'+
       '<div class="bit-ubic"><button type="button" class="btn sm" id="bit-ubic-btn">Registrar mi ubicación</button>'+
       '<span class="cr-muted" id="bit-ubic-txt"></span><input type="hidden" name="ubicacion" value=""></div>';
@@ -5496,7 +5545,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if(c) c.click();
   }
   function abrirSesion(id){
-    var b=document.querySelector('[data-act="fotos"][data-id="'+id+'"]');
+    var b=document.querySelector('[data-act="fotos"][data-id="'+esc(id)+'"]');
     if(b) b.click();
   }
 
@@ -5552,6 +5601,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     (obra.equipos||[]).forEach(function(x){ items.push({f:x.fecha, t:'Equipo', d:x.nombre+(x.rol?', '+x.rol:'')+(x.turno?' ('+x.turno+')':'')}); });
     (obra.herramientas||[]).forEach(function(x){ items.push({f:x.fecha, t:'Herramienta', d:x.nombre+' x '+x.cant+': '+x.estado}); });
     (obra.almacen||[]).forEach(function(x){ items.push({f:x.fecha, t:'Almacén', d:x.material+': '+x.cant+' '+x.unidad}); });
+    (obra.materiales||[]).forEach(function(x){ items.push({f:x.fecha, t:'Material', d:x.movimiento+': '+x.material+' - '+x.cant+' '+x.unidad}); });
+    (obra.gastosEmpleados||[]).forEach(function(x){ items.push({f:x.fecha, t:'Gasto empleado', d:x.empleado+' - '+x.concepto+' RD$ '+Number(x.monto||0).toLocaleString('es-DO')}); });
     (obra.notas||[]).forEach(function(x){ items.push({f:x.fecha, t:'Nota', d:x.texto}); });
     (obra.fotos||[]).forEach(function(x){ items.push({f:x.fecha, t:'Foto', d:x.name}); });
     V.entradas().forEach(function(e){
@@ -6941,7 +6992,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function abrirResultado(r){
     if(r.obraId){
       if(r.archivada){ V.mostrarEstado('Esta obra está archivada. Recupérela desde Obras archivadas.'); return; }
-      var b=document.querySelector('[data-act="fotos"][data-id="'+r.obraId+'"]');
+      var b=document.querySelector('[data-act="fotos"][data-id="'+esc(r.obraId)+'"]');
       if(b) b.click();
       return;
     }
@@ -7457,7 +7508,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       "Adjuntar": "Attach",
       "Pendientes de hoy": "Today's pending items",
       "Historial de la obra": "Project history",
-      "Abrir sesión": "Open session",
+      "Abrir obra": "Open project",
       "Sin foto": "No photo",
       "Editar": "Edit",
       "Archivar": "Archive",
@@ -7637,8 +7688,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return usuarioPrefs ? CLAVE_AJUSTES+':'+encodeURIComponent(usuarioPrefs) : null;
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
-  var VERSION_APP='3.1.5.8.0D';
-  var NOTA_VERSION='Version 3.1.5.8.0D: misma app sin funciones duplicadas; tocar menus o acciones no marca azul, claro queda claro en movil y PC y la cache se renueva. Sin quitar ninguna funcion.';
+  var VERSION_APP='3.1.5.8.0U';
+  var NOTA_VERSION='Version 3.1.5.8.0U: una sola entrada en el movil. Corregida la caida 500 al entrar despues de revisar la version, y la app vieja ya no entra primero para despues subir la nueva.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
     idioma:'es', hora:'24', letra:'sora', tamano:'normal', altoContraste:false, brillo:100, mantenerPantalla:false,
@@ -7909,7 +7960,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   /* Actualizacion de la app: se revisa la version servida y, si es
      mayor que la abierta, aparece el boton Actualizar la app. */
-  var actualizacionNueva='', ultimaRevisionActualizacion=0, revisandoActualizacion=false;
+  var actualizacionNueva='', ultimaRevisionActualizacion=0, revisandoActualizacion=false, inicioRevisionActualizacion=Date.now();
   function esMayor(nueva){
     function partes(v){ return String(v).split('.').map(function(x){
       var m=String(x).match(/^(\d+)([a-z])?$/i);
@@ -7999,7 +8050,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       .then(function(j){
         revisandoActualizacion=false;
         var nueva=j && String(j.version||'');
-        if(nueva && esMayor(nueva)) mostrarActualizacion(nueva, j && String(j.novedades||''));
+        /* En la primera entrada no se anuncia: la copia guardada entra
+           una vez y la nueva baja en silencio para la proxima apertura.
+           El aviso solo sale si la app lleva abierta o se busca a mano. */
+        if(nueva && esMayor(nueva) && (manual || Date.now()-inicioRevisionActualizacion>60000)) mostrarActualizacion(nueva, j && String(j.novedades||''));
         else if(manual && estado) estado.textContent='Ya tienes la versión más reciente. Tu app: '+VERSION_APP+' · Servidor: '+(nueva||VERSION_APP)+'.';
       })
       .catch(function(){
@@ -8535,6 +8589,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       }
       var item=COLA[0];
       return api('/api/accion',{method:'POST', body:JSON.stringify(item)}).then(function(){
+        item.synced=true;
         if(usuarioActivo()===usuario){
           COLA.shift();
           guardarCola();
@@ -8630,7 +8685,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function cabecerasEstado(version){
     var h={'X-Vigia-Version':String(version),
-      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.8.0D')};
+      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.8.0U')};
     try{
       var base=(sessionStorage.getItem('vigia-base-usuario')===usuarioActivo())
         ? sessionStorage.getItem('vigia-base-version') : null;
@@ -8800,16 +8855,34 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     });
   }
   function programarEstado(){ clearTimeout(tEstado); tEstado=setTimeout(enviarEstado, 3000); }
+  /* Al volver la conexion se vacia la cola y se sube lo pendiente sin
+     esperar a que el usuario toque nada (Render dormido incluido). */
+  window.addEventListener('online', function(){
+    if(!estadoListo()) return;
+    vaciarCola().catch(function(){});
+    programarEstado();
+  });
 
   /* acción -> servidor; si falla, queda en cola */
+  var secuenciaAccion=0;
   function accion(nombre, detalle){
     if(!estadoListo()) return;
     var usuario=usuarioActivo();
-    var item={accion:nombre, detalle:detalle||{}, pagina:'VIGIA', hora:new Date().toISOString(), usuario:usuario};
-    api('/api/accion',{method:'POST', body:JSON.stringify(item)}).then(function(){
+    /* Offline-first: primero se escribe en la cola durable del equipo
+       con eventId unico, epoch y secuencia; despues se intenta enviar.
+       Si la app se cierra o Render duerme, el evento no se pierde y el
+       servidor deduplica por eventId si un reintento se repite. */
+    secuenciaAccion+=1;
+    var epoch=Date.now();
+    var item={eventId:'ev'+epoch.toString(36)+'-'+secuenciaAccion.toString(36)+'-'+
+        Math.random().toString(36).slice(2,8),
+      epochMs:epoch, secuencia:secuenciaAccion, synced:false,
+      accion:nombre, detalle:detalle||{}, pagina:'VIGIA',
+      hora:new Date(epoch).toISOString(), usuario:usuario};
+    encolarAccion(usuario, item);
+    vaciarCola().then(function(){
       if(usuarioActivo()===usuario) marcarServidor('conectado');
     }).catch(function(){
-      encolarAccion(usuario, item);
       if(usuarioActivo()===usuario) marcarServidor('sin conexión');
     });
     anotar(''+((detalle&&detalle.boton)||nombre)+'  servidor: '+nombre);
@@ -9026,8 +9099,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   var sec=document.getElementById('gps-sec');
   if(!sec) return;
-  function esc(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){
-    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function msg(t){ var m=document.getElementById('gps-msg'); if(m) m.textContent=t; }
   function mapa(){ return window.__vigiaMapa||null; }
   function usuario(){ return (V.usuarioActual && V.usuarioActual()) || 'local'; }
@@ -9659,8 +9731,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   var elMiniTemp=document.getElementById('vi-mini-temp');
   var objetivo=null, clima=null, aire=null, secuencia=0, ultimoPinRaw=null;
 
-  function esc(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){
-    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function esNum(v){ return v!==null && v!==undefined && v!=='' && isFinite(Number(v)); }
   function num(v,dec,sufijo){
     if(!esNum(v)) return '—';
@@ -10205,6 +10276,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return 'https://air-quality-api.open-meteo.com/v1/air-quality?'+p.toString();
   }
   function cargarClima(forzar){
+    if(!objetivo) objetivo=objetivoInicial();
     if(!objetivo) return;
     var seq=++secuencia;
     var cache=leerCache();
@@ -10214,8 +10286,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       pintarClima(); pintarAnalisis();
       return;
     }
-    ponerEstado('Cargando clima','');
+    ponerEstado(forzar ? 'Actualizando clima' : 'Cargando clima','');
     btnActualizar.disabled=true;
+    setTimeout(function(){ btnActualizar.disabled=false; },13000);
     var promesaAire=traerJson(urlAire()).catch(function(){ return null; });
     traerJson(urlClima()).then(function(datosClima){
       return promesaAire.then(function(datosAire){
@@ -10271,7 +10344,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   document.addEventListener('keydown',function(e){
     if(e.key==='Escape' && raiz.classList.contains('abierto')) cerrarIntelligence();
   });
-  btnActualizar.addEventListener('click',function(){ cargarClima(true); });
+  btnActualizar.addEventListener('click',function(){
+    btnActualizar.disabled=false;
+    if(!objetivo) fijarObjetivo(objetivoInicial(),true);
+    else cargarClima(true);
+  });
   document.getElementById('vi-centro').addEventListener('click',function(){
     fijarObjetivo(objetivoCentro(),true);
   });
@@ -10359,8 +10436,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   /* Sin recarga automatica: la version nueva espera a que el cliente
      toque Actualizar ahora. Nada cierra la app sola. */
   window.addEventListener('load', function(){
+    /* Solo registrar: el navegador revisa el service worker solo.
+       Forzar reg.update() en cada entrada hacia pelear la vieja
+       con la nueva en el movil. */
     navigator.serviceWorker.register('/service-worker.js', {updateViaCache:'none'})
-      .then(function(reg){ return reg.update(); })
       .catch(function(){
       /* La app sigue funcionando sin modo instalable. */
     });
@@ -12007,7 +12086,7 @@ html.modal-open,body.modal-open{overflow:hidden;overscroll-behavior:none}
   box-shadow:0 4px 14px rgba(15,23,42,.06)}
 #obras .card{content-visibility:auto;contain-intrinsic-size:auto 300px}
 .btn,.acc,.glist button,.resumen-card,.card,.modulo-boton{
-  transition:background-color .12s ease,border-color .12s ease}
+  transition:transform .12s ease}
 @media(hover:hover){
   .resumen-card:hover,.wrap #obras .card:hover,.btn:hover,.acc:hover{
     transform:none}
@@ -12079,7 +12158,7 @@ body.dark .sync-pill:hover{background:#1e293b;border-color:#334155}
   box-shadow:0 1px 0 #e5e7eb}
 body.dark .bit-scroll thead th{background:#0f172a;box-shadow:0 1px 0 #1e293b}
 #entradas td{padding:10px 12px;vertical-align:top}
-#entradas tr{transition:background-color .12s ease}
+#entradas tr{transition:none}
 #entradas tr:hover{background:#f8fafc}
 body.dark #entradas tr:hover{background:#16202f}
 #entradas td.f{font-size:12px;color:#64748b;white-space:nowrap}
@@ -12286,13 +12365,13 @@ body.dark .btn-texto:hover{background:#172554}
       chips.querySelectorAll('.bit-chip').forEach(function(c){
         c.classList.toggle('activo',c===b);
       });
-      var estado=document.getElementById('bit-estado-f');
+      var estado=document.getElementById('f-estado');
       var desde=document.getElementById('bit-desde');
       var hasta=document.getElementById('bit-hasta');
       var hoy=new Date();
       var iso=hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0')+
         '-'+String(hoy.getDate()).padStart(2,'0');
-      if(estado) estado.value='';
+      if(estado) estado.value='Todos';
       if(desde) desde.value='';
       if(hasta) hasta.value='';
       if(b.dataset.chip==='hoy'){ if(desde) desde.value=iso; if(hasta) hasta.value=iso; }
@@ -12815,13 +12894,13 @@ body.dark .btn-texto:hover{background:#172554}
   min-height:42px;padding:6px 12px;border:0;
   background:transparent;color:#111827;cursor:pointer;text-align:left;
   font:700 12.5px/1.25 "Sora",system-ui,sans-serif}
-.ajustes-nav-btn:active{background:#f1f5f9}
-.ajustes-item.abierto>.ajustes-nav-btn{background:#f4f7fb}
+.ajustes-nav-btn:active{background:transparent}
+.ajustes-item.abierto>.ajustes-nav-btn{background:transparent}
 .ajustes-nav-ico{width:26px;height:26px;flex:0 0 26px;border-radius:8px;
   display:flex;align-items:center;justify-content:center;
   background:#e8eef7;color:#0f2a4a;font-size:9px;font-weight:800}
 .ajustes-item.abierto .ajustes-nav-ico{
-  background:linear-gradient(145deg,#0f2a4a,#1e3a5f);color:#fff}
+  background:transparent;color:inherit}
 .ajustes-nav-txt{flex:1;min-width:0}
 .ajustes-nav-flecha{color:#b6bfce;font-size:16px;line-height:1;
   transition:transform .25s ease}
@@ -12943,8 +13022,8 @@ body.dark .ajustes-perfil-txt small,body.dark #m-acc .acc small{color:#94a3b8}
 body.dark .ajustes-item{border-bottom-color:#22314d}
 body.dark .ajustes-nav-btn{color:#f1f5f9}
 body.dark .ajustes-nav-btn:active,
-body.dark .ajustes-item.abierto>.ajustes-nav-btn{background:#1c2a44}
-body.dark .ajustes-nav-ico{background:#22314d;color:#dbeafe}
+body.dark .ajustes-item.abierto>.ajustes-nav-btn{background:transparent}
+body.dark .ajustes-nav-ico{background:transparent;color:#f1f5f9}
 body.dark .ajustes-grupo-tit,body.dark #m-fotos .sec .sh h4,
 body.dark #m-obra .sec h4,body.dark #m-entrada .sec h4{color:#7d8aa3}
 
@@ -12953,7 +13032,7 @@ body.dark #m-obra .sec h4,body.dark #m-entrada .sec h4{color:#7d8aa3}
 .usuario-hub{margin-top:10px;display:flex;flex-direction:column;gap:8px}
 .usuario-sub{border:1px solid #e8edf4;border-radius:14px;overflow:hidden}
 .usuario-sub-btn{display:flex;align-items:center;gap:10px;width:100%;
-  min-height:40px;padding:6px 11px;border:0;background:#f8fafc;
+  min-height:40px;padding:6px 11px;border:0;background:transparent;
   color:#111827;cursor:pointer;text-align:left;
   font:700 12.5px/1.25 "Sora",system-ui,sans-serif}
 .usuario-sub .ajustes-nav-flecha{margin-left:auto}
@@ -12986,7 +13065,7 @@ body.dark #m-obra .sec h4,body.dark #m-entrada .sec h4{color:#7d8aa3}
   font-size:12px;border-radius:10px}
 .vencimientos-bitacora input{font-size:12.5px;min-height:34px}
 body.dark .usuario-sub{border-color:#22314d}
-body.dark .usuario-sub-btn{background:#1c2a44;color:#f1f5f9}
+body.dark .usuario-sub-btn{background:transparent;color:#f1f5f9}
 body.dark .vencimientos-bitacora{background:#151f33;box-shadow:none}
 body.dark .vencimientos-btn{color:#f1f5f9}
 /* Tacto y scroll sin frizarse dentro de los menus. */
@@ -13570,6 +13649,8 @@ body.dark .guia-ia-barra{background:#22314d}
     if(t.indexOf('evidencia')>=0||t.indexOf('incidencia')>=0) return 'evidencia';
     if(t.indexOf('equipo')>=0||t.indexOf('subcontratista')>=0) return 'equipo';
     if(t.indexOf('herramienta')>=0) return 'herramienta';
+    if(t.indexOf('gasto')>=0&&t.indexOf('empleado')>=0) return 'planes';
+    if(t.indexOf('control de material')>=0) return 'stock';
     if(t.indexOf('stock')>=0||t.indexOf('almacén')>=0||t.indexOf('almacen')>=0) return 'stock';
     if(t.indexOf('nota')>=0||t.indexOf('bloc')>=0) return 'nota';
     if(t.indexOf('foto')>=0) return 'foto';
@@ -13968,8 +14049,10 @@ body.dark .vigia-anuncio-caja{background:linear-gradient(135deg,rgba(37,99,235,.
  var caja=document.getElementById('vigia-anuncio');
  if(!caja||location.protocol==='file:')return;
  try{if(sessionStorage.getItem('vigia-anuncio-cerrado')==='1')return}catch(e){}
- function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){
-  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+ function urlSegura(u){u=String(u||'').trim();
+  return (/^https:\/\//i.test(u)||/^\/(?!\/)/.test(u))?u:''}
  fetch('/api/anuncios',{headers:{Accept:'application/json'}})
   .then(function(r){return r.ok?r.json():null})
   .then(function(j){
@@ -13978,10 +14061,10 @@ body.dark .vigia-anuncio-caja{background:linear-gradient(135deg,rgba(37,99,235,.
    var indice=0;
    function pintar(){
     var a=lista[indice%lista.length];
-    caja.innerHTML='<div class="vigia-anuncio-caja">'+(a.imagen?'<img src="'+esc(a.imagen)+'" alt="">':'')+
+    caja.innerHTML='<div class="vigia-anuncio-caja">'+(urlSegura(a.imagen)?'<img src="'+esc(urlSegura(a.imagen))+'" alt="">':'')+
      '<div class="vigia-anuncio-txt"><small>Anuncio</small><b>'+esc(a.titulo)+'</b>'+
      (a.texto?'<p>'+esc(a.texto)+'</p>':'')+'</div>'+
-     (a.enlace?'<a class="btn blue" href="'+esc(a.enlace)+'" target="_blank" rel="noopener">'+esc(a.boton||'Ver mas')+'</a>':'')+
+     (urlSegura(a.enlace)?'<a class="btn blue" href="'+esc(urlSegura(a.enlace))+'" target="_blank" rel="noopener">'+esc(a.boton||'Ver mas')+'</a>':'')+
      '<button class="vigia-anuncio-cerrar" type="button" aria-label="Cerrar anuncio">&times;</button></div>';
     caja.hidden=false;
     caja.querySelector('.vigia-anuncio-cerrar').onclick=function(){
@@ -14226,7 +14309,7 @@ body .card .name{font-size:calc(15px*var(--vigia-letra))}
 /* Smooth UI: respuestas discretas, menus sin saltos y tablas faciles
    de navegar en computadora, tableta y telefono. Sin animaciones
    excesivas y respetando reducir movimiento. */
-.btn,button,input,select,textarea{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .12s ease}
+.btn,button,input,select,textarea{transition:transform .12s ease}
 .btn:active,button:active{transform:scale(.98)}
 .btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
 .modal.open .mbox{animation:vigia-suave .18s ease both}
@@ -14320,14 +14403,14 @@ body:not(.alto-contraste) .panel,body:not(.alto-contraste) .card,
 body:not(.alto-contraste) .mbox,body:not(.alto-contraste) .sec,
 body:not(.alto-contraste) .set-sec,body:not(.alto-contraste) .ajustes-perfil,
 body:not(.alto-contraste) .ajustes-grupo-card,body:not(.alto-contraste) .ajustes-perfil-item,
-body:not(.alto-contraste) .usuario-sub-btn,body:not(.alto-contraste) .vencimientos-bitacora,
+body:not(.alto-contraste) .vencimientos-bitacora,
 body:not(.alto-contraste) .resumen-card,body:not(.alto-contraste) .vi-panel,
 body:not(.alto-contraste) .vi-caja,body:not(.alto-contraste) .gps-sugerencias,
 body:not(.alto-contraste) .gps-sugerencias button,body:not(.alto-contraste) .gps-ia,
 body:not(.alto-contraste) .guia-ia-card,body:not(.alto-contraste) #vigia-notificaciones,
 body:not(.alto-contraste) .noti-item,body:not(.alto-contraste) .mo-btn,
 body:not(.alto-contraste) .acc,body:not(.alto-contraste) .item,
-body:not(.alto-contraste) .glist button,body:not(.alto-contraste) .ajustes-nav-btn,
+body:not(.alto-contraste) .glist button,
 body:not(.alto-contraste) .bit-chip,body:not(.alto-contraste) .sync-pill{
   background:var(--vigia-superficie)!important;color:var(--vigia-texto)!important}
 body:not(.alto-contraste) .usuario-sub,body:not(.alto-contraste) .set-sec,
@@ -14413,10 +14496,6 @@ body:not(.alto-contraste) .glist button:hover,body:not(.alto-contraste) .glist b
 body:not(.alto-contraste) .glist button:focus-visible,body:not(.alto-contraste) .glist button:active,
 body:not(.alto-contraste) .acc:hover,body:not(.alto-contraste) .acc:focus,
 body:not(.alto-contraste) .acc:focus-visible,body:not(.alto-contraste) .acc:active,
-body:not(.alto-contraste) .ajustes-nav-btn:hover,body:not(.alto-contraste) .ajustes-nav-btn:focus,
-body:not(.alto-contraste) .ajustes-nav-btn:focus-visible,body:not(.alto-contraste) .ajustes-nav-btn:active,
-body:not(.alto-contraste) .usuario-sub-btn:hover,body:not(.alto-contraste) .usuario-sub-btn:focus,
-body:not(.alto-contraste) .usuario-sub-btn:focus-visible,body:not(.alto-contraste) .usuario-sub-btn:active,
 body:not(.alto-contraste) .gps-sugerencias button:hover,body:not(.alto-contraste) .gps-sugerencias button:focus,
 body:not(.alto-contraste) .gps-sugerencias button:focus-visible,body:not(.alto-contraste) .gps-sugerencias button:active,
 body:not(.alto-contraste) .btn-texto:hover,body:not(.alto-contraste) .btn-texto:focus,
@@ -14581,7 +14660,7 @@ body.dark:not(.alto-contraste) .ajustes-item.abierto>.ajustes-nav-btn{
 body.dark:not(.alto-contraste) .usuario-sub,
 body.dark:not(.alto-contraste) .ajustes-item{border-color:var(--vigia-borde)!important}
 body.dark:not(.alto-contraste) .ajustes-nav-ico{
-  background:#2a2a2a!important;color:var(--vigia-texto)!important}
+  background:transparent!important;color:var(--vigia-texto)!important}
 body.dark:not(.alto-contraste) .ajustes-grupo-tit,
 body.dark:not(.alto-contraste) #m-fotos .sec .sh h4,
 body.dark:not(.alto-contraste) #m-obra .sec h4,
@@ -14615,6 +14694,651 @@ body:not(.alto-contraste) .ajustes-nav-btn:active,
 body:not(.alto-contraste) .acc:active{opacity:1!important}
 body.dark:not(.alto-contraste) ::selection{background:rgba(163,163,163,.35)}
 body.dark:not(.alto-contraste) .mbox{scrollbar-color:rgba(163,163,163,.45) transparent}
+
+/* 3.1.5.8.0E: interfaz suave. Solo transiciones cortas;
+   no cambia tamanos, funciones ni variables. */
+body,button,[data-act],summary,.card,.panel,.mbox,.menu-lista,
+.ajustes-nav-btn,.menu-btn,.acc,.sh,.fotos,.btn,.icon,.chip,
+input,select,textarea,.sec,.usuario-panel,.vi-panel{
+  transition:opacity .12s ease}
+.mbox,.menu-lista,.busq-resultados,.ajustes-panel,.usuario-panel{
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+button:active,[data-act]:active,summary:active{opacity:.92}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+<style id="vigia-tema-gris-premium">
+/* 3.1.5.8.0G: solo tema. Oscuro gris muy oscuro (no azul, no negro
+   puro), claro con letras oscuras de verdad y mapa con botones del
+   tema. Sesion de obra premium con icono y botones coherentes.
+   No se quita ni se cambia ninguna funcion. */
+body:not(.dark):not(.alto-contraste){
+  --vigia-texto:#171717;--vigia-suave:#525252;--vigia-numero:#171717;
+  --vigia-superficie:#ffffff;--vigia-superficie2:#f5f5f5;
+  --vigia-borde:#e0e0e0;color-scheme:light}
+body.dark:not(.alto-contraste){
+  --vigia-texto:#f5f5f5;--vigia-suave:#c9c9c9;--vigia-numero:#ffffff;
+  --vigia-superficie:#1e1e20;--vigia-superficie2:#28282b;
+  --vigia-borde:#3a3a3e;color-scheme:dark}
+body.dark:not(.alto-contraste):not(.fondo-ejecutivo){
+  background-color:#111113!important;
+  background-image:radial-gradient(circle at 88% -10%,rgba(255,255,255,.07),transparent 42%),linear-gradient(180deg,#161618,#111113 55%)!important;
+  color:var(--vigia-texto)!important}
+body.dark.fondo-ejecutivo[data-fondo="grafito"]{background-color:#111113;
+  background-image:radial-gradient(circle at 90% -10%,rgba(255,255,255,.10),transparent 42%),radial-gradient(circle at -10% 105%,rgba(255,255,255,.05),transparent 46%),repeating-linear-gradient(90deg,rgba(255,255,255,.022) 0 1px,transparent 1px 22px),linear-gradient(135deg,#0d0d0f,#232326 58%,#111113)}
+/* Letras segun el tema en toda superficie: en claro nunca quedan
+   letras claras de oscuro, y en oscuro nunca letras oscuras. */
+body:not(.alto-contraste) .panel,body:not(.alto-contraste) .card,
+body:not(.alto-contraste) .mbox,body:not(.alto-contraste) .sec,
+body:not(.alto-contraste) .head,body:not(.alto-contraste) .foot,
+body:not(.alto-contraste) .menu-lista,body:not(.alto-contraste) .busq-resultados,
+body:not(.alto-contraste) .resumen-card,body:not(.alto-contraste) .gps-ia,
+body:not(.alto-contraste) .vi-panel,body:not(.alto-contraste) .guia-ia-card,
+body:not(.alto-contraste) #vigia-notificaciones{
+  color:var(--vigia-texto)!important}
+body:not(.alto-contraste) .panel p,body:not(.alto-contraste) .card p,
+body:not(.alto-contraste) .mbox p,body:not(.alto-contraste) .mbox label,
+body:not(.alto-contraste) .mbox li,body:not(.alto-contraste) .panel li,
+body:not(.alto-contraste) .mbox h3,body:not(.alto-contraste) .panel h3,
+body:not(.alto-contraste) .card h3,body:not(.alto-contraste) .head h2{
+  color:var(--vigia-texto)!important}
+body:not(.dark):not(.alto-contraste) .marca b,
+body:not(.dark):not(.alto-contraste) .head h2{color:#b91c1c!important}
+body:not(.alto-contraste) .muted,body:not(.alto-contraste) .sub,
+body:not(.alto-contraste) .note,body:not(.alto-contraste) .empty,
+body:not(.alto-contraste) .empty-s,body:not(.alto-contraste) .mhead p,
+body:not(.alto-contraste) .set-row small,body:not(.alto-contraste) .acc small,
+body:not(.alto-contraste) .row,body:not(.alto-contraste) .mf-estado,
+body:not(.alto-contraste) .marca small,body:not(.alto-contraste) .head .muted,
+body:not(.alto-contraste) .gps-flotante small,
+body:not(.alto-contraste) .gps-sugerencias small{
+  color:var(--vigia-suave)!important}
+#pp-boton-tarjeta .note,#pp-boton-paypal .note{color:#dbeafe!important}
+/* Mapa: botones y controles del tema, nunca oscuros en claro ni
+   claros sin letra en oscuro. */
+body:not(.alto-contraste) .gps-herramientas button,
+body:not(.alto-contraste) .leaflet-bar a,
+body:not(.alto-contraste) .gps-coords,
+body:not(.alto-contraste) .gps-flotante,
+body:not(.alto-contraste) .leaflet-popup-content-wrapper,
+body:not(.alto-contraste) .leaflet-popup-tip{
+  background:var(--vigia-superficie)!important;
+  color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important}
+body:not(.alto-contraste) .gps-herramientas button:hover,
+body:not(.alto-contraste) .gps-herramientas button:focus-visible,
+body:not(.alto-contraste) .leaflet-bar a:hover,
+body:not(.alto-contraste) .leaflet-bar a:focus-visible{
+  background:var(--vigia-superficie2)!important;
+  color:var(--vigia-texto)!important}
+body:not(.alto-contraste) .gps-herramientas button.activa{
+  background:#dc2626!important;border-color:#dc2626!important;color:#fff!important}
+body:not(.alto-contraste) .gps-herramientas svg{stroke:currentColor}
+body:not(.alto-contraste) .leaflet-popup-content,
+body:not(.alto-contraste) .gps-flotante b,
+body:not(.alto-contraste) .gps-sugerencias b{
+  color:var(--vigia-texto)!important}
+body:not(.dark):not(.alto-contraste) .leaflet-control-attribution{
+  background:rgba(255,255,255,.88)!important;color:#525252!important}
+body.dark:not(.alto-contraste) .leaflet-control-attribution{
+  background:rgba(30,30,32,.88)!important;color:#c9c9c9!important}
+body:not(.alto-contraste) .gps-ia-msgs .ia{
+  background:var(--vigia-superficie2)!important;color:var(--vigia-texto)!important}
+body:not(.dark):not(.alto-contraste) .gps-pin-bar{
+  background:#fef2f2!important;border-color:#fecaca!important}
+body:not(.dark):not(.alto-contraste) .gps-pin-bar .pin-txt{color:#7f1d1d!important}
+body.dark:not(.alto-contraste) .gps-pin-bar{
+  background:#2b1a1a!important;border-color:#7f1d1d!important}
+body.dark:not(.alto-contraste) .gps-pin-bar .pin-txt{color:#fecaca!important}
+body:not(.alto-contraste) .areabar{
+  background:var(--vigia-superficie2)!important;color:var(--vigia-texto)!important;
+  border-color:var(--vigia-borde)!important}
+/* Botones de obra coherentes: misma altura, radio y letra en la
+   tarjeta, en la sesion y en el formulario de obra. */
+body:not(.alto-contraste) .menu-btn,body:not(.alto-contraste) .icon{
+  height:32px;min-height:32px;padding:0 11px;border-radius:999px;
+  font-size:12px;background:var(--vigia-superficie)!important;
+  color:var(--vigia-texto)!important;border:1px solid var(--vigia-borde)!important}
+#m-fotos .btn,#m-fotos label.btn,#m-obra .btn,#m-gen .btn{
+  min-height:36px!important;padding:7px 13px!important;
+  font-size:12.5px!important;border-radius:11px!important;
+  display:inline-flex;align-items:center;justify-content:center;
+  gap:6px;line-height:1.15}
+#m-fotos .close,#m-obra .close,#m-gen .close{
+  min-height:34px;padding:6px 13px;border-radius:999px;
+  background:var(--vigia-superficie2)!important;color:var(--vigia-texto)!important;
+  border:1px solid var(--vigia-borde)!important;
+  font-size:12.5px;font-weight:800;cursor:pointer}
+body:not(.alto-contraste) .icon-s{
+  min-height:30px;padding:4px 10px;border-radius:999px;
+  background:var(--vigia-superficie)!important;color:var(--vigia-texto)!important;
+  border:1px solid var(--vigia-borde)!important;
+  font-size:11.5px;font-weight:700;cursor:pointer}
+/* Sesion de obra premium: icono de obra, cabecera limpia y
+   secciones en gris del tema. */
+#m-fotos .mbox{border:1px solid var(--vigia-borde);border-radius:24px;
+  box-shadow:0 24px 60px rgba(0,0,0,.28)}
+#m-fotos .mhead{align-items:center;gap:12px;padding:2px 2px 12px;
+  border-bottom:1px solid var(--vigia-borde);margin-bottom:12px}
+#mf-title{display:flex;align-items:center;gap:10px;font-size:19px;
+  letter-spacing:-.01em;line-height:1.2}
+#mf-title::before{content:"";flex:0 0 36px;width:36px;height:36px;
+  border-radius:11px;box-shadow:0 8px 18px rgba(185,28,28,.30);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z'/%3E%3Cpath d='M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2'/%3E%3Cpath d='M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2'/%3E%3Cpath d='M10 6h4M10 10h4M10 14h4M10 18h4'/%3E%3C/svg%3E"),linear-gradient(145deg,#dc2626,#991b1b);
+  background-repeat:no-repeat;background-position:center;
+  background-size:20px 20px,cover}
+#mf-sub{margin-left:46px}
+body:not(.alto-contraste) #m-fotos .sec,
+body:not(.alto-contraste) #m-obra .sec,
+body:not(.alto-contraste) #m-entrada .sec{
+  background:var(--vigia-superficie2)!important;
+  color:var(--vigia-texto)!important;
+  border:1px solid var(--vigia-borde)!important;border-radius:16px;
+  padding:12px 13px;margin-bottom:10px;box-shadow:none!important}
+#m-fotos .sec .sh h4,#m-obra .sec h4,#m-entrada .sec h4{
+  font-size:11px;font-weight:800;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--vigia-suave)!important}
+body:not(.alto-contraste) #m-fotos .srow,
+body:not(.alto-contraste) #m-fotos .act-row{
+  color:var(--vigia-texto)!important;border-color:var(--vigia-borde)!important}
+/* Inicio de sesion un poco mas pequeno, mismo icono de entrar. */
+#vigia-login .vl-panel{width:min(322px,100%);padding:16px 18px 14px}
+#vigia-login .vl-logo{width:56px;height:40px}
+#vigia-login .vl-marca{font-size:23px}
+#vigia-login .vl-form{margin-top:11px}
+#vigia-login .vl-campo{min-height:42px}
+#vigia-login .vl-entrar{min-height:43px;font-size:14px}
+#vigia-login .vl-entrar svg{width:18px;height:18px;flex:0 0 auto}
+#vigia-login .vl-oauth button{min-height:40px}
+@media(max-width:430px){
+  #vigia-login .vl-panel{width:min(306px,100%);padding:15px 16px 13px}
+  #mf-title{font-size:17.5px}
+  #mf-title::before{flex-basis:33px;width:33px;height:33px}
+  #mf-sub{margin-left:43px}
+}
+</style>
+<script id="vigia-ia-viva-cliente">
+/* 3.1.5.8.0F: funciones agregadas, sin cambiar la app publica.
+   Solo suma: nombre del cliente en el enlace nuevo y estado de la
+   IA viva en la seccion que ya existe de Link de mi cliente. */
+(function(){
+  'use strict';
+  function base(){ return location.protocol.indexOf('http')===0 ? '' : 'http://localhost:3000'; }
+  function token(){
+    try{
+      var directo=sessionStorage.getItem('vigia-sesion');
+      if(directo) return directo;
+      var crudo=localStorage.getItem('vigia-supabase-sesion')||sessionStorage.getItem('vigia-supabase-sesion');
+      var sesion=crudo?JSON.parse(crudo):null;
+      return sesion&&sesion.access_token?sesion.access_token:'';
+    }catch(e){ return ''; }
+  }
+  function pedir(ruta,metodo,cuerpo){
+    var cab={'Accept':'application/json'};
+    var t=token(); if(t) cab.Authorization='Bearer '+t;
+    var op={method:metodo||'GET',headers:cab,cache:'no-store'};
+    if(cuerpo!==undefined){ cab['Content-Type']='application/json'; op.body=JSON.stringify(cuerpo); }
+    return fetch(base()+ruta,op).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(d){
+        if(!r.ok) throw new Error(d.error||('HTTP '+r.status));
+        return d;
+      });
+    });
+  }
+  function obraActual(){
+    try{
+      var V=window.VIGIA; if(!V||!V.estado) return null;
+      var obras=(V.estado()||{}).obras||[];
+      var id=V.obraSesion?V.obraSesion():null;
+      return obras.find(function(o){ return o.id===id; })||null;
+    }catch(e){ return null; }
+  }
+  /* Nombre del cliente en el enlace nuevo: sale delante del codigo
+     seguro, ej. /cliente/juan-perez--CODIGO. Sin nombre, el enlace
+     se crea igual que siempre con el boton de siempre. */
+  function inyectarNombre(){
+    var modal=document.getElementById('m-enlace');
+    var alcance=document.getElementById('enlace-alcance');
+    if(!modal||!alcance||document.getElementById('enlace-nombre-cliente')) return;
+    var fila=alcance.closest('.enlace-fila');
+    if(!fila) return;
+    var nueva=document.createElement('div');
+    nueva.className='enlace-fila';
+    nueva.innerHTML='<label style="flex:1;min-width:200px">Nombre del cliente '+
+      '<input class="inp" id="enlace-nombre-cliente" maxlength="80" '+
+      'placeholder="Ej. Juan Perez (sale en el link)" style="width:100%"></label>';
+    fila.parentNode.insertBefore(nueva,fila);
+    var obra=obraActual();
+    var campo=document.getElementById('enlace-nombre-cliente');
+    if(obra&&campo) campo.value=obra.cliente||obra.client||'';
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest?e.target.closest('[data-enlace="crear"]'):null;
+    if(!b) return;
+    var campo=document.getElementById('enlace-nombre-cliente');
+    var nombre=campo?campo.value.trim():'';
+    if(!nombre) return; /* sin nombre: flujo de siempre, intacto */
+    var obra=obraActual();
+    if(!obra) return;
+    e.preventDefault(); e.stopPropagation();
+    var error=document.getElementById('enlace-error');
+    var alcance=document.getElementById('enlace-alcance');
+    b.disabled=true; if(error) error.textContent='';
+    pedir('/api/enlaces','POST',{
+      obraId:alcance.value==='todas'?'todas':obra.id,
+      dias:Number(document.getElementById('enlace-dias').value),
+      nombreCliente:nombre
+    }).then(function(d){
+      var url=(d.url&&d.url.charAt(0)==='/')?(base()||location.origin)+d.url:d.url;
+      document.getElementById('enlace-url').value=url;
+      alcance.dispatchEvent(new Event('change')); /* refresca la lista */
+      document.getElementById('enlace-nuevo').hidden=false;
+    }).catch(function(err){ if(error) error.textContent=err.message; })
+      .then(function(){ b.disabled=false; });
+  },true);
+  /* IA viva en la seccion existente Link de mi cliente: estado real
+     (quien esta viendo su portal, obras criticas, clima) y pregunta. */
+  function inyectarIa(){
+    var sec=document.getElementById('vigia-link-cliente');
+    if(!sec||document.getElementById('ia-viva-estado')) return;
+    var caja=document.createElement('div');
+    caja.innerHTML='<p class="muted" id="ia-viva-estado" style="margin:10px 0 0">IA viva: leyendo tu ecosistema…</p>'+
+      '<div class="enlace-fila"><input class="inp" id="ia-viva-pregunta" maxlength="500" '+
+      'placeholder="Preguntale a la IA: ¿quien esta viendo su portal? ¿va a llover?">'+
+      '<button type="button" class="btn sm" id="ia-viva-enviar">Preguntar</button></div>'+
+      '<p class="muted" id="ia-viva-respuesta" style="margin:8px 0 0;white-space:pre-wrap" hidden></p>';
+    sec.appendChild(caja);
+    document.getElementById('ia-viva-enviar').addEventListener('click',preguntar);
+    document.getElementById('ia-viva-pregunta').addEventListener('keydown',function(ev){
+      if(ev.key==='Enter'){ ev.preventDefault(); preguntar(); }
+    });
+    refrescarIa();
+  }
+  function refrescarIa(){
+    var estado=document.getElementById('ia-viva-estado');
+    if(!estado||!token()) return;
+    pedir('/api/ia/viva').then(function(d){
+      if(!d.viva){ estado.textContent='IA viva: desactivada en Ajustes > IA de VIGIA.'; return; }
+      var texto='IA viva: '+((d.ia&&d.ia.resumen)||'atenta a tus obras.');
+      if(d.clima&&d.clima.lectura) texto+=' Clima: '+d.clima.lectura;
+      estado.textContent=texto;
+    }).catch(function(){ /* sin conexion: se reintenta solo */ });
+  }
+  function preguntar(){
+    var campo=document.getElementById('ia-viva-pregunta');
+    var caja=document.getElementById('ia-viva-respuesta');
+    var pregunta=campo.value.trim();
+    if(!pregunta||!token()) return;
+    caja.hidden=false; caja.textContent='Pensando con tus obras, el clima y los portales…';
+    var obra=obraActual();
+    pedir('/api/ia/preguntar','POST',{pregunta:pregunta,obraId:obra?obra.id:''})
+      .then(function(d){
+        var ia=d.ia||{};
+        var partes=[ia.respuesta||'No pude responder ahora.'];
+        (ia.aclaraciones||[]).slice(0,4).forEach(function(a){ partes.push('• '+a); });
+        caja.textContent=partes.join('\n');
+        refrescarIa();
+      }).catch(function(){ caja.textContent='Sin conexion con la IA ahora. Revisa tu internet y pregunta otra vez.'; });
+  }
+  function inyectar(){ inyectarNombre(); inyectarIa(); }
+  inyectar();
+  setInterval(function(){ inyectar(); refrescarIa(); },30000);
+  document.addEventListener('vigia-sincronizar-estado',function(){ inyectar(); refrescarIa(); });
+})();
+</script>
+
+<style id="vigia-obra-perfil-h">
+/* 3.1.5.8.0H: solo apariencia. Tres puntos pequenos y visibles,
+   letras de la tarjeta como el resto y perfil sin silueta negra
+   al pasar el cursor en oscuro. Ninguna funcion cambia. */
+body:not(.alto-contraste) .card .menu-btn{
+  width:38px;min-width:38px;height:28px;min-height:28px;
+  padding:0 0 7px;border-radius:999px;
+  font-size:16px;font-weight:900;letter-spacing:1px;line-height:1;
+  background:var(--vigia-superficie)!important;
+  color:var(--vigia-texto)!important;
+  border:1px solid var(--vigia-borde)!important;
+  box-shadow:none}
+body:not(.alto-contraste) .card .menu-btn:hover,
+body:not(.alto-contraste) .card .menu-btn:focus,
+body:not(.alto-contraste) .card .menu-btn:active{
+  background:var(--vigia-superficie)!important;
+  color:var(--vigia-texto)!important;box-shadow:none!important}
+body:not(.alto-contraste) .card .menu-btn:focus-visible{
+  outline:2px solid #a3a3a3!important;outline-offset:1px}
+body:not(.alto-contraste) .card .cap{
+  background:var(--vigia-superficie2)!important}
+body:not(.alto-contraste) .card .cap .u{
+  color:var(--vigia-texto)!important;font-weight:600}
+body:not(.alto-contraste) .card .fotos-abrir,
+body:not(.alto-contraste) .card .fotos-conteo{
+  color:var(--vigia-texto)!important}
+#m-ajustes .ajustes-nav-btn,#m-ajustes .usuario-sub-btn,
+body:not(.alto-contraste) .acc,body:not(.alto-contraste) .menu-lista button,
+body:not(.alto-contraste) .busq-item,body:not(.alto-contraste) .glist button,
+body:not(.alto-contraste) .sh{border-radius:12px}
+body:not(.alto-contraste) #m-ajustes .ajustes-item{
+  border-bottom-color:var(--vigia-borde)!important}
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-ico,
+body:not(.alto-contraste) #m-ajustes .ajustes-item.abierto .ajustes-nav-ico{
+  background:transparent!important;color:var(--vigia-texto)!important}
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-flecha,
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-valor{
+  color:var(--vigia-suave)!important}
+</style>
+
+
+
+<style id="vigia-filas-fluidas-k">
+/* 3.1.5.8.0Q: codigo nuevo unico. Se quitaron las capas I y J y
+   las reglas viejas que pintaban la fila. La fila no tiene fondo
+   propio: se ve la tarjeta igual con cursor, sin cursor, abierta
+   o cerrada. Ningun codigo sobre otro, ningun icono sobre texto.
+   Ninguna funcion cambia. */
+body{
+  --vigia-fila-fondo:transparent;
+  --vigia-fila-cursor:transparent;
+  --vigia-fila-icono:transparent;
+  --vigia-gps-estado-fondo:#f5f5f5;
+  --vigia-gps-estado-texto:#171717;
+  --vigia-gps-estado-borde:#e0e0e0}
+body.dark{
+  --vigia-gps-estado-fondo:#28282b;
+  --vigia-gps-estado-texto:#f5f5f5;
+  --vigia-gps-estado-borde:#3a3a3e}
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-btn,
+body:not(.alto-contraste) #m-ajustes .usuario-sub-btn,
+body:not(.alto-contraste) .menu-lista button,
+body:not(.alto-contraste) .busq-item{
+  background:var(--vigia-fila-fondo)!important;
+  box-shadow:none!important;transition:none!important}
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-btn,
+body:not(.alto-contraste) #m-ajustes .usuario-sub-btn{border-radius:0}
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-btn:hover,
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-btn:focus,
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-btn:active,
+body:not(.alto-contraste) #m-ajustes .ajustes-item.abierto>.ajustes-nav-btn,
+body:not(.alto-contraste) #m-ajustes .usuario-sub-btn:hover,
+body:not(.alto-contraste) #m-ajustes .usuario-sub-btn:focus,
+body:not(.alto-contraste) #m-ajustes .usuario-sub-btn:active,
+body:not(.alto-contraste) #m-ajustes .usuario-sub.abierto>.usuario-sub-btn,
+body:not(.alto-contraste) .menu-lista button:hover,
+body:not(.alto-contraste) .menu-lista button:focus,
+body:not(.alto-contraste) .menu-lista button:active,
+body:not(.alto-contraste) .busq-item:hover,
+body:not(.alto-contraste) .busq-item:focus,
+body:not(.alto-contraste) .busq-item:active{
+  background:var(--vigia-fila-cursor)!important;
+  box-shadow:none!important;outline:none!important}
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-ico,
+body:not(.alto-contraste) #m-ajustes .ajustes-item.abierto .ajustes-nav-ico{
+  background:var(--vigia-fila-icono)!important;
+  color:var(--vigia-texto)!important;
+  position:static;flex:0 0 24px}
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-ico svg{display:block}
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-txt{flex:1;min-width:0}
+body:not(.alto-contraste) .acc:hover,body:not(.alto-contraste) .acc:focus,
+body:not(.alto-contraste) .glist button:hover,
+body:not(.alto-contraste) .glist button:focus{
+  background:var(--vigia-superficie)!important;box-shadow:none!important}
+body:not(.alto-contraste) .sh:hover,body:not(.alto-contraste) .sh:focus{
+  box-shadow:none!important}
+body:not(.alto-contraste) button:hover{box-shadow:none!important}
+body:not(.alto-contraste) .card .tag{
+  display:flex;align-items:center!important;
+  justify-content:flex-start;gap:6px;padding:5px 8px}
+body:not(.alto-contraste) .card .badge,
+body:not(.alto-contraste) .card .pill{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  height:24px;min-height:24px;margin:0!important;
+  padding:0 9px;line-height:1;transform:none!important;
+  border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0;
+  font-family:inherit;box-sizing:border-box;white-space:nowrap;
+  align-self:center!important;vertical-align:middle}
+body:not(.alto-contraste) .vigia-ico{
+  width:14px;height:14px;flex:0 0 14px;display:block}
+body:not(.alto-contraste) .card .body>.row:last-of-type{margin-top:auto}
+body:not(.alto-contraste) .card .fotos{
+  min-height:36px;margin-top:6px;padding:0 10px;font-size:11.5px}
+body:not(.alto-contraste) .card .fotos-conteo,
+body:not(.alto-contraste) .card .fotos-abrir{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:11.5px;font-weight:700;line-height:1;white-space:nowrap}
+body:not(.alto-contraste) .vigia-ico-camara{
+  width:15px;height:15px;flex:0 0 15px}
+body:not(.alto-contraste) .menu-lista button{
+  display:flex;align-items:center;gap:8px}
+body:not(.alto-contraste) .card .menu-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:38px;height:28px;min-width:38px;padding:0;line-height:1}
+body:not(.alto-contraste) .vigia-ico-menu{
+  width:18px;height:18px;flex:0 0 18px}
+body:not(.alto-contraste) .vigia-ico-foto{
+  width:16px;height:16px;flex:0 0 16px}
+body:not(.alto-contraste) .vi-acciones{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+body:not(.alto-contraste) .vi-estado,
+body:not(.alto-contraste) .vi-acciones .btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:36px;line-height:1}
+body:not(.alto-contraste) .vi-estado{
+  background:var(--vigia-gps-estado-fondo)!important;
+  color:var(--vigia-gps-estado-texto)!important;
+  border:1px solid var(--vigia-gps-estado-borde)!important}
+body:not(.dark):not(.alto-contraste) .vi-estado.guardado{
+  background:#fffbeb!important;color:#92400e!important;border-color:#fde68a!important}
+body.dark:not(.alto-contraste) .vi-estado.guardado{
+  background:#2b2118!important;color:#fcd34d!important;border-color:#92400e!important}
+body:not(.dark):not(.alto-contraste) .vi-estado.error{
+  background:#fef2f2!important;color:#991b1b!important;border-color:#fecaca!important}
+body.dark:not(.alto-contraste) .vi-estado.error{
+  background:#2b1a1a!important;color:#fca5a5!important;border-color:#7f1d1d!important}
+
+/* 3.1.5.8.0U: menu Agregar como Ajustes. Lista agrupada en tarjeta,
+   separadores, icono a la izquierda y flecha; nada liso. */
+#m-acc .acc-list{display:flex;flex-direction:column;gap:0;margin-top:6px;
+  background:#ffffff;border:1px solid #e0e0e0;border-radius:16px;overflow:hidden}
+body.dark #m-acc .acc-list{background:#26262a;border-color:#3a3a3e}
+#m-acc .acc{display:grid;grid-template-columns:34px 1fr auto;
+  grid-template-areas:"ico tit chev" "ico sub chev";align-items:center;
+  column-gap:11px;row-gap:1px;width:100%;padding:11px 13px;border:0;
+  border-bottom:1px solid #ececec;border-radius:0;background:transparent!important;
+  box-shadow:none!important;color:var(--vigia-texto)!important;text-align:left;cursor:pointer}
+body.dark #m-acc .acc{border-bottom-color:#333338}
+#m-acc .acc:last-child{border-bottom:0}
+#m-acc .acc:hover,#m-acc .acc:focus,#m-acc .acc:active{background:rgba(127,127,127,.08)!important}
+#m-acc .acc .ico-funcion{grid-area:ico;width:34px;height:34px;flex:0 0 34px;
+  border-radius:10px;background:#f1f5f9;color:#0f2a4a}
+body.dark #m-acc .acc .ico-funcion{background:#333338;color:#e5e5e5}
+#m-acc .acc .ico-funcion svg{width:17px;height:17px}
+#m-acc .acc b{grid-area:tit;font-size:13.5px;font-weight:700;line-height:1.25}
+#m-acc .acc small{grid-area:sub;font-size:11.5px;line-height:1.3;color:var(--vigia-suave)}
+#m-acc .acc::after{content:"›";grid-area:chev;font-size:19px;line-height:1;
+  color:var(--vigia-suave);padding-left:4px}
+</style>
+
+<style id="vigia-menus-perfil-s">
+/* 3.1.5.8.0U: todos los menus con el formato de Perfil.
+   Hoja, titulo de grupo, tarjeta agrupada, fila con icono simple,
+   valor a la derecha, flecha y separador inset. Solo estilo. */
+body:not(.alto-contraste){
+  --menu-hoja:#f4f5f7;--menu-grupo:#ffffff;--menu-sep:#e9e9ec;
+  --menu-valor:#737373;--menu-hover:rgba(0,0,0,.04)}
+body.dark:not(.alto-contraste){
+  --menu-hoja:#1c1c1f;--menu-grupo:#26262a;--menu-sep:#36363b;
+  --menu-valor:#a3a3a3;--menu-hover:rgba(255,255,255,.05)}
+/* Hojas de menu */
+body:not(.alto-contraste) #m-ajustes .mbox,
+body:not(.alto-contraste) #m-acc .mbox,
+body:not(.alto-contraste) #m-fotos .mbox,
+body:not(.alto-contraste) #m-lug .mbox,
+body:not(.alto-contraste) #m-gen .mbox{
+  background:var(--menu-hoja)!important;color:var(--vigia-texto)!important;
+  border:0!important;border-radius:24px!important}
+/* Tarjetas agrupadas */
+body:not(.alto-contraste) .ajustes-grupo-card,
+body:not(.alto-contraste) .ajustes-perfil,
+body:not(.alto-contraste) #m-acc .acc-list,
+body:not(.alto-contraste) #m-fotos .sec,
+body:not(.alto-contraste) .vencimientos-bitacora{
+  background:var(--menu-grupo)!important;color:var(--vigia-texto)!important;
+  border:0!important;border-radius:18px!important;box-shadow:none!important}
+body:not(.alto-contraste) #m-acc .acc-list{overflow:hidden;gap:0;margin-top:8px}
+body:not(.alto-contraste) #m-fotos .sec{padding:6px 16px 12px;margin:0 0 14px}
+/* Titulo de grupo, como Cuenta / Preferencias / Sistema */
+body:not(.alto-contraste) .ajustes-grupo-tit{
+  font-size:14px;font-weight:650;color:var(--vigia-texto)!important;
+  margin:18px 4px 8px;text-transform:none;letter-spacing:0}
+/* Filas de Perfil y Agregar */
+body:not(.alto-contraste) #m-ajustes .ajustes-item,
+body:not(.alto-contraste) #m-ajustes .usuario-sub{
+  border:0!important;margin:0 16px;
+  background-image:linear-gradient(var(--menu-sep),var(--menu-sep));
+  background-size:100% 1px!important;background-position:0 100%!important;background-repeat:no-repeat!important}
+body:not(.alto-contraste) #m-ajustes .ajustes-item:last-child,
+body:not(.alto-contraste) #m-ajustes .usuario-sub:last-child{background-image:none}
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-btn,
+body:not(.alto-contraste) #m-ajustes .usuario-sub-btn{
+  min-height:58px;padding:10px 0!important;background:transparent!important;
+  color:var(--vigia-texto)!important;box-shadow:none!important;border-radius:0}
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-txt,
+body:not(.alto-contraste) #m-ajustes .usuario-sub-txt{
+  font-size:15.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-valor,
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-flecha{
+  color:var(--menu-valor)!important;font-size:14.5px;white-space:nowrap}
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-ico{
+  background:transparent!important;color:var(--vigia-texto)!important;flex:0 0 26px}
+body:not(.alto-contraste) #m-acc .acc{
+  grid-template-columns:26px 1fr auto;column-gap:14px;min-height:58px;
+  padding:10px 16px;border:0!important;border-radius:0;
+  background-color:transparent!important;
+  background-image:linear-gradient(var(--menu-sep),var(--menu-sep))!important;
+  background-size:calc(100% - 72px) 1px!important;background-position:56px 100%!important;
+  background-repeat:no-repeat!important;color:var(--vigia-texto)!important;box-shadow:none!important}
+body:not(.alto-contraste) #m-acc .acc:last-child{background-image:none!important}
+body:not(.alto-contraste) #m-acc .acc:hover,
+body:not(.alto-contraste) #m-acc .acc:active{background-color:var(--menu-hover)!important}
+body:not(.alto-contraste) #m-acc .acc .ico-funcion{
+  width:26px;height:26px;flex:0 0 26px;border-radius:0;
+  background:transparent!important;color:var(--vigia-texto)!important}
+body:not(.alto-contraste) #m-acc .acc .ico-funcion svg{width:22px;height:22px}
+body:not(.alto-contraste) #m-acc .acc b{font-size:15.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:not(.alto-contraste) #m-acc .acc small{font-size:12.5px;color:var(--menu-valor)!important}
+body:not(.alto-contraste) #m-acc .acc::after{color:var(--menu-valor)}
+/* Menu de obra: secciones como grupo, filas con separador */
+body:not(.alto-contraste) #m-fotos .sec>.sh{min-height:48px;padding:6px 0}
+body:not(.alto-contraste) #m-fotos .sec .sh h4{
+  font-size:15px;font-weight:650;letter-spacing:0;text-transform:none;
+  color:var(--vigia-texto)!important}
+body:not(.alto-contraste) #m-fotos .srow,
+body:not(.alto-contraste) #m-fotos .act-row{
+  border:0!important;padding:10px 0;
+  background-image:linear-gradient(var(--menu-sep),var(--menu-sep));
+  background-size:100% 1px!important;background-position:0 100%!important;background-repeat:no-repeat!important}
+/* Menu de tarjeta y acciones: z-index, nowrap, no se recorta */
+body:not(.alto-contraste) .acts{z-index:6}
+body:not(.alto-contraste) .acts .btn,
+body:not(.alto-contraste) .acts button{white-space:nowrap}
+body:not(.alto-contraste) .card:has(.menu-lista:not([hidden])){
+  position:relative;z-index:60;overflow:visible}
+body:not(.alto-contraste) .card:has(.menu-lista:not([hidden])) .img,
+body:not(.alto-contraste) .card:has(.menu-lista:not([hidden])) .noimg{
+  border-radius:16px 16px 0 0}
+body:not(.alto-contraste) .menu-lista{
+  z-index:80;min-width:196px;padding:6px 0;border-radius:16px;
+  background:var(--menu-grupo)!important;color:var(--vigia-texto)!important;
+  border:1px solid var(--menu-sep)!important;
+  box-shadow:0 18px 44px rgba(0,0,0,.28)!important;overflow:hidden}
+body:not(.alto-contraste) .menu-lista button{
+  display:flex;align-items:center;width:100%;min-height:46px;
+  padding:10px 16px;font-size:14.5px;font-weight:600;white-space:nowrap;
+  background-color:transparent!important;color:var(--vigia-texto)!important;
+  background-image:linear-gradient(var(--menu-sep),var(--menu-sep));
+  background-size:calc(100% - 32px) 1px!important;background-position:16px 100%!important;
+  background-repeat:no-repeat!important;border:0!important;border-radius:0}
+body:not(.alto-contraste) .menu-lista button:last-child{background-image:none}
+body:not(.alto-contraste) .menu-lista button:hover,
+body:not(.alto-contraste) .menu-lista button:active{background-color:var(--menu-hover)!important}
+/* Listas desplegables y de seleccion, mismo formato */
+body:not(.alto-contraste) .gps-sugerencias,
+body:not(.alto-contraste) .busq-resultados{
+  background:var(--menu-grupo)!important;color:var(--vigia-texto)!important;
+  border:1px solid var(--menu-sep)!important;border-radius:16px!important;
+  box-shadow:0 18px 44px rgba(0,0,0,.28)!important;overflow:hidden;z-index:1200}
+body:not(.alto-contraste) .gps-sugerencias button,
+body:not(.alto-contraste) .busq-item{
+  min-height:50px;padding:10px 16px;background-color:transparent!important;
+  color:var(--vigia-texto)!important;border:0!important;
+  background-image:linear-gradient(var(--menu-sep),var(--menu-sep));
+  background-size:calc(100% - 32px) 1px!important;background-position:16px 100%!important;
+  background-repeat:no-repeat!important}
+body:not(.alto-contraste) .gps-sugerencias button:last-child,
+body:not(.alto-contraste) .busq-item:last-child{background-image:none}
+body:not(.alto-contraste) .glist button,
+body:not(.alto-contraste) .mo-btn,
+body:not(.alto-contraste) .lug-row{
+  min-height:50px;padding:10px 14px;border-radius:14px;
+  background:var(--menu-grupo)!important;color:var(--vigia-texto)!important;
+  border:1px solid var(--menu-sep)!important;box-shadow:none!important;
+  font-size:14.5px;font-weight:600;text-align:left}
+body:not(.alto-contraste) .modulo-boton,
+body:not(.alto-contraste) .vencimientos-btn{
+  min-height:52px;border-radius:14px;background:var(--menu-grupo)!important;
+  color:var(--vigia-texto)!important;border:1px solid var(--menu-sep)!important;
+  box-shadow:none!important;white-space:nowrap}
+
+body.dark:not(.alto-contraste) .menu-lista,
+body.dark:not(.alto-contraste) .gps-sugerencias,
+body.dark:not(.alto-contraste) .busq-resultados,
+body.dark:not(.alto-contraste) .glist button,
+body.dark:not(.alto-contraste) .mo-btn,
+body.dark:not(.alto-contraste) .lug-row,
+body.dark:not(.alto-contraste) .modulo-boton,
+body.dark:not(.alto-contraste) .vencimientos-btn{
+  background-color:var(--menu-grupo)!important;color:var(--vigia-texto)!important;
+  border-color:var(--menu-sep)!important}
+body.dark:not(.alto-contraste) .menu-lista button,
+body.dark:not(.alto-contraste) .gps-sugerencias button,
+body.dark:not(.alto-contraste) .busq-item{
+  background-color:transparent!important;color:var(--vigia-texto)!important}
+/* Foco limpio en todos los menus */
+body:not(.alto-contraste) .menu-lista button:focus-visible,
+body:not(.alto-contraste) #m-acc .acc:focus-visible,
+body:not(.alto-contraste) #m-ajustes .ajustes-nav-btn:focus-visible,
+body:not(.alto-contraste) #m-ajustes .usuario-sub-btn:focus-visible,
+body:not(.alto-contraste) .gps-sugerencias button:focus-visible,
+body:not(.alto-contraste) .busq-item:focus-visible,
+body:not(.alto-contraste) .glist button:focus-visible,
+body:not(.alto-contraste) .mo-btn:focus-visible{
+  outline:2px solid #2563eb!important;outline-offset:-2px;
+  background-color:var(--menu-hover)!important;box-shadow:none!important}
+/* Fondo ejecutivo: tambien en tema claro, sin texto blanco sobre claro.
+   Las tarjetas siguen claras con texto oscuro; la cabecera va clara
+   porque el fondo elegido es oscuro. */
+body.fondo-ejecutivo:not(.alto-contraste){color:#eef2f7!important}
+body.fondo-ejecutivo[data-fondo="azul"]:not(.alto-contraste){
+  background-color:#0b1f3a!important;
+  background-image:radial-gradient(circle at 88% -10%,rgba(56,189,248,.38),transparent 42%),radial-gradient(circle at -10% 105%,rgba(37,99,235,.28),transparent 45%),repeating-linear-gradient(135deg,rgba(255,255,255,.032) 0 1px,transparent 1px 18px),linear-gradient(135deg,#071426,#12365f 52%,#0f172a)!important}
+body.fondo-ejecutivo[data-fondo="grafito"]:not(.alto-contraste){
+  background-color:#111827!important;
+  background-image:radial-gradient(circle at 90% -10%,rgba(148,163,184,.32),transparent 42%),radial-gradient(circle at -10% 105%,rgba(71,85,105,.3),transparent 46%),repeating-linear-gradient(90deg,rgba(255,255,255,.028) 0 1px,transparent 1px 22px),linear-gradient(135deg,#030712,#1f2937 58%,#0b0f14)!important}
+body.fondo-ejecutivo[data-fondo="esmeralda"]:not(.alto-contraste){
+  background-color:#06281f!important;
+  background-image:radial-gradient(circle at 88% -10%,rgba(52,211,153,.3),transparent 42%),radial-gradient(circle at -10% 105%,rgba(13,148,136,.24),transparent 46%),repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 1px,transparent 1px 18px),linear-gradient(135deg,#041f18,#0b3b2e 55%,#071a24)!important}
+body.fondo-ejecutivo[data-fondo="bronce"]:not(.alto-contraste){
+  background-color:#201713!important;
+  background-image:radial-gradient(circle at 88% -10%,rgba(245,197,107,.34),transparent 42%),radial-gradient(circle at -10% 105%,rgba(180,83,9,.22),transparent 46%),repeating-linear-gradient(135deg,rgba(255,255,255,.028) 0 1px,transparent 1px 19px),linear-gradient(135deg,#17110d,#3b2a1e 55%,#111827)!important}
+body.fondo-ejecutivo[data-fondo="plano"]:not(.alto-contraste){
+  background-color:#0a2a52!important;
+  background-image:linear-gradient(rgba(147,197,253,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(147,197,253,.14) 1px,transparent 1px),radial-gradient(circle at 88% -10%,rgba(56,189,248,.3),transparent 44%),linear-gradient(135deg,#08264d,#0a3a6b 58%,#071c38)!important;
+  background-size:34px 34px,34px 34px,auto,auto!important}
+body.fondo-ejecutivo:not(.alto-contraste) .marca b,
+body.fondo-ejecutivo:not(.alto-contraste) .head h2{color:#ffffff!important}
+body.fondo-ejecutivo:not(.alto-contraste) .marca small,
+body.fondo-ejecutivo:not(.alto-contraste) .head .muted,
+body.fondo-ejecutivo:not(.alto-contraste) .head .sub{color:#cbd5e1!important}
+@media print{body.fondo-ejecutivo{background:#ffffff!important;color:#111827!important}}
 </style>
 </body>
 </html>

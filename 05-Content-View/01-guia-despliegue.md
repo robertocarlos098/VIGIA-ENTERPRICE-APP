@@ -6,7 +6,7 @@
 2. En Settings > API copia Project URL y la clave anon o publishable.
    Esas son SUPABASE_URL y SUPABASE_ANON_KEY.
 3. En Connect o Settings > Database copia la Connection string en modo
-   Session del pooler y pon la clave de tu base donde dice
+   Transaction del pooler (puerto 6543) y pon la clave de tu base donde dice
    [YOUR-PASSWORD]. Esa es DATABASE_URL.
 4. En Authentication > Providers deja Email activado. Si quieres que el
    cliente entre de inmediato al registrarse, desactiva Confirm email;
