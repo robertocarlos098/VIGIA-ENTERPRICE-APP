@@ -44,7 +44,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '3.1.5.8.0V';
+const VERSION = '3.11.59UI';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -3472,6 +3472,41 @@ function resumenPresencias(lista) {
   };
 }
 
+/* Diagnostico de comunicacion para el panel admin: detecta problemas
+   reales de conexion y los explica en claro, sin exponer llaves. */
+function diagnosticoComunicacion(d) {
+  const lista = [];
+  const ok = (titulo, detalle) => lista.push({ nivel: 'ok', titulo, detalle });
+  const aviso = (titulo, detalle) => lista.push({ nivel: 'aviso', titulo, detalle });
+  const error = (titulo, detalle) => lista.push({ nivel: 'error', titulo, detalle });
+  if (d.baseDatos === 'postgres') ok('Base de datos', 'PostgreSQL conectado: los datos viven en la nube.');
+  else aviso('Base de datos', 'No esta en PostgreSQL (' + (d.baseDatos || 'sin dato') +
+    '): revisa DATABASE_URL en Render, los datos pueden perderse al reiniciar.');
+  if (!d.ultimaSync) aviso('App publica', 'Todavia no llega ningun proyecto desde la app publica.');
+  else {
+    const dias = Math.floor((Date.now() - new Date(d.ultimaSync).getTime()) / 86400000);
+    if (isNaN(dias)) aviso('App publica', 'La ultima sincronizacion no tiene fecha valida.');
+    else if (dias > 7) aviso('App publica', 'Ultima sincronizacion hace ' + dias +
+      ' dias: puede que ningun ingeniero este usando la app o que no este sincronizando.');
+    else ok('App publica', 'Sincronizando: ultima vez ' +
+      (dias <= 0 ? 'hoy' : 'hace ' + dias + ' dia(s)') + '.');
+  }
+  if (d.anunciosActivos > 0) ok('Mensajes del admin', d.anunciosActivos +
+    ' anuncio(s) activo(s) llegando a la app y al portal del cliente.');
+  else aviso('Mensajes del admin', 'No hay anuncios activos: los clientes no estan recibiendo mensajes del admin.');
+  if (d.presencia && d.presencia.enLinea > 0) ok('Portal del cliente',
+    d.presencia.enLinea + ' cliente(s) viendo su portal ahora.');
+  else ok('Portal del cliente', 'Sin clientes viendo el portal en este momento.');
+  if (!d.supabaseConfigurado) error('Supabase', 'SUPABASE_URL o la llave publica no estan configuradas.');
+  else ok('Supabase', 'Configurado.');
+  if (!d.storageConfigurado) aviso('Fotos y documentos',
+    'El almacenamiento de fotos no esta configurado: revisa SUPABASE_SERVICE_ROLE_KEY.');
+  else ok('Fotos y documentos', 'Almacenamiento configurado.');
+  if (!d.paypalConfigurado) aviso('Pagos', 'PayPal no esta configurado: los clientes no pueden pagar en linea.');
+  else ok('Pagos', 'PayPal configurado.');
+  return lista;
+}
+
 /* ---- Clima: la IA lo lee, lo interpreta y aclara que significa ---- */
 const cacheClimaIa = new Map();
 const CONDICION_CLIMA = {
@@ -4014,7 +4049,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow">' +
-    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.1.5.8.0V">' +
+    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.11.59UI">' +
     '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
     '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
     'background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#111827;line-height:1.5}' +
@@ -4041,7 +4076,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
     '.mov{display:grid;grid-template-columns:118px 1fr;gap:10px}.mov time{color:#64748b;font-size:12px;font-weight:700}' +
     '@media(max-width:560px){.caja{padding:18px 12px 42px}h1{font-size:25px}.fotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mov{grid-template-columns:1fr;gap:2px}.adj img{max-width:180px;max-height:140px}}' +
     'footer{color:#94a3b8;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.8.0V" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.11.59UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
     '<span class="solo">SOLO LECTURA PARA EL CLIENTE</span>' +
     (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
     '<h1>' + escaparHtml(obra.name) + '</h1>' +
@@ -4149,7 +4184,7 @@ function paginaClienteTodas(obras, expiraEn, token) {
     '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
     '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
     'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.1.5.8.0V" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.11.59UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
     '<h1>Sus obras</h1>' +
     '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
     (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
@@ -4561,6 +4596,20 @@ function crearServidor(opciones) {
       }
       if (ruta === '/api/admin/salud' && req.method === 'GET') {
         const sesion = await exigirAdmin(req);
+        let anunciosActivosSalud = 0;
+        try {
+          const filasAnuncios = await almacen.listRecords('nexgile_anuncios', 500);
+          const hoySalud = ahora().slice(0, 10);
+          anunciosActivosSalud = filasAnuncios.filter((f) => {
+            const v = (f && f.value) || {};
+            return v.activo !== false && (!v.inicio || v.inicio <= hoySalud) &&
+              (!v.fin || v.fin >= hoySalud);
+          }).length;
+        } catch (e) { anunciosActivosSalud = 0; }
+        let supabaseHostSalud = '';
+        try { supabaseHostSalud = new URL(env.SUPABASE_URL || '').hostname; } catch (e) {}
+        const descBdSalud = (almacen.descripcion && typeof almacen.descripcion === 'object')
+          ? almacen.descripcion : {};
         return responder(res, 200, {
           ok: true, servicio: 'Nexgile + VIGIA', version: VERSION,
           usuario: sesion.usuario, rol: 'Administrador',
@@ -4572,6 +4621,15 @@ function crearServidor(opciones) {
           },
           entorno: env.NODE_ENV || 'development',
           horaServidor: ahora(),
+          ipAdmin: ipCliente(req),
+          ipProxy: !!String(req.headers['x-forwarded-for'] || '').trim(),
+          puerto: numero(env.PORT, 3000),
+          host: String(req.headers.host || ''),
+          protocolo: res.__esHttps ? 'https' : 'http',
+          supabaseHost: supabaseHostSalud,
+          baseDatosHost: descBdSalud.host || '',
+          baseDatosPuerto: descBdSalud.puerto || '',
+          anunciosActivos: anunciosActivosSalud,
           zonaHoraria: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
           node: process.version,
           /* Solo estado de cada llave, nunca su valor. */
@@ -5470,6 +5528,23 @@ function crearServidor(opciones) {
         const presenciaCom = resumenPresencias(presenciasCom);
         const iaCom = { viva: true, clientesViendoAhora: presenciaCom.enLinea,
           usuariosConClienteEnLinea: presenciaCom.usuariosEnLinea };
+        let anunciosActivosCom = 0;
+        try {
+          const filasCom = await almacen.listRecords('nexgile_anuncios', 500);
+          const hoyCom = ahora().slice(0, 10);
+          anunciosActivosCom = filasCom.filter((f) => {
+            const v = (f && f.value) || {};
+            return v.activo !== false && (!v.inicio || v.inicio <= hoyCom) &&
+              (!v.fin || v.fin >= hoyCom);
+          }).length;
+        } catch (e) { anunciosActivosCom = 0; }
+        const diagCom = (ultimaSyncCom) => diagnosticoComunicacion({
+          baseDatos: almacen.tipo, ultimaSync: ultimaSyncCom,
+          anunciosActivos: anunciosActivosCom, presencia: presenciaCom,
+          supabaseConfigurado: !!(env.SUPABASE_URL && clavePublicaSupabase(env)),
+          storageConfigurado: supabaseStorageConfigurado(env),
+          paypalConfigurado: paypalConfigurado(env)
+        });
         if (almacen.contarRecords) {
           const clientes = await almacen.contarRecords('nexgile_clients');
           const proyectos = await almacen.contarRecords('nexgile_projects');
@@ -5482,6 +5557,8 @@ function crearServidor(opciones) {
             ultimaSync: publicos.ultima || '',
             presencia: { enLinea: presenciaCom.enLinea, total: presenciaCom.total,
               usuariosEnLinea: presenciaCom.usuariosEnLinea },
+            anunciosActivos: anunciosActivosCom,
+            diagnostico: diagCom(publicos.ultima || ''),
             ia: iaCom
           });
         }
@@ -5496,6 +5573,9 @@ function crearServidor(opciones) {
           ultimaSync: publicos.reduce((max, p) => (String(p.updated_at) > max ? String(p.updated_at) : max), ''),
           presencia: { enLinea: presenciaCom.enLinea, total: presenciaCom.total,
             usuariosEnLinea: presenciaCom.usuariosEnLinea },
+          anunciosActivos: anunciosActivosCom,
+          diagnostico: diagCom(publicos.reduce((max, p) =>
+            (String(p.updated_at) > max ? String(p.updated_at) : max), '')),
           ia: iaCom
         });
       }

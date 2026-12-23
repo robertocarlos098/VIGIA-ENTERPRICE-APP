@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VIGIA · Área Administrativa</title>
-<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=3.1.5.8.0V">
-<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=3.1.5.8.0V">
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=3.11.59UI">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=3.11.59UI">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -51,7 +51,7 @@ input,select{font-family:inherit}
  border-radius:10px;padding:11px;font-size:13.5px;font-weight:700}
 .login-pie{text-align:center;color:#e8eaf0;font-size:12px;font-weight:600;padding:0 0 18px}
 @media(max-width:640px){
-  #login{min-height:100dvh;padding:20px;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  #login{min-height:100svh;padding:20px;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   .login-caja{max-width:332px;border-radius:18px;box-shadow:0 14px 34px rgba(15,23,42,.28)}
   .login-caja button,.login-caja input{touch-action:manipulation}
   .login-top{padding:16px 20px 12px}
@@ -208,10 +208,10 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
 <style id="vigia-login-compacto">
 /* Solo inicio de sesion: mismo tamano pequeno y coherente en iPhone,
    tablet y laptop. No toca ninguna pantalla interior del panel. */
-#login{min-height:100dvh;padding:16px;box-sizing:border-box}
+#login{min-height:100svh;padding:16px;box-sizing:border-box}
 #login .login-caja{box-sizing:border-box;overflow-x:hidden;background:rgba(255,255,255,.98);color:#111827;width:min(336px,100%);
   max-width:336px;border:1px solid rgba(255,255,255,.7);border-radius:22px;
-  box-shadow:0 16px 38px rgba(15,23,42,.22);max-height:calc(100dvh - 32px);overflow:auto}
+  box-shadow:0 16px 38px rgba(15,23,42,.22);max-height:calc(100svh - 32px);overflow:auto}
 #login .login-top{padding:16px 20px 8px;border-bottom:0;background:none}
 #login .login-top .logo-vigia{width:58px;height:58px;border-radius:16px;margin-bottom:4px}
 #login .login-caja *{box-sizing:border-box}
@@ -242,7 +242,7 @@ select.estado{border:1px solid #d1d5db;border-radius:8px;padding:6px 8px;font-si
 #login .login-pie{color:#64748b;font-size:11px;padding:0 0 13px}
 @media(max-width:430px){
   #login{padding:14px}
-  #login .login-caja{width:min(318px,100%);max-width:318px;max-height:calc(100dvh - 28px)}
+  #login .login-caja{width:min(318px,100%);max-width:318px;max-height:calc(100svh - 28px)}
   #login .login-cuerpo{padding:10px 18px 13px}
 }
 </style>
@@ -394,7 +394,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <section id="login">
   <form class="login-caja" id="form-login">
     <div class="login-top">
-      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=3.1.5.8.0V" alt="VIGIA · Control Legal de Obra">
+      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=3.11.59UI" alt="VIGIA · Control Legal de Obra">
       <h1>ADMINISTRACIÓN <span>DE VIGIA</span></h1>
       <p>Panel de Administración</p>
     </div>
@@ -487,7 +487,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '3.1.5.8.0V';
+var VERSION_ADMIN = '3.11.59UI';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],cobro:null};
 var vista = 'dashboard';
@@ -611,13 +611,129 @@ var TRADUCCION_ADMIN={
 'App pública':'Public app','Administrador · sesión activa':'Administrator · active session','Foto de perfil guardada.':'Profile photo saved.',
 'Foto de perfil quitada.':'Profile photo removed.','Foto guardada en este equipo.':'Photo saved on this device.',
 'No se pudo usar esa foto.':'That photo could not be used.','Cambiar foto':'Change photo','Agregar foto':'Add photo','Quitar foto':'Remove photo',
-'Penalidad':'Penalty','Alquiler':'Rental','Ahora':'Now','Usuario nuevo':'New user','Entró a la app pública':'Joined the public app','Activar avisos':'Enable alerts','Avisos activados':'Alerts enabled','Avisos bloqueados en el navegador':'Alerts blocked in the browser','Un usuario nuevo entró a VIGIA':'A new user joined VIGIA','Sin resultados.':'No results.','Usuarios activos y no activos':'Active and inactive users','Activos':'Active','No activos':'Inactive','No activo':'Inactive','Usuario':'User','Obras':'Projects','Sin usuarios todavía.':'No users yet.'
+'Penalidad':'Penalty','Alquiler':'Rental','Ahora':'Now','Usuario nuevo':'New user','Entró a la app pública':'Joined the public app','Activar avisos':'Enable alerts','Avisos activados':'Alerts enabled','Avisos bloqueados en el navegador':'Alerts blocked in the browser','Un usuario nuevo entró a VIGIA':'A new user joined VIGIA','Sin resultados.':'No results.','Usuarios activos y no activos':'Active and inactive users','Activos':'Active','No activos':'Inactive','No activo':'Inactive','Usuario':'User','Obras':'Projects','Sin usuarios todavía.':'No users yet.',
+"VIGIA · Área Administrativa":"VIGIA · Admin Area",
+"ADMINISTRACIÓN":"ADMINISTRATION",
+"DE VIGIA":"OF VIGIA",
+"Panel de Administración":"Admin Panel",
+"Acceso Administrativo":"Admin Access",
+"Solo para administradores autorizados":"Authorized administrators only",
+"Mantener sesión iniciada":"Keep me signed in",
+"¿Olvidaste tu contraseña?":"Forgot your password?",
+"Acceder al Panel":"Enter the Panel",
+"o continúa con":"or continue with",
+"Volver al inicio":"Back to home",
+"VIGIA · Acceso Restringido":"VIGIA · Restricted Access",
+"Descargar":"Download",
+"Cerrar":"Close",
+"Foto de obra":"Project photo",
+"Documento PDF":"PDF document",
+"Clima":"Weather",
+"Clima de la obra":"Project weather",
+"Actualizar clima":"Update weather",
+"Cargando clima…":"Loading weather…",
+"Todavía no hay obras con coordenadas GPS para consultar el clima.":"No projects with GPS coordinates yet to check the weather.",
+"Pronóstico de 5 días":"5-day forecast",
+"No se pudo cargar el clima. Revisa la conexión.":"Weather could not load. Check the connection.",
+"Ver GPS en el mapa":"View GPS on the map",
+"Personas previstas":"People planned",
+"Valuaciones":"Valuations",
+"Subcontratistas":"Subcontractors",
+"Gasto":"Expense",
+"Valuación":"Valuation",
+"Subcontratista":"Subcontractor",
+"Plano":"Plan",
+"Visita":"Visit",
+"Ensayo":"Test",
+"Asistencia":"Attendance",
+"Vencimiento":"Deadline",
+"Tipo de seguridad":"Safety type",
+"Cierre de calle":"Street closure",
+"Área segura":"Safe area",
+"Desvío":"Detour",
+"Señalización":"Signage",
+"Paso peatonal":"Pedestrian crossing",
+"Calle o tramo":"Street or section",
+"Descripción":"Description",
+"Monto RD$":"Amount RD$",
+"Cantidad":"Quantity",
+"Unidad":"Unit",
+"Mínimo":"Minimum",
+"Rol":"Role",
+"Turno":"Shift",
+"Horas perdidas":"Hours lost",
+"Editar":"Edit",
+"Todavia no hay anuncios. Crea el primero arriba.":"No ads yet. Create the first one above.",
+"Titulo":"Title",
+"Texto":"Text",
+"Enlace":"Link",
+"Texto del boton":"Button text",
+"Imagen del anuncio":"Ad image",
+"Pausado":"Paused",
+"Orden":"Order",
+"Imagen actual":"Current image",
+"Quitar imagen":"Remove image",
+"Cancelar edicion":"Cancel editing",
+"Anuncios creados":"Created ads",
+"Recibir pagos":"Receive payments",
+"Tarjeta de crédito o débito":"Credit or debit card",
+"PayPal receptor":"Receiving PayPal",
+"Cobro activo":"Billing active",
+"Sí, recibir alquileres":"Yes, receive rentals",
+"No, pausado":"No, paused",
+"Modo PayPal":"PayPal mode",
+"Moneda":"Currency",
+"Agregar correo PayPal receptor":"Add receiving PayPal email",
+"Aplicar pasarela y precios en la app":"Apply gateway and prices in the app",
+"Ver comprobante":"View receipt",
+"Aprobar y activar":"Approve and activate",
+"Rechazar":"Reject",
+"Todavía no hay pagos de alquiler registrados.":"No rental payments recorded yet.",
+"Sin actividad registrada todavía.":"No activity recorded yet.",
+"Respaldo de datos":"Data backup",
+"Copia automática":"Automatic copy",
+"Descargar respaldo":"Download backup",
+"Crear copia ahora":"Create copy now",
+"Historial por cliente":"History by client",
+"Ver historial":"View history",
+"Ajustes del sistema":"System settings",
+"Conexión":"Connection",
+"Hora del servidor":"Server time",
+"Llaves de API":"API keys",
+"Fondo claro con letras oscuras · Fondo negro con letras claras":"Light background with dark text · Black background with light text",
+"Conexión Área Pública":"Public Area Connection",
+"API real":"Real API",
+"Base de datos":"Database",
+"Acceso admin":"Admin access",
+"Clientes conectados":"Connected clients",
+"Proyectos desde la pública":"Projects from the public app",
+"Última sincronización":"Last sync",
+"Actualizar datos ahora":"Update data now",
+"Restaurar":"Restore",
+"IA viva del ecosistema":"Live ecosystem AI",
+"Leyendo clientes, proyectos y portales…":"Reading clients, projects and portals…",
+"Preguntar":"Ask",
+"Guardar":"Save",
+"Cancelar":"Cancel",
+"Eliminar":"Delete",
+"Buscar":"Search",
+"Fecha":"Date",
+"Estado":"Status",
+"Nombre":"Name",
+"Correo":"Email",
+"Contraseña":"Password",
+"Teléfono":"Phone",
+"Dirección":"Address"
 };
+var CLAVES_ADMIN=Object.keys(TRADUCCION_ADMIN).filter(function(k){return k.length>=6})
+ .sort(function(a,b){return b.length-a.length});
 function textoAdmin(t){
  var texto=String(t==null?'':t);
  if(idiomaAdmin!=='en')return texto;
  if(TRADUCCION_ADMIN[texto])return TRADUCCION_ADMIN[texto];
  var salida=texto;
+ for(var i=0;i<CLAVES_ADMIN.length;i++){var k=CLAVES_ADMIN[i];
+  if(salida.indexOf(k)!==-1)salida=salida.split(k).join(TRADUCCION_ADMIN[k]);}
  salida=salida.replace(/Clientes \((\d+)\)/g,'Clients ($1)').replace(/Equipos \((\d+)\)/g,'Equipment ($1)')
   .replace(/Documentos y control \((\d+)\)/g,'Documents and control ($1)')
   .replace(/Inventario Total: (\d+) registro\(s\)/g,'Total Inventory: $1 record(s)')
@@ -634,7 +750,7 @@ function textoAdmin(t){
  return salida;
 }
 function traducirAdmin(raiz){
- raiz=raiz||document.getElementById('panel');
+ raiz=raiz||document.body;
  if(!raiz)return;
  var walker=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT);
  var nodos=[];while(walker.nextNode())nodos.push(walker.currentNode);
@@ -765,7 +881,7 @@ function iniciarBarraAdmin(){
  document.getElementById('idioma-admin').onchange=function(){
   idiomaAdmin=this.value==='en'?'en':'es';
   try{localStorage.setItem('vigia_admin_idioma',idiomaAdmin)}catch(e){}
-  firmaUsuarioPintada='';versionNotificacionesPintadas=-1;aplicarPreferenciasAdmin();pintar();traducirAdmin(document.getElementById('panel'));};
+  firmaUsuarioPintada='';versionNotificacionesPintadas=-1;aplicarPreferenciasAdmin();pintar();traducirAdmin(document.body);};
  document.getElementById('tema-admin').onclick=function(){
   temaAdmin=temaAdmin==='oscuro'?'claro':'oscuro';
   try{localStorage.setItem('vigia_admin_tema',temaAdmin)}catch(e){}aplicarPreferenciasAdmin();};
@@ -789,7 +905,7 @@ function iniciarBarraAdmin(){
    setTimeout(function(){var campo=document.getElementById(partes[1]);if(campo)campo.focus()},60);
   };
  });
- traducirAdmin(document.getElementById('panel'));
+ traducirAdmin(document.body);
 }
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -1077,7 +1193,7 @@ function pintarNotificaciones(){
   if(!window.Notification){aviso('Avisos bloqueados en el navegador');return}
   Notification.requestPermission().then(function(p){
    aviso(p==='granted'?'Avisos activados':'Avisos bloqueados en el navegador');
-   versionNotificacionesPintadas=-1;pintarNotificaciones();traducirAdmin(document.getElementById('panel'));
+   versionNotificacionesPintadas=-1;pintarNotificaciones();traducirAdmin(document.body);
   }).catch(function(){aviso('Avisos bloqueados en el navegador')});
  };
  document.querySelectorAll('[data-notificacion]').forEach(function(b){
@@ -1216,7 +1332,7 @@ function pintar(){
         equipos:vEquipos,personal:vPersonal,reportes:vReportes,anuncios:vAnuncios,cobros:vCobrosAuditorias,clima:vClimaAdmin,configuracion:vConfiguracion}[vista];
  document.getElementById('contenido').innerHTML=v();
  enlazar();
- traducirAdmin(document.getElementById('panel'));
+ traducirAdmin(document.body);
 }
 function actividadReciente(){
  var items=[];
@@ -1781,7 +1897,41 @@ function vConfiguracion(){
  datoSistema('Entorno',entornoTxt)+
  '<div class="dato"><span>Hora del servidor</span><b id="hora-servidor">'+esc(horaServidorTexto())+'</b></div>'+
  datoSistema('Base de datos',(comunicacion&&comunicacion.baseDatos)||(salud&&salud.baseDatos)||'—')+
- '</div><div class="llaves"><h4>Llaves de API</h4><div class="llaves-grid">'+
+  datoSistema('IP del admin',(salud&&salud.ipAdmin)||'—')+
+  datoSistema('IP verificada por proxy',(salud&&salud.ipProxy)?'Sí':'No')+
+ '</div>'+
+  '<h4 class="sistema-grupo">Conexiones</h4><div class="sistema-grid">'+
+  datoSistema('IP del admin',(salud&&salud.ipAdmin)||'—')+
+  datoSistema('Puerto del servidor',(salud&&salud.puerto)||'—')+
+  datoSistema('Host',(salud&&salud.host)||'—')+
+  datoSistema('Protocolo',(salud&&salud.protocolo)||'—')+
+  datoSistema('Base de datos',(salud&&salud.baseDatosHost)
+    ?salud.baseDatosHost+':'+(salud.baseDatosPuerto||'5432')
+    :((comunicacion&&comunicacion.baseDatos)||'—'))+
+  datoSistema('Supabase',(salud&&salud.supabaseHost)||'Sin configurar')+
+  datoSistema('Fotos (bucket)',(salud&&salud.supabaseStorageBucket)||'Sin configurar')+
+  datoSistema('Anuncios activos',String((salud&&salud.anunciosActivos!=null)
+    ?salud.anunciosActivos:((comunicacion&&comunicacion.anunciosActivos)||0)))+
+  datoSistema('Clientes viendo portal',String((comunicacion&&comunicacion.presencia)
+    ?comunicacion.presencia.enLinea:0))+
+  datoSistema('Proyectos desde la pública',String(comunicacion
+    ?comunicacion.proyectosDesdePublica:0))+
+  datoSistema('Última sincronización',(comunicacion&&comunicacion.ultimaSync)
+    ?String(comunicacion.ultimaSync).slice(0,16).replace('T',' '):'—')+
+  '</div>'+
+  '<h4 class="sistema-grupo">Diagnóstico de comunicación</h4>'+
+  '<div id="diagnostico-comunicacion">'+
+  ((comunicacion&&Array.isArray(comunicacion.diagnostico)&&comunicacion.diagnostico.length)
+    ?comunicacion.diagnostico.map(function(d){
+        return '<div class="diag-fila diag-'+esc(d.nivel)+'"><i class="punto'
+          +(d.nivel==='ok'?'':' mal')+'"></i><div><b>'+esc(d.titulo)+'</b>'
+          +'<span>'+esc(d.detalle)+'</span></div></div>';
+      }).join('')
+    :'<p class="mini">Sin diagnóstico todavía: pulsa Probar comunicación.</p>')+
+  '</div>'+
+  '<p style="margin:10px 0 0"><button class="btn" type="button" id="probar-comunicacion">'
+  +'Probar comunicación</button> <span class="mini" id="resultado-comunicacion"></span></p>'+
+  '<div class="llaves"><h4>Llaves de API</h4><div class="llaves-grid">'+
  llaveApi('DATABASE_URL',okLlave('DATABASE_URL',salud&&salud.baseDatos==='postgres'))+
  llaveApi('SUPABASE_URL',okLlave('SUPABASE_URL',salud&&salud.supabaseConfigurado))+
  llaveApi('SUPABASE_ANON_KEY',okLlave('SUPABASE_ANON_KEY',salud&&salud.supabaseConfigurado))+
@@ -1953,7 +2103,7 @@ function enlazar(){
     orden:Math.max(-999,Math.min(999,Number(document.getElementById('an-orden').value||0)))};
    if(actual)await guardar('nexgile_anuncios',actual.id,valor);else await crear('nexgile_anuncios',valor);
    anuncioEditando=null;
-  },actual?'Anuncio actualizado. Ya se refleja en la app publica.':'Anuncio publicado en la app publica.');
+  },actual?'Anuncio actualizado. Ya se refleja en la app publica y en el portal del cliente.':'Anuncio publicado en la app publica y en el portal del cliente.');
  };
  var cancelarAnuncio=document.getElementById('cancelar-anuncio');
  if(cancelarAnuncio)cancelarAnuncio.onclick=function(){anuncioEditando=null;pintar()};
@@ -1963,9 +2113,9 @@ function enlazar(){
   var r=datos.anuncios.find(function(x){return x.id===b.dataset.anuncioEstado});if(!r)return;
   var valor=Object.assign({},r.value,{activo:r.value.activo===false});
   ejecutar(b,valor.activo?'Activando…':'Pausando…',function(){return guardar('nexgile_anuncios',r.id,valor)},
-   valor.activo?'Anuncio activo en la app publica.':'Anuncio pausado.')}});
+   valor.activo?'Anuncio activo en la app publica y en el portal del cliente.':'Anuncio pausado.')}});
  document.querySelectorAll('[data-anuncio-borrar]').forEach(function(b){b.onclick=function(){
-  if(!confirm(textoAdmin('¿Borrar este anuncio? Dejara de salir en la app publica.')))return;
+  if(!confirm(textoAdmin('¿Borrar este anuncio? Dejara de salir en la app publica y en el portal del cliente.')))return;
   ejecutar(b,'Borrando…',async function(){await borrar('nexgile_anuncios',b.dataset.anuncioBorrar);
    if(anuncioEditando===b.dataset.anuncioBorrar)anuncioEditando=null},'Anuncio borrado.')}});
  document.querySelectorAll('[data-borrar]').forEach(function(b){
@@ -2218,6 +2368,7 @@ function cerrarSesionLocal(){
 }
 iniciarBarraAdmin();
 document.getElementById('btn-salir').innerHTML=ICONOS.salir+'<span>Cerrar Sesión</span>';
+traducirAdmin(document.body);
 document.getElementById('btn-salir').onclick=async function(){
  try{await pedir('/api/admin/logout',{method:'POST',body:'{}'})}catch(e){}
  cerrarSesionLocal();
@@ -2652,7 +2803,7 @@ body.tema-oscuro .tarjeta,body.tema-oscuro .barra{
 </style>
 
 <style id="vigia-admin-filas-k">
-/* 3.1.5.8.0V: codigo nuevo unico, variables nuevas. La fila no
+/* 3.11.59UI: codigo nuevo unico, variables nuevas. La fila no
    cambia con el cursor y el boton conserva su fondo. */
 body{--vigia-admin-fila:transparent;--vigia-admin-boton:var(--superficie)}
 body nav button,body .menu-flotante button,body .notificacion{
@@ -2672,7 +2823,7 @@ body button:hover{box-shadow:none!important}
 </style>
 
 <style id="vigia-menus-perfil-s">
-/* 3.1.5.8.0V: menu del admin con el formato de Perfil. Solo estilo. */
+/* 3.11.59UI: menu del admin con el formato de Perfil. Solo estilo. */
 .menu-flotante{border-radius:18px!important;z-index:80!important;
   box-shadow:0 18px 44px rgba(0,0,0,.28)!important}
 #menu-usuario button{min-height:50px;padding:10px 16px!important;
@@ -2685,5 +2836,64 @@ body button:hover{box-shadow:none!important}
 .sistema-grupo{font-size:14px!important;font-weight:650;text-transform:none!important;
   letter-spacing:0!important;margin:18px 4px 8px!important}
 </style>
+
+<style id="vigia-admin-z">
+/* 3.11.59UI: iconos mas pequenos, diagnostico y tema oscuro coherente. */
+nav button svg{width:16px;height:16px}
+.tarjeta .icono{font-size:22px}
+.tarjeta .icono svg{width:24px;height:24px}
+.accion .icono{font-size:20px;margin-bottom:5px}
+.accion .icono svg{width:22px;height:22px}
+.campana svg,.hamb svg{width:18px;height:18px}
+.diag-fila{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;
+  border:1px solid var(--borde,#e5e7eb);border-radius:10px;margin:0 0 8px}
+.diag-fila .punto{margin-top:5px;flex:none}
+.diag-fila b{display:block;font-size:13.5px}
+.diag-fila span{font-size:12.5px;color:var(--gris)}
+.diag-error{border-left:4px solid #bd3038}
+.diag-aviso{border-left:4px solid #d97706}
+.diag-ok{border-left:4px solid #23845d}
+body.tema-oscuro .dato,body.tema-oscuro .llave,body.tema-oscuro .diag-fila{
+  background:#1e1e20;border-color:#3a3a3e;color:#f5f5f5}
+body.tema-oscuro .dato b,body.tema-oscuro .diag-fila b{color:#ffffff}
+body.tema-oscuro .dato span,body.tema-oscuro .diag-fila span{color:#c9c9c9}
+</style>
+<script>
+/* Probar comunicacion: llama salud y estado-comunicacion con la sesion
+   del admin y dice en claro si algo falla y donde. */
+(function(){
+  'use strict';
+  document.addEventListener('click',function(e){
+    var btn=e.target.closest('#probar-comunicacion');
+    if(!btn) return;
+    var salida=document.getElementById('resultado-comunicacion');
+    var token=localStorage.getItem('vigia_admin_token')
+      ||sessionStorage.getItem('vigia_admin_token')||'';
+    var cabeceras={Accept:'application/json'};
+    if(token){ cabeceras.Authorization='Bearer '+token; cabeceras['X-Admin-Session']=token; }
+    btn.disabled=true;
+    if(salida) salida.textContent='Probando…';
+    var inicio=Date.now();
+    Promise.all([
+      fetch('/api/admin/salud',{headers:cabeceras}).then(function(r){
+        if(!r.ok) throw new Error('salud respondio '+r.status); return r.json(); }),
+      fetch('/api/admin/estado-comunicacion',{headers:cabeceras}).then(function(r){
+        if(!r.ok) throw new Error('comunicacion respondio '+r.status); return r.json(); }),
+      fetch('/api/anuncios',{headers:{Accept:'application/json'}}).then(function(r){
+        if(!r.ok) throw new Error('anuncios respondio '+r.status); return r.json(); })
+    ]).then(function(r){
+      var ms=Date.now()-inicio;
+      var problemas=((r[1].diagnostico)||[]).filter(function(d){ return d.nivel!=='ok'; });
+      if(salida) salida.textContent='Comunicación OK en '+ms+' ms · IP '
+        +(r[0].ipAdmin||'—')+' · puerto '+(r[0].puerto||'—')+' · '
+        +(r[2].anuncios?r[2].anuncios.length:0)+' anuncio(s) llegando a clientes'
+        +(problemas.length?' · '+problemas.length+' aviso(s) en el diagnóstico':' · sin problemas');
+    }).catch(function(err){
+      if(salida) salida.textContent='Problema de comunicación: '+err.message
+        +'. Revisa que el servidor este en linea y tu sesion de admin.';
+    }).then(function(){ btn.disabled=false; });
+  });
+})();
+</script>
 </body>
 </html>

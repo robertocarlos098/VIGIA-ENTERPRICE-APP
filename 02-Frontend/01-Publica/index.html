@@ -6,8 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>VIGIA - Obras y Bitácora</title>
-<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.8.0V">
-<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.1.5.8.0V">
+<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.11.59UI">
+<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.11.59UI">
 <meta name="theme-color" content="#b91c1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -828,12 +828,12 @@ body.dark .vi-mini:hover{background:#172554;border-color:#2563eb}
 .vi{position:fixed;inset:0;z-index:1400;display:none;align-items:center;justify-content:center;
   padding:12px;margin:0;border:0;background:rgba(15,23,42,.56)}
 .vi.abierto{display:flex}
-.vi-panel{width:min(880px,100%);max-height:88dvh;overflow:auto;background:#fff;border-radius:16px;
+.vi-panel{width:min(880px,100%);max-height:88svh;overflow:auto;background:#fff;border-radius:16px;
   padding:13px;box-shadow:0 24px 70px rgba(0,0,0,.32);overscroll-behavior:contain;
   -webkit-overflow-scrolling:touch;scrollbar-width:thin}
 .vi.abierto .vi-panel{animation:vi-entrar .18s ease-out}
 @keyframes vi-entrar{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
-@media(max-width:620px){.vi{padding:8px}.vi-panel{max-height:90dvh;border-radius:14px;padding:11px}}
+@media(max-width:620px){.vi{padding:8px}.vi-panel{max-height:90svh;border-radius:14px;padding:11px}}
 @media(prefers-reduced-motion:reduce){.vi.abierto .vi-panel{animation:none}}
 body.dark .vi-panel{background:#111827}
 @media(max-width:420px){.vi-mini{padding-right:5px}.vi-mini-temp{display:none}}
@@ -3825,6 +3825,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   var DEF={tema:'claro',fondo:'ninguno',mapa:'calles',verMapa:true,avisosCriticos:true,recordatorios:false,compartirUbic:true,altaPrecision:true,tipoIa:'completa',usuario:{nombre:'',cargo:'',correo:'',empresa:'',telefono:''}};
   function ajustesPorDefecto(){ return JSON.parse(JSON.stringify(DEF)); }
   var ajustes=ajustesPorDefecto();
+  try{ var temaEquipo=localStorage.getItem('vigia-tema');
+    if(temaEquipo==='oscuro'||temaEquipo==='claro') ajustes.tema=temaEquipo; }catch(e){}
   function guardarAjustes(){
     if(!usuarioEstado) return;
     try{ localStorage.setItem(claveAjustes, JSON.stringify(ajustes)); }
@@ -3841,6 +3843,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     document.body.dataset.fondo=fondo;
     document.body.classList.toggle('fondo-ejecutivo', fondo!=='ninguno' && ajustes.tema==='oscuro');
     document.documentElement.style.colorScheme = ajustes.tema==='oscuro' ? 'dark' : 'light';
+    try{ localStorage.setItem('vigia-tema', ajustes.tema); }catch(e){}
     document.getElementById('gps-sec').style.display = ajustes.verMapa ? '' : 'none';
     var btnIa=document.getElementById('gps-ia-btn');
     if(btnIa) btnIa.style.display=(ajustes.tipoIa==='apagada')?'none':'';
@@ -4085,47 +4088,79 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var msg=document.getElementById('gps-msg');
     if(!ajustes.compartirUbic){ msg.textContent='El uso de tu ubicación está desactivado en Ajustes, sección Mapa y ubicación.'; return; }
     if(!navigator.geolocation){ msg.textContent='Este navegador no permite obtener la ubicación.'; return; }
-    if(!map){ return; }
-    msg.textContent='Buscando tu ubicación...';
-    /* Seguimiento en vivo: antes era una sola lectura y en el movil
-       el punto se quedaba fijo aunque te movieras. Ahora el marcador
-       y las coordenadas se actualizan con cada lectura del GPS. */
-    if(window.__vigiaGpsWatch!=null){
-      navigator.geolocation.clearWatch(window.__vigiaGpsWatch);
-      window.__vigiaGpsWatch=null;
-    }
-    var primeraLectura=true;
-    var ultimaLecturaGps={epoch:0,lat:null,lng:null};
-    window.__vigiaGpsWatch=navigator.geolocation.watchPosition(function(pos){
-      var ll=[pos.coords.latitude,pos.coords.longitude];
-      /* Buffer local: no repintar el mapa con cada lectura. Solo pasa
-         si pasaron 3 s o te moviste unos 5 m; nunca HTTP por lectura. */
-      var ahoraEpoch=Date.now();
-      if(!primeraLectura && ultimaLecturaGps.lat!==null){
-        var dLat=(ll[0]-ultimaLecturaGps.lat)*111320;
-        var dLng=(ll[1]-ultimaLecturaGps.lng)*111320*Math.cos(ll[0]*Math.PI/180);
-        var movido=Math.sqrt(dLat*dLat+dLng*dLng);
-        if(ahoraEpoch-ultimaLecturaGps.epoch<3000 && movido<5) return;
-      }
-      ultimaLecturaGps={epoch:ahoraEpoch,lat:ll[0],lng:ll[1]};
+    if(!map){ initMap(); if(map) renderMap(); }
+    if(!map){ msg.textContent='El mapa todavía está cargando. Espera unos segundos y toca Mi ubicación otra vez.'; return; }
+    if(window.__vigiaGpsBuscando) return;
+    window.__vigiaGpsBuscando=true;
+    setTimeout(function(){ window.__vigiaGpsBuscando=false; },20000);
+    function terminar(){ window.__vigiaGpsBuscando=false; }
+    function pintarPunto(ll){
       if(miPos){ miPos.setLatLng(ll); }
       else { miPos=L.marker(ll,{icon:L.divIcon({className:'vigia-pin-wrap',html:'<span class="vigia-mi-ubicacion"><span class="vigia-pin-pulso"></span><span class="vigia-mi-punto"></span></span>',iconSize:[34,34],iconAnchor:[17,17]})}).addTo(map).bindTooltip('Tu ubicación'); }
-      if(primeraLectura){
-        primeraLectura=false;
-        if(map.flyTo) map.flyTo(ll,16,{duration:.7}); else map.setView(ll,16);
-      }
-      msg.textContent='Ubicación actual: '+ll[0].toFixed(5)+', '+ll[1].toFixed(5)+' (precisión de '+Math.round(pos.coords.accuracy)+' m)';
-    }, function(err){
-      if(err && err.code===1){
-        msg.textContent='Permiso de ubicación denegado. Actívalo para VIGIA en los ajustes del teléfono.';
-        if(window.__vigiaGpsWatch!=null){
-          navigator.geolocation.clearWatch(window.__vigiaGpsWatch);
-          window.__vigiaGpsWatch=null;
+    }
+    function centrar(posicion){
+      var ll=[posicion.lat,posicion.lng];
+      pintarPunto(ll);
+      /* Sin vuelo animado: desde el zoom del pais el flyTo con la capa
+         vectorial frizaba el movil. Directo a tu punto, zoom 16. */
+      if(map.invalidateSize) map.invalidateSize();
+      map.setView(ll,Math.max(map.getZoom()||16,16),{animate:false});
+      msg.textContent='Ubicación actual: '+ll[0].toFixed(5)+', '+ll[1].toFixed(5)+
+        (posicion.acc?' (precisión de '+Math.round(posicion.acc)+' m)':'');
+    }
+    function guardar(pos){
+      var posicion={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy};
+      window.__vigiaMiPosicion=posicion;
+      return posicion;
+    }
+    function seguimiento(){
+      if(window.__vigiaGpsWatch!=null) return;
+      var ultimoMsg=window.__vigiaMiPosicion||null;
+      window.__vigiaGpsWatch=navigator.geolocation.watchPosition(function(pos){
+        var posicion=guardar(pos);
+        pintarPunto([posicion.lat,posicion.lng]);
+        /* El mensaje solo se reescribe si te moviste de verdad: antes
+           cada lectura disparaba clima y repintados y frizaba. */
+        if(!ultimoMsg || Math.abs(posicion.lat-ultimoMsg.lat)>0.00025 ||
+           Math.abs(posicion.lng-ultimoMsg.lng)>0.00025){
+          ultimoMsg=posicion;
+          msg.textContent='Ubicación actual: '+posicion.lat.toFixed(5)+', '+posicion.lng.toFixed(5)+
+            ' (precisión de '+Math.round(posicion.acc)+' m)';
         }
-      }else if(primeraLectura){
-        msg.textContent='Buscando tu ubicación... activa el GPS del teléfono si tarda.';
-      }
-    }, {enableHighAccuracy:!!ajustes.altaPrecision, timeout:15000, maximumAge:0});
+      },function(err){
+        if(err && err.code===1){
+          msg.textContent='Permiso de ubicación denegado. Actívalo para VIGIA en los ajustes del teléfono.';
+          if(window.__vigiaGpsWatch!=null){
+            navigator.geolocation.clearWatch(window.__vigiaGpsWatch);
+            window.__vigiaGpsWatch=null;
+          }
+        }
+      },{enableHighAccuracy:!!ajustes.altaPrecision,timeout:30000,maximumAge:5000});
+    }
+    /* Si ya hay un punto conocido, te lleva ahi al instante mientras
+       llega la lectura fresca. */
+    if(window.__vigiaMiPosicion) centrar(window.__vigiaMiPosicion);
+    else msg.textContent='Buscando tu ubicación...';
+    function pedir(reintento){
+      navigator.geolocation.getCurrentPosition(function(pos){
+        centrar(guardar(pos));
+        seguimiento();
+        terminar();
+      },function(err){
+        if(err && err.code===1){
+          msg.textContent='Permiso de ubicación denegado. Actívalo para VIGIA en los ajustes del teléfono.';
+          terminar(); return;
+        }
+        if(!reintento){ pedir(true); return; }
+        if(!window.__vigiaMiPosicion){
+          msg.textContent='No se pudo obtener tu ubicación. Activa el GPS del teléfono y toca Mi ubicación otra vez.';
+        }
+        terminar();
+      },reintento
+        ? {enableHighAccuracy:false,timeout:8000,maximumAge:120000}
+        : {enableHighAccuracy:!!ajustes.altaPrecision,timeout:10000,maximumAge:60000});
+    }
+    pedir(false);
   }
 
   document.addEventListener('click', function(e){
@@ -4144,8 +4179,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   initMap();
   renderMap();
   aplicarAjustes();
-  var rz=null;
+  var rz=null, anchoPrevio=window.innerWidth;
   window.addEventListener('resize', function(){
+    if(window.innerWidth===anchoPrevio) return;
+    anchoPrevio=window.innerWidth;
     clearTimeout(rz);
     rz=setTimeout(function(){ if(map) map.invalidateSize(); }, 150);
   });
@@ -4864,7 +4901,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       modal.id='m-informe-diario';
       modal.setAttribute('role','dialog');
       modal.setAttribute('aria-modal','true');
-      modal.innerHTML='<div class="mbox" style="max-width:560px;width:calc(100vw - 32px);max-height:82dvh;overflow:auto;padding:16px">'+
+      modal.innerHTML='<div class="mbox" style="max-width:560px;width:calc(100vw - 32px);max-height:82svh;overflow:auto;padding:16px">'+
         '<div class="mhead"><div><h3>Informe diario</h3></div>'+
         '<button type="button" class="close" data-informe-diario="cerrar">Cerrar</button></div>'+
         '<div id="informe-diario-vista" style="font-size:12.5px;line-height:1.45"></div>'+
@@ -7580,7 +7617,209 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       "Cuenta y datos": "Account and data",
       "Cuenta, sesión, ubicación y datos": "Account, session, location and data",
       "Versión, novedades y actualización": "Version, what's new and update",
-      "Pantalla encendida": "Screen on"
+      "Pantalla encendida": "Screen on",
+      "Proyectos Activos": "Active Projects",
+      "Sin obras nuevas este mes": "No new projects this month",
+      "Avance Promedio": "Average Progress",
+      "Entradas Bitácora": "Log Entries",
+      "Sin pendientes de revisión": "No pending reviews",
+      "No Conformidades": "Nonconformities",
+      "Sin críticas": "No critical issues",
+      "Fecha de entrega": "Delivery date",
+      "Penalidad": "Penalty",
+      "Sin penalidad": "No penalty",
+      "Monto por día de atraso": "Amount per day of delay",
+      "% del monto por día": "% of amount per day",
+      "Valor de la penalidad": "Penalty value",
+      "Área segura y cierres de calle": "Safe area and street closures",
+      "Control de material": "Material control",
+      "Gastos por empleados": "Employee expenses",
+      "Entradas, salidas y consumo por obra": "Ins, outs and consumption per project",
+      "Salario, dieta y transporte por empleado": "Salary, per diem and transport per employee",
+      "Sin nombre todavía": "No name yet",
+      "Toca Mis datos para completar tu perfil": "Tap My details to complete your profile",
+      "Mis datos": "My details",
+      "Foto de perfil": "Profile photo",
+      "La que tú elijas poner": "The one you choose",
+      "Agregar foto": "Add photo",
+      "Quitar": "Remove",
+      "IA de VIGIA": "VIGIA AI",
+      "Tipo de IA": "AI type",
+      "Cómo quieres que funcione la IA en el GPS y demás funciones": "How you want the AI to work in GPS and other features",
+      "Completa: GPS, zonas, clima y obras": "Full: GPS, zones, weather and projects",
+      "Zonas y seguridad del GPS": "GPS zones and safety",
+      "Clima y consejos de obra": "Weather and site advice",
+      "Los avisos se muestran dentro de la app al abrirla.": "Alerts are shown inside the app when you open it.",
+      "Cerrar sesión": "Log out",
+      "Planes y pagos": "Plans and payments",
+      "Tu versión: Básica gratis": "Your version: Free Basic",
+      "Pagar planes": "Pay for plans",
+      "Cargando precios…": "Loading prices…",
+      "Consultando la configuración de cobro": "Checking billing settings",
+      "Pago seguro": "Secure payment",
+      "Elige tarjeta o PayPal. Sin cuentas bancarias a la vista.": "Choose card or PayPal. No bank accounts in sight.",
+      "🔒 Seguro": "🔒 Secure",
+      "Plan Avanzado": "Advanced Plan",
+      "Tarjeta": "Card",
+      "Nombre en la tarjeta": "Name on card",
+      "Número de tarjeta": "Card number",
+      "Vence": "Expires",
+      "Pagar": "Pay",
+      "Cargando pasarela de tarjeta…": "Loading card gateway…",
+      "Tu tarjeta no se guarda en VIGIA.": "Your card is not stored in VIGIA.",
+      "Cargando PayPal…": "Loading PayPal…",
+      "Tus días con funciones extras terminaron": "Your extra-feature days have ended",
+      "Ver Plan Avanzado y pagar": "See Advanced Plan and pay",
+      "Seguir en Básica gratis": "Stay on Free Basic",
+      "Este método no se pudo cargar. Revisa tu conexión.": "This method could not load. Check your connection.",
+      "CÓDIGO": "CODE",
+      "ZONA": "ZONE",
+      "AVANCE": "PROGRESS",
+      "ACCIONES": "ACTIONS",
+      "Editar": "Edit",
+      "Archivar": "Archive",
+      "Abrir obra": "Open project",
+      "Sin obras todavía. Agrega la primera.": "No projects yet. Add the first one.",
+      "Todos": "All",
+      "General": "General",
+      "Aún no hay actividad en esta obra.": "No activity on this project yet.",
+      "Sin registros.": "No records.",
+      "bajo mínimo": "below minimum",
+      "Total gastos por empleados": "Total employee expenses",
+      "Sin obras.": "No projects.",
+      "Sin obras": "No projects",
+      "- Sin lugar -": "- No place -",
+      "Sin lugares. Agrega el primero.": "No places. Add the first one.",
+      "Sin vencimientos registrados": "No deadlines recorded",
+      "Sin vencimientos registrados.": "No deadlines recorded.",
+      "Fechas de cada obra y permisos, seguros e inspecciones por vencer.": "Dates for each project and permits, insurance and inspections coming due.",
+      "INICIO": "START",
+      "ENTREGA": "DELIVERY",
+      "VENCIMIENTOS": "DEADLINES",
+      "Inicio": "Start",
+      "Entrega": "Delivery",
+      "Guardar fechas": "Save dates",
+      "Agregar vencimiento": "Add deadline",
+      "Penalidad y entrega": "Penalty and delivery",
+      "Penalidad pactada": "Agreed penalty",
+      "Tope": "Cap",
+      "Penalidad acumulada hoy": "Penalty accrued today",
+      "Valor": "Value",
+      "Obras registradas:": "Registered projects:",
+      "Informe diario de obras": "Daily project report",
+      "Informe diario": "Daily report",
+      "Imprimir / PDF": "Print / PDF",
+      "Todavía no hay ninguna entrada de bitácora de hoy.": "No log entries today yet.",
+      "Vencimientos próximos o vencidos": "Upcoming or overdue deadlines",
+      "Tipo de registro": "Record type",
+      "Aprobación": "Approval",
+      "Resolución": "Resolution",
+      "Corrección": "Correction",
+      "Descripción": "Description",
+      "Guardar registro": "Save record",
+      "Sin plantilla": "No template",
+      "Registrar mi ubicación": "Record my location",
+      "Subir foto a una obra": "Upload a photo to a project",
+      "Ver obras": "View projects",
+      "Ubicación exacta": "Exact location",
+      "Sí": "Yes",
+      "Responsable de la corrección": "Person responsible for the correction",
+      "Plazo de corrección": "Correction deadline",
+      "Cerrar incidencia": "Close incident",
+      "Ver foto": "View photo",
+      "Sin incidencias registradas en esta obra.": "No incidents recorded on this project.",
+      "Fecha": "Date",
+      "Sin asistencia registrada para esta fecha.": "No attendance recorded for this date.",
+      "Presupuesto por partida": "Budget by item",
+      "Nombre de la partida": "Item name",
+      "Agregar partida": "Add item",
+      "Personas previstas en la obra": "People planned on site",
+      "Nota sobre el personal": "Note about staff",
+      "Personal de la obra": "Site staff",
+      "Todas las plantas": "All floors",
+      "Sin elementos en esta planta.": "No elements on this floor.",
+      "Ensayos de calidad": "Quality tests",
+      "Tipo de ensayo": "Test type",
+      "Fecha del ensayo": "Test date",
+      "Fecha de vaciado": "Pour date",
+      "Edad de rotura": "Break age",
+      "Automática": "Automatic",
+      "7 días": "7 days",
+      "14 días": "14 days",
+      "28 días": "28 days",
+      "Sin ensayos registrados en esta obra.": "No tests recorded on this project.",
+      "Sin resultados.": "No results.",
+      "Buscar dirección": "Search address",
+      "Buscar en el mapa": "Search on the map",
+      "Hectáreas": "Hectares",
+      "Clásica": "Classic",
+      "30 días": "30 days",
+      "Mostrar avance de cada obra": "Show progress of each project",
+      "Mostrar evidencias del día": "Show today's evidence",
+      "Mostrar almacén bajo mínimo": "Show warehouse below minimum",
+      "Mostrar vencimientos de 30 días": "Show 30-day deadlines",
+      "Agregar plantilla": "Add template",
+      "Nuevo tipo": "New type",
+      "Por ejemplo: Licencia ambiental": "For example: Environmental license",
+      "Agregar tipo": "Add type",
+      "Versión de VIGIA": "VIGIA version",
+      "Relación de datos": "Data relation",
+      "Buscar": "Search",
+      "Punto señalado": "Marked point",
+      "Usar este punto en la obra": "Use this point in the project",
+      "Crear obra aquí": "Create project here",
+      "Guardar en obra seleccionada": "Save to selected project",
+      "¿Cómo está esta zona?": "How is this zone?",
+      "Obras cerca": "Projects nearby",
+      "¿Dónde estoy?": "Where am I?",
+      "Actualizar análisis": "Update analysis",
+      "CLIMA ATMOSFÉRICO": "ATMOSPHERIC WEATHER",
+      "ANÁLISIS Y PREDICCIONES": "ANALYSIS AND PREDICTIONS",
+      "Próximas horas": "Next hours",
+      "Pronóstico de 5 días": "5-day forecast",
+      "Guardar punto": "Save point",
+      "Ingeniería en Control": "Engineering in Control",
+      "Iniciar Sesión": "Log In",
+      "o continúa con": "or continue with",
+      "Por favor espere": "Please wait",
+      "¿Olvidó su Contraseña?": "Forgot your password?",
+      "Configuración de acceso": "Access settings",
+      "Guardar conexión": "Save connection",
+      "Críticas": "Critical",
+      "Guardar firma": "Save signature",
+      "Enlace para el cliente": "Client link",
+      "Tu link automático de cliente": "Your automatic client link",
+      "Esta obra": "This project",
+      "Todas mis obras": "All my projects",
+      "90 días": "90 days",
+      "Link de mi cliente": "My client link",
+      "Generar uno nuevo": "Generate a new one",
+      "Todavía no hay enlaces para esta obra.": "No links for this project yet.",
+      "Roturas de concreto por hacer": "Concrete breaks to do",
+      "Atrás": "Back",
+      "Cerrar guía": "Close guide",
+      "Avisos de tus obras y anuncios de VIGIA.": "Alerts from your projects and VIGIA announcements.",
+      "Sin notificaciones nuevas": "No new notifications",
+      "Cuando haya vencimientos, obras críticas o anuncios, aparecerán aquí.": "When there are deadlines, critical projects or announcements, they will appear here.",
+      "Guardar": "Save",
+      "Eliminar": "Delete",
+      "Actualizar": "Update",
+      "Descargar": "Download",
+      "Compartir": "Share",
+      "Cliente": "Client",
+      "Clientes": "Clients",
+      "Personal": "Staff",
+      "Equipos": "Equipment",
+      "Inventario": "Inventory",
+      "Documentos": "Documents",
+      "Reportes": "Reports",
+      "Clima": "Weather",
+      "Notificaciones": "Notifications",
+      "Correo electrónico": "Email",
+      "Contraseña": "Password",
+      "Crear cuenta": "Create account",
+      "¿No tienes cuenta?": "Don't have an account?",
+      "Ya tengo cuenta": "I already have an account"
     }
   };
 
@@ -7594,68 +7833,107 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   var idioma='es';
   var IGNORAR={SCRIPT:1, STYLE:1, NOSCRIPT:1, TEXTAREA:1};
+  /* Claves ordenadas una sola vez: antes se ordenaban por cada texto
+     y el observador se llamaba a si mismo cada 250 ms, lo que hacia
+     saltar y congelar la app en el celular con el ingles puesto. */
+  var CLAVES=Object.keys(TEXTOS.en).filter(function(k){ return k.length>=4; })
+    .sort(function(a,b){ return b.length-a.length; });
+  var aplicando=false;
 
   function traducirTexto(original){
     if(idioma==='es') return original;
     var tabla=TEXTOS[idioma];
     var base=original.trim();
+    if(!base) return original;
     if(ORIGEN[base]) base=ORIGEN[base];
     if(tabla[base]) return original.replace(original.trim(), tabla[base]);
-    var claves=Object.keys(tabla).filter(function(k){ return k.length>=4; })
-      .sort(function(a,b){ return b.length-a.length; });
     var resultado=original;
-    claves.forEach(function(k){
+    for(var i=0;i<CLAVES.length;i++){
+      var k=CLAVES[i];
       if(resultado.indexOf(k)!==-1) resultado=resultado.split(k).join(tabla[k]);
-    });
+    }
     return resultado;
   }
 
-  function recorrer(){
-    var recorredor=document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-    var nodos=[], n;
-    while((n=recorredor.nextNode())){
-      if(n.parentNode && IGNORAR[n.parentNode.nodeName]) continue;
-      if(!n.textContent.trim()) continue;
-      nodos.push(n);
+  function traducirNodo(nodo){
+    if(nodo.parentNode && IGNORAR[nodo.parentNode.nodeName]) return;
+    if(!nodo.textContent.trim()) return;
+    if(nodo.__vigiaUltimo===undefined || nodo.textContent!==nodo.__vigiaUltimo){
+      nodo.__vigiaEs=nodo.textContent;
+      var limpio=nodo.__vigiaEs.trim();
+      if(ORIGEN[limpio]) nodo.__vigiaEs=nodo.__vigiaEs.replace(limpio, ORIGEN[limpio]);
     }
-    return nodos;
+    var destino=traducirTexto(nodo.__vigiaEs);
+    if(nodo.textContent!==destino) nodo.textContent=destino;
+    nodo.__vigiaUltimo=nodo.textContent;
   }
 
-  function aplicar(){
-    recorrer().forEach(function(nodo){
-      /* Si el texto cambio fuera del traductor, ese nuevo texto pasa a ser el original. */
-      if(nodo.__vigiaUltimo===undefined || nodo.textContent!==nodo.__vigiaUltimo){
-        nodo.__vigiaEs=nodo.textContent;
-        if(ORIGEN[nodo.__vigiaEs.trim()]) nodo.__vigiaEs=nodo.__vigiaEs.replace(nodo.__vigiaEs.trim(), ORIGEN[nodo.__vigiaEs.trim()]);
-      }
-      var destino=traducirTexto(nodo.__vigiaEs);
-      if(nodo.textContent!==destino){
-        nodo.textContent=destino;
-      }
-      nodo.__vigiaUltimo=nodo.textContent;
+  function traducirAtributos(raiz){
+    var lista=[];
+    if(raiz.nodeType===1){
+      if(raiz.hasAttribute && (raiz.hasAttribute('placeholder')||raiz.hasAttribute('title')||raiz.hasAttribute('aria-label'))) lista.push(raiz);
+      if(raiz.querySelectorAll) lista=lista.concat(Array.prototype.slice.call(
+        raiz.querySelectorAll('[placeholder],[title],[aria-label]')));
+    }
+    lista.forEach(function(el){
+      el.__vigiaEsAttr=el.__vigiaEsAttr||{};
+      ['placeholder','title','aria-label'].forEach(function(attr){
+        if(!el.hasAttribute(attr)) return;
+        if(el.__vigiaEsAttr[attr]===undefined) el.__vigiaEsAttr[attr]=el.getAttribute(attr);
+        var destino=traducirTexto(el.__vigiaEsAttr[attr]);
+        if(el.getAttribute(attr)!==destino) el.setAttribute(attr, destino);
+      });
     });
-    document.querySelectorAll('[placeholder]').forEach(function(el){
-      if(el.__vigiaEsPh===undefined) el.__vigiaEsPh=el.getAttribute('placeholder');
-      var destino=idioma==='es' ? el.__vigiaEsPh : (TEXTOS[idioma][String(el.__vigiaEsPh).trim()] || el.__vigiaEsPh);
-      if(el.getAttribute('placeholder')!==destino) el.setAttribute('placeholder', destino);
-    });
+  }
+
+  function aplicar(raiz){
+    if(aplicando) return;
+    raiz=raiz||document.body;
+    if(!raiz) return;
+    aplicando=true;
+    try{
+      if(raiz.nodeType===3){ traducirNodo(raiz); return; }
+      var recorredor=document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+      var nodos=[], n;
+      while((n=recorredor.nextNode())) nodos.push(n);
+      nodos.forEach(traducirNodo);
+      traducirAtributos(raiz);
+    }finally{ aplicando=false; }
   }
 
   function fijarIdioma(valor){
     idioma=TEXTOS[valor] ? valor : 'es';
     document.documentElement.setAttribute('lang', idioma==='en' ? 'en-US' : 'es');
-    aplicar();
+    try{ localStorage.setItem('vigia-idioma', idioma); }catch(e){}
+    aplicar(document.body);
   }
 
-  var temporizadorIdioma=null;
-  var observador=new MutationObserver(function(){
-    if(idioma==='es') return;
+  /* Solo nodos nuevos, sin characterData: traducir ya no dispara
+     otra traduccion completa ni repinta la pantalla entera. */
+  var pendientes=[], temporizadorIdioma=null;
+  var observador=new MutationObserver(function(registros){
+    if(idioma==='es' || aplicando) return;
+    registros.forEach(function(r){
+      Array.prototype.forEach.call(r.addedNodes, function(nodo){
+        if(nodo.nodeType===1 || nodo.nodeType===3) pendientes.push(nodo);
+      });
+    });
+    if(!pendientes.length) return;
     clearTimeout(temporizadorIdioma);
-    temporizadorIdioma=setTimeout(aplicar,250);
+    temporizadorIdioma=setTimeout(function(){
+      var raices=pendientes; pendientes=[];
+      raices.forEach(function(raiz){
+        if(raiz.isConnected) aplicar(raiz);
+      });
+    },120);
   });
-  observador.observe(document.body, {childList:true, subtree:true, characterData:true});
+  observador.observe(document.body, {childList:true, subtree:true});
 
-  window.VIGIA_IDIOMAS={ fijar:fijarIdioma, actual:function(){ return idioma; }, disponibles:[['es','Español'],['en','English (US)']] };
+  window.VIGIA_IDIOMAS={ fijar:fijarIdioma, actual:function(){ return idioma; },
+    disponibles:[['es','Español'],['en','English (US)']] };
+  try{
+    if(localStorage.getItem('vigia-idioma')==='en') fijarIdioma('en');
+  }catch(e){}
 })();
 </script>
 <script>
@@ -7688,8 +7966,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return usuarioPrefs ? CLAVE_AJUSTES+':'+encodeURIComponent(usuarioPrefs) : null;
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
-  var VERSION_APP='3.1.5.8.0V';
-  var NOTA_VERSION='Version 3.1.5.8.0V: el login tapa la pantalla completa en el movil y ya no se ve el mapa abajo. Quitado el boton de instalar fuera y dentro de la app. Los anuncios ya no salen grandes en el tablero: llegan a la campana de notificaciones.';
+  var VERSION_APP='3.11.59UI';
+  var NOTA_VERSION='Version 3.11.59UI: el ingles funciona en la app, en el portal del cliente (selector ES/EN) y en el admin. Corregido el salto de la app en el celular al hacer scroll.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
     idioma:'es', hora:'24', letra:'sora', tamano:'normal', altoContraste:false, brillo:100, mantenerPantalla:false,
@@ -7707,12 +7985,18 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function leer(){
     var p=JSON.parse(JSON.stringify(DEFECTO));
     var k=clavePrefs();
-    if(!k) return p;
+    if(!k){
+      try{ if(localStorage.getItem('vigia-idioma')==='en') p.idioma='en'; }catch(e){}
+      return p;
+    }
     try{
       var r=localStorage.getItem(k);
       if(r){
         var guardadas=JSON.parse(r);
         p=Object.assign(p, guardadas);
+        if(!guardadas.idioma){
+          try{ if(localStorage.getItem('vigia-idioma')==='en') p.idioma='en'; }catch(e){}
+        }
         p.informe=Object.assign({}, DEFECTO.informe, guardadas.informe||{});
         if(!Array.isArray(p.plantillas)) p.plantillas=[];
         if(!Array.isArray(p.tiposVencimiento)) p.tiposVencimiento=[];
@@ -8147,15 +8431,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function cambiar(){
     tomarDeFormulario();
-    if(guardar()){
-      aplicarVisual();
-      if(window.VIGIA_IDIOMAS) VIGIA_IDIOMAS.fijar(P.idioma);
-      sincronizarPlantillas();
-      sincronizarTipos();
-      refrescarVistas();
-      V.mostrarEstado('Preferencias guardadas a las '+new Date().toTimeString().slice(0,5)+'.');
-      revisarAvisos();
-    }
+    var guardado=guardar();
+    aplicarVisual();
+    if(window.VIGIA_IDIOMAS) VIGIA_IDIOMAS.fijar(P.idioma);
+    sincronizarPlantillas();
+    sincronizarTipos();
+    refrescarVistas();
+    if(guardado) V.mostrarEstado('Preferencias guardadas a las '+new Date().toTimeString().slice(0,5)+'.');
+    revisarAvisos();
   }
   document.addEventListener('input', function(e){
     if(!e.target || e.target.id!=='pf-brillo') return;
@@ -8685,7 +8968,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function cabecerasEstado(version){
     var h={'X-Vigia-Version':String(version),
-      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.1.5.8.0V')};
+      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.11.59UI')};
     try{
       var base=(sessionStorage.getItem('vigia-base-usuario')===usuarioActivo())
         ? sessionStorage.getItem('vigia-base-version') : null;
@@ -10484,7 +10767,7 @@ body.dark .leaflet-control-attribution{background:rgba(15,23,42,.88)!important;c
 body.dark .gps-flotante{background:rgba(30,41,59,.97);border-color:#334155}
 body.dark .gps-flotante b{color:#e5e7eb}
 body.dark .gps-herramientas button{background:rgba(30,41,59,.97);border-color:#334155;color:#e5e7eb}
-.gps-ampliado #gps-map{height:72dvh!important;max-height:none!important}
+.gps-ampliado #gps-map{height:72svh!important;max-height:none!important}
 @media(max-width:560px){
   .gps-flotante{left:8px;right:8px;bottom:8px}
   .gps-flotante .acciones .btn{font-size:10.5px;min-height:34px;padding:5px 3px}
@@ -10744,7 +11027,7 @@ body.vigia-login-abierto{overflow:hidden}
 @media(max-width:640px){
   #vigia-login{padding:20px;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   .vl-panel,.vl-panel *{box-sizing:border-box}
-  .vl-panel{width:min(320px,100%);height:auto;max-height:calc(100dvh - 40px);border-radius:20px;
+  .vl-panel{width:min(320px,100%);height:auto;max-height:calc(100svh - 40px);border-radius:20px;
     padding:18px 20px 18px;margin:auto;box-shadow:0 14px 34px rgba(15,23,42,.20);
     overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
   .vl-panel button,.vl-panel input{touch-action:manipulation}
@@ -10778,7 +11061,7 @@ body.vigia-login-abierto{overflow:hidden}
 }
 @media(max-width:640px) and (max-height:700px){
   #vigia-login{padding:14px 20px}
-  .vl-panel{max-height:calc(100dvh - 28px);padding:12px 18px 14px}
+  .vl-panel{max-height:calc(100svh - 28px);padding:12px 18px 14px}
   .vl-logo{width:66px;height:47px}
   .vl-marca{font-size:26px}
   .vl-sub{font-size:11.5px;margin-top:3px}
@@ -10790,7 +11073,7 @@ body.vigia-login-abierto{overflow:hidden}
 /* Solo inicio de sesion: mismo tamano pequeno y coherente en iPhone,
    tablet y laptop. No toca ninguna pantalla interior de la app. */
 #vigia-login{padding:16px;box-sizing:border-box}
-#vigia-login .vl-panel{box-sizing:border-box;overflow-x:hidden;width:min(336px,100%);max-height:calc(100dvh - 32px);
+#vigia-login .vl-panel{box-sizing:border-box;overflow-x:hidden;width:min(336px,100%);max-height:calc(100svh - 32px);
   padding:18px 20px 16px;border-radius:22px;margin:auto}
 #vigia-login .vl-logo{width:62px;height:44px}
 #vigia-login .vl-marca{font-size:25px}
@@ -10820,7 +11103,7 @@ body.vigia-login-abierto{overflow:hidden}
 #vigia-login .vl-oauth svg{width:19px;height:19px;flex:0 0 auto}
 @media(max-width:430px){
   #vigia-login{padding:14px}
-  #vigia-login .vl-panel{width:min(318px,100%);max-height:calc(100dvh - 28px);padding:16px 18px 14px}
+  #vigia-login .vl-panel{width:min(318px,100%);max-height:calc(100svh - 28px);padding:16px 18px 14px}
 }
 </style>
 <script>
@@ -11945,13 +12228,13 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 button,a{touch-action:manipulation}
 /* 2. Ventanas: solo se mueve el panel abierto, no la pagina de atras. */
 html.modal-open,body.modal-open{overflow:hidden;overscroll-behavior:none}
-.modal{height:100dvh;overscroll-behavior:contain}
-.modal .mbox{max-height:calc(100dvh - 32px);overflow-y:auto;overflow-x:hidden;
+.modal{height:100svh;overscroll-behavior:contain}
+.modal .mbox{max-height:calc(100svh - 32px);overflow-y:auto;overflow-x:hidden;
   overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   scrollbar-gutter:stable;touch-action:pan-y;scroll-behavior:auto}
 @media(max-width:640px){
   .modal{padding:10px}
-  .modal .mbox{max-height:calc(100dvh - 20px)}
+  .modal .mbox{max-height:calc(100svh - 20px)}
 }
 /* 3. Listas internas: mismo gesto, sin encadenar al fondo. */
 .glist,.lug-list,.hist-lista,.ax-lista,.gps-ia-msgs,.busq-resultados,.tw{
@@ -12757,7 +13040,7 @@ body.dark .btn-texto:hover{background:#172554}
    ni salir a otro bloque. Grupos por funcion, filas y letras
    pequenas, claro y oscuro. Sin wallpaper en Ajustes. */
 #m-ajustes .mbox{box-sizing:border-box;width:min(372px,100%);
-  max-width:372px!important;max-height:calc(100dvh - 28px);
+  max-width:372px!important;max-height:calc(100svh - 28px);
   padding:16px 14px 14px;border-radius:24px;overflow-x:hidden;
   background:#eef1f6;color:#111827}
 #m-ajustes .mhead{margin-bottom:12px}
@@ -13067,7 +13350,10 @@ body.dark .vencimientos-btn{color:#f1f5f9}
     if(!item) return;
     if(!item.classList.contains('abierto')) alternar(item,sec);
     setTimeout(function(){
-      item.scrollIntoView({block:'start'});
+      var caja=item.closest('.mbox');
+      if(!caja) return;
+      var ri=item.getBoundingClientRect(), rc=caja.getBoundingClientRect();
+      if(ri.top<rc.top+4 || ri.top>rc.bottom-60) item.scrollIntoView({block:'start'});
     },320);
   }
   function mostrarLista(){
@@ -13618,7 +13904,8 @@ body.dark .guia-ia-barra{background:#22314d}
       });
   }
   aplicarIconos();
-  document.addEventListener('click',function(){
+  document.addEventListener('click',function(e){
+    if(!e.target.closest || !e.target.closest('#m-ajustes,[data-act="acciones"],[data-act="pdf"],[data-act="lugares"],[data-act="geo"]')) return;
     setTimeout(aplicarIconos,60);
   });
   document.addEventListener('vigia-usuario',function(){
@@ -14005,7 +14292,7 @@ body .pill,body .badge,body .btn.blue,body .btn.red{color:#fff}
  #guia-ia-btn .ico-funcion{width:18px;height:18px;flex-basis:18px}
  .head .sync-pill{font-size:13px}
 }
-#vigia-notificaciones{position:fixed;z-index:1300;top:138px;right:14px;left:auto;width:min(380px,calc(100vw - 28px));max-height:min(70dvh,560px);overflow:auto;background:var(--vigia-superficie);color:var(--vigia-texto);border:1px solid rgba(100,116,139,.35);border-radius:18px;box-shadow:0 18px 44px rgba(2,6,23,.28);padding:14px}
+#vigia-notificaciones{position:fixed;z-index:1300;top:138px;right:14px;left:auto;width:min(380px,calc(100vw - 28px));max-height:min(70svh,560px);overflow:auto;background:var(--vigia-superficie);color:var(--vigia-texto);border:1px solid rgba(100,116,139,.35);border-radius:18px;box-shadow:0 18px 44px rgba(2,6,23,.28);padding:14px}
 #vigia-notificaciones[hidden]{display:none}
 #vigia-notificaciones h3{margin:0 34px 4px 0;font-size:17px;color:var(--vigia-texto)}
 #vigia-notificaciones .noti-sub{margin:0 0 10px;color:var(--vigia-suave);font-size:12.5px}
@@ -14030,10 +14317,10 @@ body .card .name{font-size:calc(15px*var(--vigia-letra))}
 @media(max-width:700px){
  .gps-body{grid-template-columns:minmax(0,1fr)!important;max-width:100%!important}
  .gps .gmap,#gps-map{height:238px!important;min-height:238px!important;max-height:252px!important;aspect-ratio:auto!important;border-radius:16px}
- .gps-ampliado #gps-map{height:58dvh!important;min-height:320px!important;max-height:58dvh!important}
+ .gps-ampliado #gps-map{height:58svh!important;min-height:320px!important;max-height:58svh!important}
  .gps .glist{height:auto!important;min-height:0!important;max-height:168px!important}
  .resumen-grid{gap:9px}.resumen-card{padding:11px}
- .mbox{max-height:calc(100dvh - 18px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ .mbox{max-height:calc(100svh - 18px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
  .sec{padding:10px 11px;margin-bottom:8px;border-radius:15px}
  .fotos-grid img,.galeria img,.foto-mini{max-height:150px;object-fit:cover}
 }
@@ -14121,12 +14408,38 @@ body .card .name{font-size:calc(15px*var(--vigia-letra))}
      panel.dataset.total=String(items.length);
      num.hidden=items.length<=vistos;num.textContent=String(Math.min(99,items.length));
    }
-   function cargarAnuncios(){
-     if(location.protocol==='file:'){pintar();return}
-     fetch('/api/anuncios',{headers:{Accept:'application/json'}}).then(function(r){return r.ok?r.json():null}).then(function(j){
-       anuncios=j&&Array.isArray(j.anuncios)?j.anuncios:[];pintar();
-     }).catch(function(){pintar()});
-   }
+    function pintarBannerAnuncio(){
+      var caja=document.getElementById('vigia-anuncio');
+      if(!caja) return;
+      var vistos=[];
+      try{ vistos=JSON.parse(localStorage.getItem('vigia-anuncios-vistos')||'[]'); }catch(e){}
+      var a=anuncios.filter(function(x){
+        return vistos.indexOf(String(x.id)+'|'+String(x.actualizadoEn||''))===-1;
+      })[0];
+      if(!a){ caja.hidden=true; caja.innerHTML=''; return; }
+      var esc=function(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
+      caja.innerHTML='<div class="vigia-anuncio-caja">'
+        +(a.imagen?'<img src="'+esc(a.imagen)+'" alt="">':'')
+        +'<div class="vigia-anuncio-txt"><small>Aviso de VIGIA</small><b>'+esc(a.titulo)+'</b>'
+        +(a.texto?'<p>'+esc(a.texto)+'</p>':'')+'</div>'
+        +(a.enlace?'<a class="btn" href="'+esc(a.enlace)+'" target="_blank" rel="noopener">'
+          +esc(a.boton||'Ver mas')+'</a>':'')
+        +'<button type="button" class="vigia-anuncio-cerrar" aria-label="Cerrar aviso">\u00d7</button></div>';
+      caja.hidden=false;
+      caja.querySelector('.vigia-anuncio-cerrar').addEventListener('click',function(){
+        vistos.push(String(a.id)+'|'+String(a.actualizadoEn||''));
+        try{ localStorage.setItem('vigia-anuncios-vistos',JSON.stringify(vistos.slice(-50))); }catch(e){}
+        pintarBannerAnuncio();
+      });
+    }
+    function cargarAnuncios(){
+      if(location.protocol==='file:'){pintar();return}
+      fetch('/api/anuncios',{headers:{Accept:'application/json'}}).then(function(r){return r.ok?r.json():null}).then(function(j){
+        anuncios=j&&Array.isArray(j.anuncios)?j.anuncios:[];
+        pintar(); pintarBannerAnuncio();
+      }).catch(function(){pintar()});
+    }
    btn.addEventListener('click',function(e){
      e.stopPropagation();panel.hidden=!panel.hidden;
      if(!panel.hidden){
@@ -14997,7 +15310,7 @@ body:not(.dark):not(.alto-contraste) .vi-estado.error{
 body.dark:not(.alto-contraste) .vi-estado.error{
   background:#2b1a1a!important;color:#fca5a5!important;border-color:#7f1d1d!important}
 
-/* 3.1.5.8.0V: menu Agregar como Ajustes. Lista agrupada en tarjeta,
+/* 3.11.59UI: menu Agregar como Ajustes. Lista agrupada en tarjeta,
    separadores, icono a la izquierda y flecha; nada liso. */
 #m-acc .acc-list{display:flex;flex-direction:column;gap:0;margin-top:6px;
   background:#ffffff;border:1px solid #e0e0e0;border-radius:16px;overflow:hidden}
@@ -15021,7 +15334,7 @@ body.dark #m-acc .acc .ico-funcion{background:#333338;color:#e5e5e5}
 </style>
 
 <style id="vigia-menus-perfil-s">
-/* 3.1.5.8.0V: todos los menus con el formato de Perfil.
+/* 3.11.59UI: todos los menus con el formato de Perfil.
    Hoja, titulo de grupo, tarjeta agrupada, fila con icono simple,
    valor a la derecha, flecha y separador inset. Solo estilo. */
 body:not(.alto-contraste){
@@ -15204,12 +15517,88 @@ body.fondo-ejecutivo:not(.alto-contraste) .head .sub{color:#cbd5e1!important}
 @media print{body.fondo-ejecutivo{background:#ffffff!important;color:#111827!important}}
 </style>
 <style id="vigia-31580v-movil">
-/* 3.1.5.8.0V: solo la capa de entrada en movil. El login tapa la
+/* 3.11.59UI: solo la capa de entrada en movil. El login tapa la
    pantalla completa (antes height:100svh dejaba ver el mapa abajo
    en iPhone) y el anuncio no se pinta grande en el tablero. */
-#vigia-login{position:fixed;inset:0;height:auto;min-height:100dvh;z-index:10000}
+#vigia-login{position:fixed;inset:0;height:auto;min-height:100svh;z-index:10000}
 body.vigia-login-abierto{overflow:hidden}
-#vigia-anuncio{display:none!important}
 </style>
+<style id="vigia-scroll-estable-x">
+/* 3.11.59UI: scroll sin saltos en el celular. */
+html,body{overscroll-behavior-y:contain}
+.modal .mbox{scrollbar-gutter:auto}
+img{content-visibility:auto}
+</style>
+
+<style id="vigia-tema-y">
+/* 3.11.59UI: botones Claro/Oscuro y tema coherente en toda la app. */
+.vigia-anuncio-cerrar{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--vigia-borde,#e2e8f0);
+  background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+body:not(.dark):not(.alto-contraste){color-scheme:light}
+body:not(.dark):not(.alto-contraste) .panel,body:not(.dark):not(.alto-contraste) .card,
+body:not(.dark):not(.alto-contraste) .mbox,body:not(.dark):not(.alto-contraste) .sec,
+body:not(.dark):not(.alto-contraste) .set-sec,body:not(.dark):not(.alto-contraste) .menu-lista{
+  background:#ffffff;color:#171717}
+body:not(.dark):not(.alto-contraste) input,body:not(.dark):not(.alto-contraste) select,
+body:not(.dark):not(.alto-contraste) textarea{background:#ffffff;color:#171717}
+body.dark:not(.alto-contraste){color-scheme:dark}
+body.dark:not(.alto-contraste) .panel,body.dark:not(.alto-contraste) .card,
+body.dark:not(.alto-contraste) .mbox,body.dark:not(.alto-contraste) .sec,
+body.dark:not(.alto-contraste) .set-sec,body.dark:not(.alto-contraste) .menu-lista{
+  background:#1e1e20;color:#f5f5f5}
+body.dark:not(.alto-contraste) input,body.dark:not(.alto-contraste) select,
+body.dark:not(.alto-contraste) textarea{background:#28282b;color:#f5f5f5}
+select option{color:#171717;background:#ffffff}
+</style>
+
+<style id="vigia-z-clima-menus">
+/* 3.11.59UI: clima legible en oscuro (antes todo claro con numeros
+   y letras invisibles), botones alineados y menus sin desbordes. */
+body.dark .vi-panel{background:#1e1e20!important;color:#f5f5f5!important;border-color:#3a3a3e!important}
+body.dark .vi-caja,body.dark .vi-objetivo,body.dark .vi-metrica,body.dark .vi-hora,
+body.dark .vi-dia,body.dark .vi-riesgo{background:#28282b!important;border-color:#3a3a3e!important;color:#f5f5f5!important}
+body.dark .vi-temp,body.dark .vi-condicion,body.dark .vi-riesgo-num{color:#ffffff!important}
+body.dark .vi-riesgo-num{background:#1e1e20!important}
+body.dark .vi-detalle,body.dark .vi-subtitulo,body.dark .vi-fuente,body.dark .vi-vacio,
+body.dark .vi-recs,body.dark .vi-lista{color:#c9c9c9!important}
+body.dark .vi-estado{background:#1e3a5f!important;color:#bfdbfe!important;border-color:#2a4a73!important}
+body.dark .vi-barra{background:#3a3a3e!important}
+body.dark .vi-mini{background:#28282b!important;border-color:#3a3a3e!important;color:#f5f5f5!important}
+body:not(.dark) .vi-panel{background:#ffffff!important;color:#171717!important}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.head .btn{min-height:44px}
+.menu-lista,.menu-flotante,#vigia-notificaciones{max-width:calc(100vw - 24px)!important;
+  max-height:min(72vh,620px);overflow:auto}
+.modal .mbox{max-width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto}
+.panel,.card{content-visibility:auto;contain-intrinsic-size:auto 160px}
+#vigia-sin-conexion{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:90;
+  background:#171717;color:#fff;border:1px solid #3a3a3e;border-radius:999px;
+  padding:10px 16px;font-size:13px;font-weight:700;box-shadow:0 16px 40px rgba(0,0,0,.35)}
+#vigia-sin-conexion[hidden]{display:none}
+</style>
+<script>
+/* Aviso de conexion: si la red se cae, la app no colapsa ni se pone en
+   blanco; avisa y al volver pide sincronizar. */
+(function(){
+  'use strict';
+  function pintar(){
+    var caja=document.getElementById('vigia-sin-conexion');
+    if(!caja){
+      caja=document.createElement('div');
+      caja.id='vigia-sin-conexion';
+      caja.textContent='Sin conexion: VIGIA sigue trabajando y sincroniza al volver';
+      document.body.appendChild(caja);
+    }
+    caja.hidden=navigator.onLine;
+  }
+  window.addEventListener('offline',pintar);
+  window.addEventListener('online',function(){
+    pintar();
+    document.dispatchEvent(new CustomEvent('vigia-sincronizar-estado'));
+  });
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',pintar);
+  else pintar();
+})();
+</script>
 </body>
 </html>

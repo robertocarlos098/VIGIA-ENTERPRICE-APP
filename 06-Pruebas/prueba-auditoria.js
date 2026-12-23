@@ -96,7 +96,7 @@ assert.ok(!publica.includes("-webkit-overflow-scrolling:touch}overflow-x:auto"),
   "CSS vi-horas con llave de mas");
 assert.ok(publica.includes("eventId:'ev'") && publica.includes("epochMs:epoch") &&
   publica.includes("synced:false"), "cola offline-first sin eventId/epoch/synced");
-assert.ok(publica.includes("ultimaLecturaGps"), "GPS sin buffer de lecturas");
+assert.ok(publica.includes("__vigiaMiPosicion") && publica.includes("maximumAge:5000"), "GPS sin buffer de lecturas");
 assert.ok(servidorT.includes("admin-clave-fallida"), "clave admin sin limite de fuerza bruta");
 assert.ok(servidorT.includes("vigia_origen: 'registro-publico'") &&
   servidorT.includes("origen !== 'registro-publico'"),

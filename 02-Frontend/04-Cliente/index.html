@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#f5f6f8" />
+  <script>(function(){try{var t=localStorage.getItem('vigia_cliente_tema');if(t!=='oscuro'&&t!=='claro')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'oscuro':'claro';document.documentElement.setAttribute('data-tema',t);}catch(e){}})();</script>
   <meta name="robots" content="noindex,nofollow" />
   <meta name="referrer" content="no-referrer" />
   <title>VIGIA | Portal del cliente</title>
@@ -210,7 +211,7 @@
   function formatDate(value,withTime){
     const date=parseDate(value);
     if(!date)return String(value||'');
-    return new Intl.DateTimeFormat('es-DO',withTime?{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}:{day:'numeric',month:'short',year:'numeric'}).format(date);
+    return new Intl.DateTimeFormat((localStorage.getItem('vigia_cliente_idioma')==='en'?'en-US':'es-DO'),withTime?{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}:{day:'numeric',month:'short',year:'numeric'}).format(date);
   }
   function relativeDay(value){
     const date=parseDate(value);
@@ -255,8 +256,8 @@
   function moneyValue(value,currency){
     const number=Number(value);
     if(!Number.isFinite(number))return '';
-    try{return new Intl.NumberFormat('es-DO',{style:'currency',currency:currency||'DOP',maximumFractionDigits:0}).format(number)}
-    catch(error){return number.toLocaleString('es-DO')}
+    try{return new Intl.NumberFormat((localStorage.getItem('vigia_cliente_idioma')==='en'?'en-US':'es-DO'),{style:'currency',currency:currency||'DOP',maximumFractionDigits:0}).format(number)}
+    catch(error){return number.toLocaleString((localStorage.getItem('vigia_cliente_idioma')==='en'?'en-US':'es-DO'))}
   }
   function daysUntil(value){
     const date=parseDate(value);
@@ -326,7 +327,7 @@
 
     const sortedPhotos=sortNewest(fotos);
     const firstPhotoDate=sortedPhotos.length?parseDate(itemDate(sortedPhotos[0])):null;
-    $('photosPeriod').textContent=firstPhotoDate?new Intl.DateTimeFormat('es-DO',{month:'long',year:'numeric'}).format(firstPhotoDate):'';
+    $('photosPeriod').textContent=firstPhotoDate?new Intl.DateTimeFormat((localStorage.getItem('vigia_cliente_idioma')==='en'?'en-US':'es-DO'),{month:'long',year:'numeric'}).format(firstPhotoDate):'';
     $('photoGallery').innerHTML=sortedPhotos.length?sortedPhotos.map((photo,index)=>{
       const url=safeUrl(pick(photo,['url','src','foto','imagen','archivo_url']),true);
       const label=pick(photo,['descripcion','titulo','nombre','alt'])||'Fotografía de la obra';
@@ -418,6 +419,7 @@
       itemDate(item))}<div class="item-actions update-actions"><button class="download" type="button" data-download-update="${index}">↓ Bajar acción</button></div></div>`).join(''):'<div class="empty">Cuando tu ingeniero comparta novedades, aparecerán aquí.</div>';
     window.vigiaPortalData={cliente,ingeniero,obra,projectName,code,clientName,engineerName,status,locationText,startDate,deliveryDate,avance,fotos:sortedPhotos,bitacora:sortedLog,documentos:sortedDocs,cronograma:sortedSchedule,actualizaciones:updates.slice(0,5),ia,clima,obras};
     renderIa(ia,clima);
+    if(window.vigiaClienteNotificaciones)window.vigiaClienteNotificaciones({ia,clima,obra});
     renderSelectorObras(obras,obra.id);
     document.querySelectorAll('[data-client-download]').forEach(b=>{b.disabled=false});
 
@@ -888,7 +890,7 @@ button:hover{box-shadow:none}
 </style>
 
 <style id="vigia-menus-perfil-s">
-/* 3.1.5.8.0V: pestañas del cliente como grupo de menu. Solo estilo. */
+/* 3.11.59UI: pestañas del cliente como grupo de menu. Solo estilo. */
 .tabs{gap:4px!important;border:1px solid var(--line)!important;border-radius:16px;
   padding:5px;background:rgba(127,127,127,.06)}
 .tab{min-height:44px;border-radius:12px!important;border-bottom:0!important;
@@ -896,5 +898,414 @@ button:hover{box-shadow:none}
 .tab.active{background:rgba(127,127,127,.14)}
 .tab:focus-visible{outline:2px solid #2563eb;outline-offset:-2px}
 </style>
+
+<script>
+/* Idioma del portal del cliente: ES/EN con selector, se guarda en el
+   equipo y tambien acepta ?lang=en en el enlace. */
+(function(){
+  'use strict';
+  var TEXTOS = {"Acceso privado y seguro": "Private and secure access", "Vista de cliente": "Client view", "Portal de proyecto": "Project portal", "Cargando tu proyecto": "Loading your project", "Estamos consultando la información compartida por tu ingeniero.": "We are checking the information shared by your engineer.", "PROYECTO": "PROJECT", "Cargando": "Loading", "Tu proyecto": "Your project", "Tu obra": "Your project", "Ubicación de la obra": "Project location", "Actualizando": "Updating", "Estado del proyecto": "Project status", "Información compartida": "Shared information", "Último registro": "Last record", "Bitácora de obra": "Site logbook", "Fotos compartidas": "Shared photos", "Galería del proyecto": "Project gallery", "Tus obras": "Your projects", "Solo lectura: puedes ver y bajar, no editar.": "Read only: you can view and download, not edit.", "IA viva de tu obra": "Live AI for your project", "Lee avance, bitácora, fotos y clima. Te aclara los puntos.": "Reads progress, logbook, photos and weather. It clarifies the points for you.", "Estoy leyendo tu proyecto…": "Reading your project…", "Preguntar": "Ask", "Actividad del proyecto": "Project activity", "Información publicada por el equipo de obra": "Information published by the site team", "Ver historial": "View history", "Fotografías": "Photographs", "Bitácora": "Logbook", "Cronograma": "Schedule", "Obra": "Project", "Documentos": "Documents", "Últimas imágenes compartidas": "Latest shared images", "Bajar todas": "Download all", "Cargando fotografías…": "Loading photographs…", "Acciones y registros publicados": "Published actions and records", "Bajar bitácora": "Download logbook", "Cargando bitácora…": "Loading logbook…", "Etapas, fechas y avance de la obra": "Stages, dates and project progress", "Bajar cronograma": "Download schedule", "Cargando cronograma…": "Loading schedule…", "Datos de la obra compartidos por tu ingeniero": "Project data shared by your engineer", "Bajar ficha": "Download sheet", "Cargando información de la obra…": "Loading project information…", "Cargando documentos…": "Loading documents…", "Últimas actualizaciones": "Latest updates", "Novedades compartidas con el cliente": "Updates shared with the client", "Cargando actualizaciones…": "Loading updates…", "Referencia del proyecto": "Project reference", "Ubicación compartida": "Shared location", "Abrir mapa": "Open map", "Información del proyecto": "Project information", "Datos visibles para el cliente": "Data visible to the client", "Proyecto": "Project", "Código": "Code", "Equipo responsable": "Responsible team", "Equipo de obra": "Site team", "Avance": "Progress", "Etapa actual": "Current stage", "Entrega estimada": "Estimated delivery", "¿Necesitas ayuda?": "Need help?", "Comunícate con el equipo responsable de tu proyecto.": "Contact the team responsible for your project.", "Contactar al equipo": "Contact the team", "Portal privado de consulta": "Private viewing portal", "Tu ingeniero todavía no ha compartido fotografías.": "Your engineer has not shared photographs yet.", "Observación:": "Observation:", "Próxima actividad:": "Next activity:", "Bajar acción": "Download action", "Bajar fotos": "Download photos", "Todavía no hay registros de bitácora compartidos.": "No shared logbook records yet.", "Ver": "View", "Bajar": "Download", "Los documentos aparecerán aquí cuando tu ingeniero los comparta.": "Documents will appear here when your engineer shares them.", "Bajar etapa": "Download stage", "Tu ingeniero todavía no ha compartido el cronograma.": "Your engineer has not shared the schedule yet.", "Todavía no hay datos de la obra compartidos.": "No shared project data yet.", "Cuando tu ingeniero comparta novedades, aparecerán aquí.": "When your engineer shares updates, they will appear here.", "Aquí verás las fotografías, la bitácora y los documentos que tu ingeniero comparta contigo.": "Here you will see the photographs, logbook and documents your engineer shares with you.", "Elegir obra": "Choose project", "Resumen del proyecto": "Project summary", "Idioma": "Language", "Sin fotos": "No photos", "Fecha": "Date", "Estado": "Status", "Responsable": "Person in charge", "Clima": "Weather", "Pronóstico": "Forecast", "Hoy": "Today", "Mañana": "Tomorrow"};
+  var CLAVES = Object.keys(TEXTOS).filter(function(k){return k.length>=4;})
+    .sort(function(a,b){return b.length-a.length;});
+  var ORIGEN = {};
+  Object.keys(TEXTOS).forEach(function(k){ ORIGEN[TEXTOS[k]] = k; });
+  var idioma = 'es';
+  try{
+    var param = new URLSearchParams(location.search).get('lang');
+    if(param==='en' || param==='es') idioma = param;
+    else if(localStorage.getItem('vigia_cliente_idioma')==='en') idioma = 'en';
+  }catch(e){}
+  var aplicando = false;
+  function traducirTexto(original){
+    if(idioma==='es') return original;
+    var base = original.trim();
+    if(!base) return original;
+    if(ORIGEN[base]) base = ORIGEN[base];
+    if(TEXTOS[base]) return original.replace(original.trim(), TEXTOS[base]);
+    var salida = original;
+    for(var i=0;i<CLAVES.length;i++){
+      var k = CLAVES[i];
+      if(salida.indexOf(k)!==-1) salida = salida.split(k).join(TEXTOS[k]);
+    }
+    return salida;
+  }
+  function traducirNodo(nodo){
+    if(nodo.parentNode && /SCRIPT|STYLE|TEXTAREA/.test(nodo.parentNode.nodeName)) return;
+    if(!nodo.textContent.trim()) return;
+    if(nodo.__vigiaUltimo===undefined || nodo.textContent!==nodo.__vigiaUltimo){
+      nodo.__vigiaEs = nodo.textContent;
+      var limpio = nodo.__vigiaEs.trim();
+      if(ORIGEN[limpio]) nodo.__vigiaEs = nodo.__vigiaEs.replace(limpio, ORIGEN[limpio]);
+    }
+    var destino = traducirTexto(nodo.__vigiaEs);
+    if(nodo.textContent!==destino) nodo.textContent = destino;
+    nodo.__vigiaUltimo = nodo.textContent;
+  }
+  function aplicar(raiz){
+    if(aplicando) return;
+    raiz = raiz || document.body;
+    if(!raiz) return;
+    aplicando = true;
+    try{
+      if(raiz.nodeType===3){ traducirNodo(raiz); return; }
+      var recorredor = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+      var nodos = [], n;
+      while((n = recorredor.nextNode())) nodos.push(n);
+      nodos.forEach(traducirNodo);
+      if(raiz.querySelectorAll){
+        raiz.querySelectorAll('[placeholder],[title],[aria-label]').forEach(function(el){
+          el.__vigiaEsAttr = el.__vigiaEsAttr || {};
+          ['placeholder','title','aria-label'].forEach(function(attr){
+            if(!el.hasAttribute(attr)) return;
+            if(el.__vigiaEsAttr[attr]===undefined) el.__vigiaEsAttr[attr] = el.getAttribute(attr);
+            var destino = traducirTexto(el.__vigiaEsAttr[attr]);
+            if(el.getAttribute(attr)!==destino) el.setAttribute(attr, destino);
+          });
+        });
+      }
+    }finally{ aplicando = false; }
+  }
+  function fijar(valor){
+    idioma = valor==='en' ? 'en' : 'es';
+    document.documentElement.lang = idioma==='en' ? 'en-US' : 'es';
+    document.title = idioma==='en' ? 'VIGIA | Client portal' : 'VIGIA | Portal del cliente';
+    try{ localStorage.setItem('vigia_cliente_idioma', idioma); }catch(e){}
+    aplicar(document.body);
+  }
+  var derecha = document.querySelector('.top-right');
+  if(derecha && !document.getElementById('vigia-idioma-cliente')){
+    var sel = document.createElement('select');
+    sel.id = 'vigia-idioma-cliente';
+    sel.setAttribute('aria-label','Idioma / Language');
+    sel.style.cssText = 'border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 10px;font:inherit;font-size:13px;color:var(--ink)';
+    sel.innerHTML = '<option value="es">ES</option><option value="en">EN</option>';
+    sel.value = idioma;
+    sel.addEventListener('change', function(){ fijar(sel.value); });
+    var avatar = document.getElementById('clientAvatar');
+    if(avatar) derecha.insertBefore(sel, avatar); else derecha.appendChild(sel);
+  }
+  var pendientes = [], temporizador = null;
+  new MutationObserver(function(registros){
+    if(idioma==='es' || aplicando) return;
+    registros.forEach(function(r){
+      Array.prototype.forEach.call(r.addedNodes, function(nodo){
+        if(nodo.nodeType===1 || nodo.nodeType===3) pendientes.push(nodo);
+      });
+    });
+    if(!pendientes.length) return;
+    clearTimeout(temporizador);
+    temporizador = setTimeout(function(){
+      var raices = pendientes; pendientes = [];
+      raices.forEach(function(raiz){ if(raiz.isConnected) aplicar(raiz); });
+    },120);
+  }).observe(document.body, {childList:true, subtree:true});
+  if(idioma==='en') fijar('en');
+})();
+</script>
+
+<style id="vigia-cliente-tema-y">
+/* 3.11.59UI: tema claro/oscuro con botones y componentes legibles.
+   Antes el selector de obra, el aviso de entrega y la caja de la IA
+   quedaban blancos con letra blanca en oscuro. */
+:root[data-tema="claro"]{--ink:#171717;--muted:#525252;--line:#e0e0e0;--paper:#ffffff;
+  --bg:#f2f2f2;--accent-soft:#fff0f0;--shadow:0 12px 34px rgba(0,0,0,.06);color-scheme:light}
+:root[data-tema="oscuro"]{--ink:#f5f5f5;--muted:#c9c9c9;--line:#3a3a3e;--paper:#1e1e20;
+  --bg:#111113;--accent-soft:#2b1a1a;--shadow:0 12px 34px rgba(0,0,0,.35);color-scheme:dark}
+:root[data-tema="oscuro"] body{background:var(--bg);color:var(--ink)}
+:root[data-tema="oscuro"] .topbar{background:rgba(30,30,32,.92)}
+:root[data-tema="oscuro"] .avatar,:root[data-tema="oscuro"] .activity-icon,
+:root[data-tema="oscuro"] .chip,:root[data-tema="oscuro"] .empty{background:#28282b;color:#f5f5f5}
+:root[data-tema="oscuro"] .project-code,:root[data-tema="oscuro"] .download,
+:root[data-tema="oscuro"] .map-label{background:var(--paper);color:var(--ink)}
+:root[data-tema="oscuro"] .tab:hover,:root[data-tema="oscuro"] .text-link:hover,
+:root[data-tema="oscuro"] .download:hover{background:#28282b;color:#f5f5f5}
+:root[data-tema="oscuro"] .tab.active{color:#f5f5f5}
+:root[data-tema="oscuro"] .text-link{color:#f5f5f5}
+:root[data-tema="oscuro"] .toast{background:#28282b;color:#f5f5f5}
+:root[data-tema="oscuro"] .footer,:root[data-tema="oscuro"] .activity time{color:#a3a3a3}
+.obras-selector select,.ia-form input,input,select,textarea{
+  background:var(--paper)!important;color:var(--ink)!important;border-color:var(--line)!important}
+select option{color:#171717;background:#ffffff}
+.ia-chip{background:var(--paper)!important;color:var(--ink)!important}
+.ia-respuesta{background:var(--paper)!important;color:var(--ink)}
+:root[data-tema="oscuro"] .ia-clima{background:#26262a;border-color:var(--line);color:var(--ink)}
+:root[data-tema="oscuro"] .ia-lista{color:var(--muted)}
+:root[data-tema="oscuro"] .ia-alerta{background:rgba(217,119,6,.16);color:var(--ink)}
+:root[data-tema="oscuro"] .ia-alerta strong{color:#fbbf24}
+:root[data-tema="oscuro"] .ia-alerta span{color:var(--muted)}
+:root[data-tema="oscuro"] .ia-alerta.alta{background:var(--accent-soft)}
+:root[data-tema="oscuro"] .ia-alerta.alta strong{color:#fca5a5}
+.vigia-tema-botones{display:inline-flex;gap:4px;border:1px solid var(--line);
+  border-radius:999px;padding:3px;background:rgba(127,127,127,.08)}
+.vigia-tema-btn{min-height:34px;padding:0 12px;border-radius:999px;border:0;
+  background:transparent;color:var(--ink);font-weight:700;font-size:13px;cursor:pointer}
+.vigia-tema-btn.activo{background:#171717;color:#fff}
+:root[data-tema="oscuro"] .vigia-tema-btn.activo{background:#f5f5f5;color:#171717}
+#avisos-vigia{margin:0 0 18px;display:grid;gap:10px}
+#avisos-vigia[hidden]{display:none}
+.aviso-vigia{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;
+  background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow);color:var(--ink)}
+.aviso-vigia img{width:92px;height:64px;object-fit:cover;border-radius:11px;flex:none}
+.aviso-vigia-txt{flex:1;min-width:0}
+.aviso-vigia-txt small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--accent)}
+.aviso-vigia-txt b{display:block;font-size:16px;line-height:1.25;margin-top:2px}
+.aviso-vigia-txt p{margin:3px 0 0;font-size:13px;color:var(--muted)}
+.aviso-vigia a{flex:none;font-weight:700;color:var(--accent)}
+.aviso-vigia-cerrar{flex:none;width:36px;height:36px;border-radius:50%;
+  border:1px solid var(--line);background:transparent;color:inherit;font-size:20px;cursor:pointer}
+@media(max-width:560px){.aviso-vigia{flex-wrap:wrap}.aviso-vigia img{width:72px;height:54px}}
+</style>
+<script>
+/* Tema claro/oscuro del portal y avisos del administrador.
+   Los anuncios se publican en el admin y llegan aqui por /api/anuncios. */
+(function(){
+  'use strict';
+  function temaActual(){
+    return document.documentElement.getAttribute('data-tema')==='oscuro'?'oscuro':'claro';
+  }
+  function fijarTema(t){
+    document.documentElement.setAttribute('data-tema',t);
+    try{ localStorage.setItem('vigia_cliente_tema',t); }catch(e){}
+    document.querySelectorAll('[data-tema-btn]').forEach(function(b){
+      var activo=b.dataset.temaBtn===t;
+      b.classList.toggle('activo',activo);
+      b.setAttribute('aria-pressed',activo?'true':'false');
+    });
+    var meta=document.querySelector('meta[name="theme-color"]');
+    if(meta) meta.setAttribute('content',t==='oscuro'?'#111113':'#f5f6f8');
+  }
+  function montarBotones(){
+    var derecha=document.querySelector('.top-right');
+    if(!derecha||document.querySelector('[data-tema-btn]')) return;
+    var grupo=document.createElement('span');
+    grupo.className='vigia-tema-botones';
+    grupo.setAttribute('role','group');
+    grupo.setAttribute('aria-label','Tema');
+    grupo.innerHTML='<button type="button" class="vigia-tema-btn" data-tema-btn="claro">Claro</button>'
+      +'<button type="button" class="vigia-tema-btn" data-tema-btn="oscuro">Oscuro</button>';
+    derecha.insertBefore(grupo,derecha.firstChild);
+    grupo.addEventListener('click',function(e){
+      var b=e.target.closest('[data-tema-btn]');
+      if(b) fijarTema(b.dataset.temaBtn);
+    });
+    fijarTema(temaActual());
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function cargarAvisos(){
+    if(location.protocol==='file:') return;
+    fetch('/api/anuncios',{headers:{Accept:'application/json'}})
+      .then(function(r){ return r.ok?r.json():null; })
+      .then(function(j){
+        var anuncios=j&&Array.isArray(j.anuncios)?j.anuncios:[];
+        var vistos=[];
+        try{ vistos=JSON.parse(localStorage.getItem('vigia_cliente_avisos_vistos')||'[]'); }catch(e){}
+        anuncios=anuncios.filter(function(a){
+          return vistos.indexOf(String(a.id)+'|'+String(a.actualizadoEn||''))===-1;
+        });
+        var caja=document.getElementById('avisos-vigia');
+        if(!caja){
+          caja=document.createElement('div');
+          caja.id='avisos-vigia';
+          var selector=document.getElementById('obrasSelector');
+          var ia=document.getElementById('iaPanel');
+          if(selector&&selector.parentNode) selector.parentNode.insertBefore(caja,selector);
+          else if(ia&&ia.parentNode) ia.parentNode.insertBefore(caja,ia);
+          else return;
+        }
+        if(!anuncios.length){ caja.hidden=true; caja.innerHTML=''; return; }
+        caja.innerHTML=anuncios.map(function(a){
+          return '<div class="aviso-vigia">'
+            +(a.imagen?'<img src="'+esc(a.imagen)+'" alt="">':'')
+            +'<div class="aviso-vigia-txt"><small>Aviso de VIGIA</small><b>'+esc(a.titulo)+'</b>'
+            +(a.texto?'<p>'+esc(a.texto)+'</p>':'')+'</div>'
+            +(a.enlace?'<a href="'+esc(a.enlace)+'" target="_blank" rel="noopener">'
+              +esc(a.boton||'Ver mas')+'</a>':'')
+            +'<button type="button" class="aviso-vigia-cerrar" data-aviso="'
+            +esc(String(a.id)+'|'+String(a.actualizadoEn||''))
+            +'" aria-label="Cerrar aviso">\u00d7</button></div>';
+        }).join('');
+        caja.hidden=false;
+        caja.querySelectorAll('.aviso-vigia-cerrar').forEach(function(b){
+          b.addEventListener('click',function(){
+            vistos.push(b.dataset.aviso);
+            try{ localStorage.setItem('vigia_cliente_avisos_vistos',
+              JSON.stringify(vistos.slice(-50))); }catch(e){}
+            cargarAvisos();
+          });
+        });
+      }).catch(function(){});
+  }
+  function iniciar(){ montarBotones(); cargarAvisos(); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',iniciar);
+  else iniciar();
+})();
+</script>
+
+<style id="vigia-cliente-notif-z">
+/* 3.11.59UI: campana del cliente con mensajes del admin y clima. */
+.vigia-campana{position:relative;width:38px;height:38px;border-radius:50%;
+  border:1px solid var(--line);background:var(--paper);color:var(--ink);
+  display:grid;place-items:center;cursor:pointer;flex:none}
+.vigia-campana svg{width:18px;height:18px}
+.vigia-campana-num{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;
+  border-radius:99px;background:#bd3038;color:#fff;font-size:11px;font-weight:800;
+  display:grid;place-items:center;padding:0 4px}
+.vigia-campana-num[hidden]{display:none}
+#vigia-notif-panel{position:fixed;top:78px;right:14px;z-index:60;width:min(360px,calc(100vw - 28px));
+  max-height:min(70vh,560px);overflow:auto;background:var(--paper);color:var(--ink);
+  border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.28);padding:14px}
+#vigia-notif-panel[hidden]{display:none}
+#vigia-notif-panel h3{margin:0 0 4px;font-size:16px}
+#vigia-notif-panel .notif-grupo{font-size:11px;font-weight:800;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--muted);margin:14px 0 7px}
+.notif-item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px}
+.notif-item b{display:block;font-size:14px}
+.notif-item p{margin:3px 0 0;font-size:13px;color:var(--muted)}
+.notif-item.clima-alto{border-left:4px solid #bd3038}
+.notif-item.clima-medio{border-left:4px solid #d97706}
+.notif-item.clima-bajo{border-left:4px solid #23845d}
+.notif-vacio{font-size:13px;color:var(--muted);margin:6px 0}
+.notif-activar{width:100%;min-height:42px;border-radius:12px;border:1px solid var(--line);
+  background:transparent;color:var(--ink);font-weight:700;cursor:pointer;margin-top:6px}
+</style>
+<script>
+/* Notificaciones del cliente: mensajes del administrador y clima de su
+   obra, en una campana con contador. Si el cliente activa los avisos,
+   tambien llegan como notificacion del equipo. */
+(function(){
+  'use strict';
+  var anuncios=[], clima=null, ia=null, obraNombre='';
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function vistos(){
+    try{ return JSON.parse(localStorage.getItem('vigia_cliente_notif_vistas')||'[]'); }
+    catch(e){ return []; }
+  }
+  function marcarVistas(claves){
+    var v=vistos();
+    claves.forEach(function(k){ if(v.indexOf(k)===-1) v.push(k); });
+    try{ localStorage.setItem('vigia_cliente_notif_vistas',JSON.stringify(v.slice(-80))); }catch(e){}
+  }
+  function claveClima(){
+    if(!clima) return '';
+    return 'clima|'+String(clima.riesgo||'')+'|'+String(clima.lectura||'').slice(0,80)
+      +'|'+new Date().toISOString().slice(0,10);
+  }
+  function clavesActuales(){
+    var claves=anuncios.map(function(a){ return 'admin|'+a.id+'|'+(a.actualizadoEn||''); });
+    if(clima && clima.riesgo && clima.riesgo!=='bajo') claves.push(claveClima());
+    return claves;
+  }
+  function pintarContador(){
+    var num=document.getElementById('vigia-campana-num');
+    if(!num) return;
+    var v=vistos();
+    var nuevas=clavesActuales().filter(function(k){ return v.indexOf(k)===-1; }).length;
+    num.hidden=nuevas===0;
+    num.textContent=String(Math.min(99,nuevas));
+  }
+  function avisarEquipo(titulo,texto,clave){
+    if(!('Notification' in window) || Notification.permission!=='granted') return;
+    if(vistos().indexOf('equipo|'+clave)!==-1) return;
+    try{ new Notification(titulo,{body:texto,tag:clave}); }catch(e){}
+    marcarVistas(['equipo|'+clave]);
+  }
+  function revisarAvisosEquipo(){
+    anuncios.forEach(function(a){
+      avisarEquipo(a.titulo||'Aviso de VIGIA',a.texto||'',
+        'admin|'+a.id+'|'+(a.actualizadoEn||''));
+    });
+    if(clima && clima.riesgo && clima.riesgo!=='bajo'){
+      avisarEquipo('Clima de tu obra: riesgo '+clima.riesgo,
+        clima.lectura||'',claveClima());
+    }
+  }
+  function pintarPanel(){
+    var panel=document.getElementById('vigia-notif-panel');
+    if(!panel) return;
+    var html='<h3>Notificaciones</h3>';
+    html+='<div class="notif-grupo">Mensajes del administrador</div>';
+    if(anuncios.length){
+      html+=anuncios.map(function(a){
+        return '<div class="notif-item"><b>'+esc(a.titulo)+'</b>'
+          +(a.texto?'<p>'+esc(a.texto)+'</p>':'')
+          +(a.enlace?'<p><a href="'+esc(a.enlace)+'" target="_blank" rel="noopener">'
+            +esc(a.boton||'Ver mas')+'</a></p>':'')+'</div>';
+      }).join('');
+    } else {
+      html+='<p class="notif-vacio">Sin mensajes del administrador por ahora.</p>';
+    }
+    html+='<div class="notif-grupo">Clima de tu obra'+(obraNombre?' · '+esc(obraNombre):'')+'</div>';
+    if(clima){
+      var riesgo=String(clima.riesgo||'bajo');
+      html+='<div class="notif-item clima-'+esc(riesgo)+'"><b>Riesgo '+esc(riesgo)+'</b>'
+        +'<p>'+esc(clima.lectura||'')+'</p>'
+        +((clima.recomendaciones&&clima.recomendaciones[0])
+          ?'<p>'+esc(clima.recomendaciones[0])+'</p>':'')+'</div>';
+    } else {
+      html+='<p class="notif-vacio">El clima se lee cuando tu obra tiene coordenadas y hay conexion.</p>';
+    }
+    var alertas=(ia&&Array.isArray(ia.alertas))?ia.alertas.slice(0,4):[];
+    if(alertas.length){
+      html+='<div class="notif-grupo">Puntos a cuidar</div>'+alertas.map(function(a){
+        return '<div class="notif-item"><b>'+esc(a.titulo||'Punto a cuidar')+'</b>'
+          +'<p>'+esc(a.detalle||'')+'</p></div>';
+      }).join('');
+    }
+    if('Notification' in window && Notification.permission==='default'){
+      html+='<button type="button" class="notif-activar" id="notif-activar">'
+        +'Activar avisos en este equipo</button>';
+    }
+    panel.innerHTML=html;
+    var activar=document.getElementById('notif-activar');
+    if(activar) activar.addEventListener('click',function(){
+      Notification.requestPermission().then(function(){ revisarAvisosEquipo(); pintarPanel(); });
+    });
+  }
+  function montar(){
+    var derecha=document.querySelector('.top-right');
+    if(!derecha || document.getElementById('vigia-campana')) return;
+    var btn=document.createElement('button');
+    btn.type='button'; btn.id='vigia-campana'; btn.className='vigia-campana';
+    btn.setAttribute('aria-label','Notificaciones');
+    btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+      +'stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>'
+      +'<path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>'
+      +'<span class="vigia-campana-num" id="vigia-campana-num" hidden>0</span>';
+    derecha.insertBefore(btn,derecha.firstChild);
+    var panel=document.createElement('div');
+    panel.id='vigia-notif-panel'; panel.hidden=true;
+    document.body.appendChild(panel);
+    btn.addEventListener('click',function(e){
+      e.stopPropagation();
+      panel.hidden=!panel.hidden;
+      if(!panel.hidden){ pintarPanel(); marcarVistas(clavesActuales()); pintarContador(); }
+    });
+    document.addEventListener('click',function(e){
+      if(!panel.hidden && !panel.contains(e.target)) panel.hidden=true;
+    });
+    pintarContador();
+  }
+  function cargarAnuncios(){
+    if(location.protocol==='file:') return;
+    fetch('/api/anuncios',{headers:{Accept:'application/json'}})
+      .then(function(r){ return r.ok?r.json():null; })
+      .then(function(j){
+        anuncios=j&&Array.isArray(j.anuncios)?j.anuncios:[];
+        pintarContador(); revisarAvisosEquipo();
+      }).catch(function(){});
+  }
+  window.vigiaClienteNotificaciones=function(datos){
+    ia=datos.ia||null; clima=datos.clima||null;
+    obraNombre=(datos.obra&&(datos.obra.nombre||datos.obra.titulo))||'';
+    montar(); pintarContador(); revisarAvisosEquipo();
+  };
+  function iniciar(){ montar(); cargarAnuncios(); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',iniciar);
+  else iniciar();
+})();
+</script>
 </body>
 </html>

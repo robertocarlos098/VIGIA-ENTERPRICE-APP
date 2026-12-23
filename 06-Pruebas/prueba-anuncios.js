@@ -1,5 +1,5 @@
 'use strict';
-/* Anuncios solo del admin, version 3.1.5.8.0V y aviso de actualizacion.
+/* Anuncios solo del admin, version 3.1.5.8.0X y aviso de actualizacion.
    La publica solo recibe el anuncio activo; no tiene menu de anuncios. */
 const http = require('http');
 const fs = require('fs');
@@ -40,8 +40,8 @@ async function main() {
   const sw = fs.readFileSync(
     path.join(raiz, '02-Frontend', '03-Compartido', 'service-worker.js'), 'utf8');
 
-  assert.ok(publica.includes("var VERSION_APP='3.1.5.8.0V';"), 'version publica 3.1.5.8.0V');
-  assert.ok(privada.includes("var VERSION_ADMIN = '3.1.5.8.0V';"), 'version admin 3.1.5.8.0V');
+  assert.ok(publica.includes("var VERSION_APP='3.1.5.8.0X';"), 'version publica 3.1.5.8.0X');
+  assert.ok(privada.includes("var VERSION_ADMIN = '3.1.5.8.0X';"), 'version admin 3.1.5.8.0X');
   assert.ok(publica.includes('/api/version?actual='), 'publica revisa version en Render');
   assert.ok(privada.includes('/api/version?actual='), 'admin revisa version en Render');
   assert.ok(publica.includes("5*60*1000"), 'publica revisa actualizaciones con la app abierta');
@@ -53,7 +53,9 @@ async function main() {
   assert.ok(publica.includes('#vigia-anuncio{display:none!important}'), 'el anuncio no sale grande en el tablero');
   assert.ok(publica.includes('anuncios.forEach') && publica.includes('x.enlace'), 'los anuncios llegan a la campana con su enlace');
   assert.ok(publica.includes('#vigia-login{position:fixed;inset:0;height:auto;min-height:100dvh'), 'login a pantalla completa en movil');
-  assert.ok(sw.includes("vigia-red-primero-3.1.5.8.0V-v64"), 'cache nueva de la version 3.1.5.8.0V');
+  assert.ok(publica.includes('__vigiaMiPosicion') && publica.includes('getCurrentPosition'), 'mi ubicacion pide lectura rapida y te lleva a tu punto');
+  assert.ok(publica.includes('map.setView(ll,Math.max(map.getZoom()||16,16),{animate:false})'), 'mi ubicacion sin vuelo animado que friza el movil');
+  assert.ok(sw.includes("vigia-red-primero-3.1.5.8.0X-v65"), 'cache nueva de la version 3.1.5.8.0X');
   assert.ok(sw.includes('SKIP_WAITING'), 'service worker aplica la actualizacion');
   assert.ok(publica.includes('tocar no marca azul') && publica.includes('button,button *,[data-act],[data-act] *'), 'menus sin marca azul al tocar');
   assert.ok(publica.includes('body:not(.dark):not(.alto-contraste) .menu-lista'), 'tema claro claro en menus');
@@ -125,8 +127,8 @@ async function main() {
   try {
     let r = await pedir(puerto, 'GET', '/api/version');
     assert.strictEqual(r.status, 200);
-    assert.strictEqual(r.json.version, '3.1.5.8.0V');
-    assert.strictEqual(r.json.backend, '3.1.5.8.0V');
+    assert.strictEqual(r.json.version, '3.1.5.8.0X');
+    assert.strictEqual(r.json.backend, '3.1.5.8.0X');
     assert.ok(String(r.headers['cache-control']).includes('no-store'));
 
     r = await pedir(puerto, 'GET', '/api/anuncios');
