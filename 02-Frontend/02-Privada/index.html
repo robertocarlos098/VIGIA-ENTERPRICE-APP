@@ -2895,5 +2895,34 @@ body.tema-oscuro .dato span,body.tema-oscuro .diag-fila span{color:#c9c9c9}
   });
 })();
 </script>
+
+<style id="vigia-admin-movil-31159ui">
+/* 3.11.59UI admin movil: menu de iconos, paneles y tablas sin desbordes. */
+@media(max-width:760px){
+  html,body{overflow-x:hidden}
+  aside{width:60px}
+  main{margin-left:60px}
+  nav button{padding:12px 0}
+  nav button svg{width:18px;height:18px}
+  .barra{padding:10px 12px;gap:8px;flex-wrap:wrap}
+  .contenido{padding:16px 12px 40px}
+  .encabezado h2{font-size:23px}
+  .sistema-grid{grid-template-columns:1fr 1fr!important;gap:8px}
+  .dato{padding:9px 10px}
+  .dato b{white-space:normal;overflow-wrap:anywhere;font-size:13px}
+  .llaves-grid{grid-template-columns:1fr!important}
+  .formulario{grid-template-columns:1fr!important}
+  input,select,textarea{font-size:16px!important}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .diag-fila{padding:9px 10px}
+  .tarjetas{grid-template-columns:1fr!important}
+  .acciones,.columnas{grid-template-columns:1fr!important}
+  .btn{min-height:40px}
+}
+@media(max-width:420px){
+  .sistema-grid{grid-template-columns:1fr!important}
+  .usuario{display:none}
+}
+</style>
 </body>
 </html>

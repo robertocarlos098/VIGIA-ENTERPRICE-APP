@@ -1307,5 +1307,28 @@ select option{color:#171717;background:#ffffff}
   else iniciar();
 })();
 </script>
+
+<style id="vigia-cliente-movil-31159ui">
+/* 3.11.59UI cliente movil: barra superior, campana y paneles sin desbordes. */
+@media(max-width:640px){
+  html,body{overflow-x:hidden}
+  .topbar{height:auto;min-height:64px;padding:10px 14px;gap:10px;flex-wrap:wrap}
+  .top-right{gap:8px;margin-left:auto}
+  .secure{display:none!important}
+  .top-right>span:not(.secure){display:none}
+  .vigia-tema-btn{min-height:36px;padding:0 10px;font-size:12.5px}
+  .vigia-campana{width:36px;height:36px}
+  .wrap{padding:22px 14px 48px}
+  .welcome h1{font-size:27px}
+  .hero-content{padding:20px 16px}
+  .panel{padding:16px 14px}
+  input,select,textarea{font-size:16px!important}
+  #vigia-notif-panel{top:70px;right:10px;left:10px;width:auto;max-height:72dvh}
+  .avisos-vigia{flex-wrap:wrap}
+  .ia-form{flex-wrap:wrap}
+  .ia-form input{flex:1 1 100%}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+}
+</style>
 </body>
 </html>

@@ -15600,5 +15600,49 @@ body:not(.dark) .vi-panel{background:#ffffff!important;color:#171717!important}
   else pintar();
 })();
 </script>
+
+<style id="vigia-movil-31159ui">
+/* 3.11.59UI movil: todo cabe en celular sin desbordes ni zoom forzado. */
+@media(max-width:640px){
+  html,body{overflow-x:hidden}
+  .wrap{padding:12px 12px 84px!important}
+  .head{align-items:center;gap:8px}
+  .head img{width:44px!important;height:44px!important}
+  .head .btn{min-height:40px;padding:0 12px;font-size:13px}
+  .btn{min-height:40px}
+  input,select,textarea{font-size:16px!important}
+  .resumen-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+  .gps .gmap{height:300px!important;min-height:300px!important}
+  .grid{grid-template-columns:1fr!important}
+  .modal .mbox{width:calc(100vw - 20px)!important;max-height:calc(100dvh - 24px)}
+  .menu-lista,.menu-flotante{left:10px!important;right:10px!important;width:auto!important}
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .vi-grid{grid-template-columns:1fr!important}
+  .vi-temp{font-size:30px}
+  #vigia-notificaciones{left:10px!important;right:10px!important;width:auto!important}
+  #vigia-anuncio{flex-wrap:wrap}
+}
+@media(max-width:400px){
+  .resumen-grid{grid-template-columns:1fr 1fr!important}
+  .head .btn{padding:0 10px;font-size:12.5px}
+}
+</style>
+
+<style id="vigia-recordar-rojo">
+/* Recordar Usuario del inicio de sesion: rojo al activarse, tambien en
+   movil. Sin -webkit-appearance el iPhone pinta el cuadro nativo y el
+   fondo rojo no se ve. */
+#vigia-login .vl-recordar input[type=checkbox]{
+  -webkit-appearance:none!important;appearance:none!important;
+  accent-color:#dc2626;width:22px;height:22px;flex:none;border-radius:7px;
+  border:2px solid #cbd5e1;background:#fff!important;display:grid;place-content:center;
+  cursor:pointer;margin:0;opacity:1}
+#vigia-login .vl-recordar input[type=checkbox]:checked{
+  background:#dc2626!important;border-color:#dc2626!important}
+#vigia-login .vl-recordar input[type=checkbox]:checked::after{
+  content:"";width:12px;height:7px;border-left:3px solid #fff;
+  border-bottom:3px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+#vigia-login .vl-recordar:has(input:checked){color:#b91c1c}
+</style>
 </body>
 </html>
