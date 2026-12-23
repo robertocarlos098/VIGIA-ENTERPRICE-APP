@@ -23,6 +23,8 @@ services:
         value: admin
       - key: ADMIN_PASSWORD
         sync: false
+      - key: ADMIN_EMAILS
+        sync: false
       - key: ADMIN_SESSION_SECRET
         generateValue: true
       - key: PAYPAL_CLIENT_ID
@@ -44,6 +46,6 @@ services:
       - key: PUBLIC_BASE_URL
         sync: false
       - key: DB_POOL_MAX
-        value: "12"
+        value: "6"
       - key: VIGIA_FOTO_SECRET
         generateValue: true

@@ -33,6 +33,31 @@ int main() {
     entrada << std::cin.rdbuf();
     std::string json = entrada.str();
 
+    /* Modo ribbon: el frente manda el ancho de pantalla y el avance;
+       C++ calcula columnas, corte de esquinas y ritmo de animacion.
+       No toca la cubicacion de hormigon. */
+    if (json.find("\"ribbon\"") != std::string::npos) {
+        double anchoPantalla = 0, avance = 0;
+        numero(json, "ancho", anchoPantalla);
+        numero(json, "avance", avance);
+        if (anchoPantalla < 240) anchoPantalla = 240;
+        if (anchoPantalla > 5120) anchoPantalla = 5120;
+        if (avance < 0) avance = 0;
+        if (avance > 100) avance = 100;
+        int columnas = anchoPantalla >= 901 ? 4 : 2;
+        double corte = anchoPantalla >= 901 ? 16 : (anchoPantalla >= 521 ? 14 : 12);
+        double tarjeta = (anchoPantalla - (columnas + 1) * 12) / columnas;
+        int brilloMs = avance >= 75 ? 5200 : (avance >= 40 ? 6800 : 8200);
+        double flota = anchoPantalla >= 901 ? 3 : 2;
+        std::cout << "{\"ok\":true,\"modo\":\"ribbon\",\"columnas\":" << columnas
+                  << ",\"corte\":" << corte
+                  << ",\"tarjetaAncho\":" << redondear(tarjeta)
+                  << ",\"brilloMs\":" << brilloMs
+                  << ",\"flotaPx\":" << flota
+                  << ",\"avance\":" << redondear(avance) << "}\n";
+        return 0;
+    }
+
     double largo = 0, ancho = 0, alto = 0;
     double desperdicio = 0.05, cementoKgM3 = 350;
     numero(json, "desperdicio", desperdicio);

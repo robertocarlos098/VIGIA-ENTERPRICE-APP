@@ -2,10 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VIGIA · Área Administrativa</title>
-<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=3.11.515UI">
-<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=3.11.515UI">
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=3.11.530UI">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=3.11.530UI">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -394,7 +394,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <section id="login">
   <form class="login-caja" id="form-login">
     <div class="login-top">
-      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=3.11.515UI" alt="VIGIA · Control Legal de Obra">
+      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=3.11.530UI" alt="VIGIA · Control Legal de Obra">
       <h1>ADMINISTRACIÓN <span>DE VIGIA</span></h1>
       <p>Panel de Administración</p>
     </div>
@@ -487,9 +487,9 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '3.11.515UI';
+var VERSION_ADMIN = '3.11.530UI';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
-var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],cobro:null};
+var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],cobro:null,ayudaCliente:null};
 var vista = 'dashboard';
 var proyectoAbierto = null;
 var salud = null, comunicacion = null, ultimaCarga = null;
@@ -1111,10 +1111,12 @@ async function cargar(){
     listar('nexgile_clients'),listar('nexgile_gps'),listar('nexgile_audit',200),
     listar('nexgile_payments',500),listar('nexgile_payment_method',5),listar('nexgile_anuncios',500),
     sistemaReciente?Promise.resolve(salud):pedir('/api/admin/salud').catch(function(){return null}),
-    sistemaReciente?Promise.resolve(comunicacion):pedir('/api/admin/estado-comunicacion').catch(function(){return null})
+    sistemaReciente?Promise.resolve(comunicacion):pedir('/api/admin/estado-comunicacion').catch(function(){return null}),
+    listar('nexgile_ayuda_cliente',5).catch(function(){return []})
    ]);
    datos={proyectos:r[0],documentos:r[1],tareas:r[2],clientes:r[3],gps:r[4],auditoria:r[5],
-    pagos:r[6],cobro:(r[7][0]&&r[7][0].value)||null,anuncios:r[8]};
+    pagos:r[6],cobro:(r[7][0]&&r[7][0].value)||null,anuncios:r[8],
+    ayudaCliente:(r[11]&&r[11][0]&&r[11][0].value)||null};
    salud=r[9];comunicacion=r[10];ultimaCarga=new Date();
    if(!sistemaReciente)ultimaSistema=Date.now();
    if(salud&&salud.hora)desfaseServidor=Date.parse(salud.hora)-Date.now();
@@ -1353,8 +1355,8 @@ function actividadReciente(){
    var mapa={Foto:["<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='6' width='18' height='14' rx='2'/><circle cx='12' cy='13' r='3.5'/><path d='M8.5 6 10 3.5h4L15.5 6'/></svg>",'#0ea5e9','Foto recibida'],Equipo:["<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14.5 6.5a4 4 0 0 1 5.6-3.7l-3 3 1.4 2.8 3-1A4 4 0 0 1 17 12L7.5 21.5a2.1 2.1 0 0 1-3-3L14.5 6.5Z'/></svg>",'#16a34a','Equipo registrado'],
    Herramienta:["<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14.5 6.5a4 4 0 0 1 5.6-3.7l-3 3 1.4 2.8 3-1A4 4 0 0 1 17 12L7.5 21.5a2.1 2.1 0 0 1-3-3L14.5 6.5Z'/></svg>",'#16a34a','Herramienta registrada'],'Almacén':["<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 8 12 3l8 5v8l-8 5-8-5V8Z'/><path d='M4 8l8 5 8-5M12 13v8'/></svg>",'#f59e0b','Inventario actualizado'],
    Incidencia:["<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 4 2.5 20h19L12 4Z'/><path d='M12 10v4M12 17.5h.01'/></svg>",'#e30613','Incidencia reportada'],Evidencia:["<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-4-5Z'/><path d='M15 3v5h4M9 13h6M9 17h6'/></svg>",'#f97316','Bitácora actualizada'],
-   Nota:['N','#8b5cf6','Nota de obra']};
-  var m=mapa[v.type]||['D','#64748b','Documento recibido'];
+   Nota:["<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 20h9'/><path d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z'/></svg>",'#8b5cf6','Nota de obra']};
+  var m=mapa[v.type]||["<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-4-5Z'/><path d='M15 3v5h4M9 13h6M9 17h6'/></svg>",'#64748b','Documento recibido'];
   items.push({icono:m[0],color:m[1],titulo:m[2],detalle:v.type==='Foto'?nombreProyecto(v.project):v.name+' · '+nombreProyecto(v.project),fecha:d.updated_at||v.date});
  });
  tareasEnRangoAdmin().forEach(function(t){items.push({icono:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-4-5Z'/><path d='M15 3v5h4M9 13h6M9 17h6'/></svg>",color:'#f97316',titulo:'Bitácora actualizada',
@@ -1651,7 +1653,7 @@ function vBitacora(){
  '<p class="mini">Si el proyecto vino de la pública, la entrada también llega a la bitácora del cliente.</p></div>'+
  '<div class="caja">'+(items.length?items.map(function(i){
   return '<div class="actividad"><div class="circulo" style="background:'+
-  (i.tipo==='Incidencia'?'#e30613':'#f97316')+'">'+(i.tipo==='Incidencia'?'!':'B')+'</div>'+
+  (i.tipo==='Incidencia'?'#e30613':'#f97316')+'">'+(i.tipo==='Incidencia'?"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 4 2.5 20h19L12 4Z'/><path d='M12 10v4M12 17.5h.01'/></svg>":"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-4-5Z'/><path d='M15 3v5h4M9 13h6M9 17h6'/></svg>")+'</div>'+
   '<div><b>'+esc(i.titulo)+'</b><span>'+esc(i.detalle)+'</span></div>'+
   '<div style="margin-left:auto;display:flex;gap:12px;align-items:center">'+badgeEstado(i.estado)+
   '<time>'+hace(i.fecha)+'</time><button class="btn peligro" data-borrar="'+i.coleccion+'|'+esc(i.id)+'">Borrar</button></div></div>'}).join('')
@@ -1733,7 +1735,7 @@ function vPersonal(){
   badgeEstado(v.expiry&&String(v.expiry).slice(0,10)<hoyISO()&&v.status!=='Suspendido'?'Vencido':(v.status||'Activo'))+'</div>'}).join(''):'<p class="vacio">Todavía no se conecta ningún cliente.</p>')+
  '</div><div class="caja"><h3>Equipos ('+equipos.length+')</h3>'+
  (equipos.length?equipos.map(function(d){
-  return '<div class="actividad"><div class="circulo" style="background:#16a34a">E</div><div><b>'+
+  return  '<div class="actividad"><div class="circulo" style="background:#16a34a">'+"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14.5 6.5a4 4 0 0 1 5.6-3.7l-3 3 1.4 2.8 3-1A4 4 0 0 1 17 12L7.5 21.5a2.1 2.1 0 0 1-3-3L14.5 6.5Z'/></svg>"+'</div><div><b>'+
   esc(d.value.name)+'</b><span>'+esc(nombreProyecto(d.value.project))+'</span></div>'+
   '<button class="btn peligro" style="margin-left:auto" data-borrar="nexgile_documents|'+esc(d.id)+'">Borrar</button></div>'}).join('')
   :'<p class="vacio">Todavía no llegan equipos.</p>')+'</div></div>';
@@ -1808,26 +1810,31 @@ function vAnuncios(){
 
 function tarjetaCobroAdmin(){
  var cobro=datos.cobro||{activo:true,modo:'sandbox',moneda:'USD',correoReceptor:'',bancos:[],
+  linkTarjeta:{profesional:'',empresa:''},
   planes:{basico:{precio:0,precioVisibleRD:0,dias:30},
-   profesional:{precio:0,precioVisibleRD:0,dias:30},
-   empresa:{precio:0,precioVisibleRD:3000,dias:30}}};
+   profesional:{precio:25,precioVisibleRD:1500,dias:30},
+   empresa:{precio:50,precioVisibleRD:3000,dias:30}}};
  var planesCobro=cobro.planes||{};
  function campoPlan(id,nombre){
-  var pl=planesCobro[id]||{precio:0,precioVisibleRD:id==='empresa'?3000:0,dias:30};
-  var visible=pl.precioVisibleRD==null?(id==='empresa'?3000:0):pl.precioVisibleRD;
+  var pl=planesCobro[id]||{};
+  var visible=pl.precioVisibleRD>0?pl.precioVisibleRD:(id==='empresa'?3000:1500);
+  var precio=pl.precio>0?pl.precio:(id==='empresa'?50:25);
+  var enlace=(cobro.linkTarjeta&&cobro.linkTarjeta[id])||'';
   return '<label>'+nombre+' · Precio en la app RD$<input id="pp-visible-'+id+'" type="number" min="0" step="0.01" value="'+
    esc(visible)+'"></label>'+
    '<label>'+nombre+' · Cobro tarjeta/PayPal<input id="pp-precio-'+id+'" type="number" min="0" step="0.01" value="'+
-   esc(pl.precio||0)+'"></label>'+
+   esc(precio)+'"></label>'+
    '<label>'+nombre+' · Días del plan<input id="pp-dias-'+id+'" type="number" min="1" max="3650" value="'+
-   esc(pl.dias||30)+'"></label>';
+   esc(pl.dias||30)+'"></label>'+
+   '<label>'+nombre+' · Enlace pasarela tarjeta (opcional)<input id="pp-link-'+id+'" placeholder="https://... (vacío = tarjeta por PayPal)" value="'+
+   esc(enlace)+'"></label>';
  }
  var tarjetaCobro='<div class="caja cobro-card"><h3>Recibir pagos · Tarjeta y PayPal</h3>'+
  '<div class="actividad"><div><b>Recibir pagos</b><span>'+
- (salud&&salud.paypalConfigurado?'PayPal conectado · modo '+esc(salud.paypalModo||cobro.modo||'sandbox')
-  :'Listo para conectar: faltan PAYPAL_CLIENT_ID y PAYPAL_CLIENT_SECRET en Render')+
- '</span></div><div style="margin-left:auto">'+badgeEstado(salud&&salud.paypalConfigurado?'Activo':'Pendiente')+'</div></div>'+
- '<div class="actividad"><div><b>Tarjeta de crédito o débito</b><span>El cliente agrega su tarjeta en la pasarela de la app pública y el dinero entra a tu cuenta PayPal empresa. No agregues tu tarjeta personal aquí.</span></div><div style="margin-left:auto">'+badgeEstado(salud&&salud.paypalConfigurado?'Activo':'Pendiente')+'</div></div>'+
+ (cobro.correoReceptor?'El cliente toca PayPal, sale a su cuenta y ahí ve tu correo receptor · modo '+esc(cobro.modo||'sandbox')
+  :'Falta tu correo PayPal receptor abajo: sin ese correo el botón no sale a pagar')+
+ '</span></div><div style="margin-left:auto">'+badgeEstado(cobro.correoReceptor?'Activo':'Pendiente')+'</div></div>'+
+ '<div class="actividad"><div><b>Tarjeta de crédito o débito</b><span>El cliente toca Tarjeta y paga fuera de la app, en la pasarela segura. Si pegas un enlace de pasarela de tarjeta por plan, sale a ese enlace; si lo dejas vacío, sale a la página segura de PayPal y paga con su tarjeta ahí.</span></div><div style="margin-left:auto">'+badgeEstado(cobro.correoReceptor?'Activo':'Pendiente')+'</div></div>'+
  '<div class="actividad"><div><b>PayPal receptor</b><span>'+esc(cobro.correoReceptor||'Falta agregar el correo PayPal receptor abajo')+'</span></div><div style="margin-left:auto">'+badgeEstado(cobro.correoReceptor?'Configurada':'Falta')+'</div></div>'+
  '<div class="formulario">'+
  '<label>Cobro activo<select id="pp-activo"><option value="si"'+(cobro.activo!==false?' selected':'')+'>Sí, recibir alquileres</option>'+
@@ -1837,14 +1844,13 @@ function tarjetaCobroAdmin(){
  '<label>Moneda<select id="pp-moneda"><option value="USD"'+(cobro.moneda!=='EUR'?' selected':'')+'>USD</option>'+
  '<option value="EUR"'+(cobro.moneda==='EUR'?' selected':'')+'>EUR</option></select></label>'+
  '<label>Agregar correo PayPal receptor<input id="pp-correo" type="email" placeholder="tu-correo@paypal.com" value="'+esc(cobro.correoReceptor||'')+'"></label>'+
- campoPlan('profesional','Plan Profesional')+campoPlan('empresa','Plan Avanzado')+
+ campoPlan('profesional','Plan Profesional')+campoPlan('empresa','Plan Empresarial')+
  '<button class="btn primario" id="guardar-cobro">Aplicar pasarela y precios en la app</button></div>'+
- '<p class="mini">Para recibir tarjeta no se agrega una tarjeta tuya: se conecta tu cuenta PayPal empresa y el cliente escribe su tarjeta en la pasarela. La versión Básica es gratis: 2 obras, 100 fotos, bitácora y GPS. '+
- 'El Plan Avanzado se muestra en RD$3,000.00 por 30 días. PayPal no cobra en pesos dominicanos: '+
- 'en Plan Avanzado · Cobro tarjeta/PayPal pon el equivalente en la moneda elegida para activar tarjeta y PayPal. '+
- 'El cliente despliega la pasarela en Ajustes &gt; Planes y pagos y paga con tarjeta o PayPal. Ninguna cuenta bancaria ni cédula/RNC se muestra en la app pública. '+
- 'Al completarse el cobro, su plan se activa solo y el pago queda registrado aquí. '+
- 'La clave secreta de PayPal nunca va en esta pantalla: va en Render &gt; Environment.</p>'+
+ '<p class="mini">Planes: Básica gratis con 3 obras. Profesional RD$1,500.00 (cobro USD 25) con 7 obras. Empresarial RD$3,000.00 (cobro USD 50) con obras ilimitadas y todas las funciones. '+
+ 'El cliente toca Tarjeta o PayPal en Ajustes &gt; Planes y pagos y sale a pagar fuera de la app: en PayPal ve tu correo receptor y te paga desde su cuenta. '+
+ 'Ninguna cuenta bancaria ni cédula/RNC se muestra en la app pública y la tarjeta nunca se escribe en VIGIA. '+
+ 'Al completarse el pago en PayPal, su plan se activa solo y el pago queda registrado aquí. '+
+ 'Modo Live = cobro real a tu correo. Modo Sandbox = pruebas.</p>'+
  '<h3 style="margin-top:18px">Pagos recibidos</h3>'+
  (datos.pagos.length?datos.pagos.slice(0,12).map(function(x){var v=x.value;
   var pendiente=/pendiente/i.test(v.estado||'');
@@ -1872,7 +1878,44 @@ function tarjetaAuditoriaAdmin(){
   :'<p class="vacio">Sin actividad registrada todavía.</p>')+'</div>';
 }
 function vCobrosAuditorias(){
- return encabezado('Cobros y auditorías','Recibir pagos, pagos recibidos y auditoría reciente · VIGIA '+VERSION_ADMIN)+tarjetaCobroAdmin()+tarjetaAuditoriaAdmin();
+ return '<div class="vista-cobros">'+encabezado('Cobros y auditorías','Recibir pagos, pagos recibidos y auditoría reciente · VIGIA '+VERSION_ADMIN)+tarjetaCobroAdmin()+tarjetaAuditoriaAdmin()+'</div>';
+}
+function tarjetaAyudaClienteAdmin(){
+ var ayuda=datos.ayudaCliente||{};
+ var configurada=!!(ayuda.correo||ayuda.whatsapp);
+ return '<div class="caja"><h3>Ayuda del área cliente · Need help</h3>'+
+ '<div class="actividad"><div><b>Contacto que ve el cliente</b><span>'+
+ (configurada?'Configurado: sale en el área cliente tal como lo pongas aquí.'
+  :'Vacío: en el área cliente no sale ningún correo ni teléfono.')+
+ '</span></div><div style="margin-left:auto">'+badgeEstado(configurada?'Activo':'Vacío')+'</div></div>'+
+ '<div class="formulario">'+
+ '<label>Correo de ayuda<input id="ayuda-correo" type="email" placeholder="ayuda@tuempresa.com" value="'+esc(ayuda.correo||'')+'"></label>'+
+ '<label>WhatsApp de ayuda<input id="ayuda-whatsapp" type="tel" placeholder="18095551234" value="'+esc(ayuda.whatsapp||'')+'"></label>'+
+ '<label>Texto corto<input id="ayuda-texto" type="text" placeholder="Comunícate con el equipo responsable de tu proyecto." value="'+esc(ayuda.texto||'')+'"></label>'+
+ '<button class="btn primario" id="guardar-ayuda-cliente">Guardar ayuda del área cliente</button></div>'+
+ '<p class="mini">Si dejas correo y WhatsApp vacíos, la tarjeta ¿Necesitas ayuda? no sale en el área cliente. Al llenarlos aquí, sale sola en el portal del cliente.</p></div>';
+}
+function tarjetaFuentesAdmin(){
+ var fuente='sistema',tamano='1';
+ try{fuente=localStorage.getItem('vigia_admin_fuente')||'sistema';
+     tamano=localStorage.getItem('vigia_admin_tamano_letra')||'1';}catch(e){}
+ function op(v,nombre,actual){return '<option value="'+v+'"'+(actual===v?' selected':'')+'>'+nombre+'</option>'}
+ return '<div class="caja"><h3>Letras y fuentes</h3>'+
+ '<div class="actividad"><div><b>Tipo de letra del panel</b><span>Se aplica al momento en todo el admin y se guarda en este equipo.</span></div></div>'+
+ '<div class="formulario">'+
+ '<label>Fuente<select id="fuente-admin">'+
+  op('sistema','Sistema (recomendada)',fuente)+op('arial','Arial',fuente)+
+  op('verdana','Verdana',fuente)+op('tahoma','Tahoma',fuente)+
+  op('trebuchet','Trebuchet MS',fuente)+op('georgia','Georgia (serif)',fuente)+
+  op('times','Times New Roman (serif)',fuente)+op('courier','Courier New (mono)',fuente)+
+ '</select></label>'+
+ '<label>Tamaño de letra<select id="tamano-letra-admin">'+
+  op('0.92','Pequeña',tamano)+op('1','Normal',tamano)+
+  op('1.08','Grande',tamano)+op('1.16','Muy grande',tamano)+
+ '</select></label>'+
+ '<label>Vista previa<input id="fuente-previa" type="text" readonly value="VIGIA · Cobros y auditorías 123"></label>'+
+ '</div>'+
+ '<p class="mini">Solo cambia la letra de este panel admin. No toca datos, cobros ni funciones.</p></div>';
 }
 function vConfiguracion(){
  var enLinea=!!(salud&&salud.ok);
@@ -1973,7 +2016,7 @@ function vConfiguracion(){
   '<button class="fondo-btn'+(temaAdmin!=='oscuro'?' activo':'')+'" type="button" data-fondo-admin="claro" aria-pressed="'+(temaAdmin!=='oscuro')+'"><span class="muestra claro"></span>Claro</button>'+
   '<button class="fondo-btn'+(temaAdmin==='oscuro'?' activo':'')+'" type="button" data-fondo-admin="oscuro" aria-pressed="'+(temaAdmin==='oscuro')+'"><span class="muestra negro"></span>Negro</button>'+
   '<span class="mini">Fondo claro con letras oscuras · Fondo negro con letras claras</span></div></div>';
- return encabezado('Perfil','Ajustes del administrador · VIGIA '+VERSION_ADMIN+' · Perfil, fondo, conexión, llaves de API y respaldo')+tarjetaPerfil+tarjetaSistema+
+ return encabezado('Perfil','Ajustes del administrador · VIGIA '+VERSION_ADMIN+' · Perfil, fondo, conexión, llaves de API y respaldo')+tarjetaPerfil+tarjetaFuentesAdmin()+tarjetaAyudaClienteAdmin()+tarjetaSistema+
  '<div class="columnas"><div class="caja"><h3>Conexión Área Pública</h3>'+
  '<div class="actividad"><div><b>Servidor</b><span>'+(enLinea?'En línea':'Sin conexión')+'</span></div>'+
  '<div style="margin-left:auto">'+badgeEstado(enLinea?'Activo':'Incidencia')+'</div></div>'+
@@ -2060,6 +2103,17 @@ function enlazar(){
   }catch(e){aviso(e.message)}
   bh.disabled=false;bh.textContent='Ver historial';
  };
+ var ga=document.getElementById('guardar-ayuda-cliente');
+ if(ga)ga.onclick=function(){
+  var correo=document.getElementById('ayuda-correo').value.trim().toLowerCase();
+  var whatsapp=document.getElementById('ayuda-whatsapp').value.replace(/\D/g,'');
+  var textoAyuda=document.getElementById('ayuda-texto').value.trim();
+  if(correo&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)){aviso('Escribe un correo de ayuda válido o déjalo vacío.');return}
+  ejecutar(ga,'Guardando…',function(){return guardar('nexgile_ayuda_cliente','main',{
+   id:'main',correo:correo,whatsapp:whatsapp,texto:textoAyuda,
+   actualizadoEn:new Date().toISOString()
+  })},(correo||whatsapp)?'Ayuda guardada. Ya sale en el área cliente.':'Ayuda vacía. En el área cliente no sale ningún contacto.');
+ };
  var gc=document.getElementById('guardar-cobro');
  if(gc)gc.onclick=function(){
   function plan(id){return {
@@ -2072,6 +2126,8 @@ function enlazar(){
    modo:document.getElementById('pp-modo').value,
    moneda:document.getElementById('pp-moneda').value,
    correoReceptor:document.getElementById('pp-correo').value.trim(),
+   linkTarjeta:{profesional:document.getElementById('pp-link-profesional').value.trim(),
+    empresa:document.getElementById('pp-link-empresa').value.trim()},
    bancos:[],planes:{basico:{precio:0,precioVisibleRD:0,dias:0},
     profesional:plan('profesional'),empresa:plan('empresa')},
    actualizadoEn:new Date().toISOString()
@@ -2818,7 +2874,7 @@ body.tema-oscuro .tarjeta,body.tema-oscuro .barra{
 </style>
 
 <style id="vigia-admin-filas-k">
-/* 3.11.515UI: codigo nuevo unico, variables nuevas. La fila no
+/* 3.11.530UI: codigo nuevo unico, variables nuevas. La fila no
    cambia con el cursor y el boton conserva su fondo. */
 body{--vigia-admin-fila:transparent;--vigia-admin-boton:var(--superficie)}
 body nav button,body .menu-flotante button,body .notificacion{
@@ -2838,7 +2894,7 @@ body button:hover{box-shadow:none!important}
 </style>
 
 <style id="vigia-menus-perfil-s">
-/* 3.11.515UI: menu del admin con el formato de Perfil. Solo estilo. */
+/* 3.11.530UI: menu del admin con el formato de Perfil. Solo estilo. */
 .menu-flotante{border-radius:18px!important;z-index:80!important;
   box-shadow:0 18px 44px rgba(0,0,0,.28)!important}
 #menu-usuario button{min-height:50px;padding:10px 16px!important;
@@ -2853,7 +2909,7 @@ body button:hover{box-shadow:none!important}
 </style>
 
 <style id="vigia-admin-z">
-/* 3.11.515UI: iconos mas pequenos, diagnostico y tema oscuro coherente. */
+/* 3.11.530UI: iconos mas pequenos, diagnostico y tema oscuro coherente. */
 nav button svg{width:16px;height:16px}
 .tarjeta .icono{font-size:22px}
 .tarjeta .icono svg{width:24px;height:24px}
@@ -2912,7 +2968,7 @@ body.tema-oscuro .dato span,body.tema-oscuro .diag-fila span{color:#c9c9c9}
 </script>
 
 <style id="vigia-admin-movil-31159ui">
-/* 3.11.515UI admin movil: menu de iconos, paneles y tablas sin desbordes. */
+/* 3.11.530UI admin movil: menu de iconos, paneles y tablas sin desbordes. */
 @media(max-width:760px){
   html,body{overflow-x:hidden}
   aside{width:60px}
@@ -2993,7 +3049,7 @@ body.tema-oscuro .dato span,body.tema-oscuro .diag-fila span{color:#cbd5e1}
 </style>
 
 <style id="vigia-311510ui-admin">
-/* 3.11.515UI admin: compacto, fluido, sin parpadeos, letras negras
+/* 3.11.530UI admin: compacto, fluido, sin parpadeos, letras negras
    en claro y claras en oscuro, logo coherente. */
 html{-webkit-tap-highlight-color:transparent}
 .btn{min-height:38px;padding:8px 13px;border-radius:10px;
@@ -3244,7 +3300,7 @@ body.tema-oscuro #vigia-ia-panel{background:#1e1e20;color:#f5f5f5;border-color:#
 </script>
 
 <style id="vigia-311511ui-admin">
-/* 3.11.515UI admin: tableros interactivos y pequenos, oscuro sin
+/* 3.11.530UI admin: tableros interactivos y pequenos, oscuro sin
    blancos, letras dentro de los botones, iconos sin alargarse al
    minimizar o mover la ventana. Interfaz establecida intacta. */
 *{box-sizing:border-box}
@@ -3394,7 +3450,7 @@ body.tema-oscuro input,body.tema-oscuro select,body.tema-oscuro textarea{
 </script>
 
 <style id="vigia-311512ui-admin">
-/* 3.11.515UI: revision de letras, botones e iconos en todo el admin,
+/* 3.11.530UI: revision de letras, botones e iconos en todo el admin,
    incluido Pagos. Nada corrido, nada gigante, colores con letras
    claras. Interfaz establecida intacta. */
 #panel{zoom:1!important}
@@ -3448,7 +3504,7 @@ table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:to
 </style>
 
 <style id="vigia-311513ui-azul">
-/* 3.11.515UI admin: colores azules con letras blancas legibles y
+/* 3.11.530UI admin: colores azules con letras blancas legibles y
    ancho sin corte por la izquierda. Interfaz establecida intacta. */
 :root{--rojo:#1d4ed8}
 html,body{overflow-x:clip!important;max-width:100vw}
@@ -3482,6 +3538,193 @@ body.tema-oscuro a{color:#93c5fd}
 .circulo svg{width:16px;height:16px;display:block}
 .circulo{display:inline-flex;align-items:center;justify-content:center;color:#fff}
 img.logo-vigia{object-fit:contain!important;filter:none!important}
+</style>
+
+<style id="vigia-311521ui-admin">
+/* Admin: letras completas sin partirse, Borrar horizontal, llaves sin
+   salirse, selector de archivo pequeno, iconos completos. Solo estilo. */
+.btn,a.btn,button.btn{white-space:nowrap!important;word-break:normal!important;
+ overflow-wrap:normal!important;flex:none!important}
+td .btn,th .btn{white-space:nowrap!important}
+td,th{word-break:normal!important;overflow-wrap:break-word}
+select.estado{min-width:118px;max-width:170px;white-space:nowrap}
+.badge{white-space:nowrap!important;flex:none!important}
+.sistema .llaves-grid{grid-template-columns:repeat(auto-fit,minmax(235px,1fr))!important}
+.llave{flex-wrap:wrap!important;min-width:0!important}
+.llave code{white-space:normal!important;overflow-wrap:anywhere!important;
+ flex:1 1 125px;min-width:0;line-height:1.35}
+.llave .badge{margin-left:auto}
+.actividad>div{min-width:0}
+.actividad b,.actividad span{overflow-wrap:break-word;word-break:normal}
+.actividad time{white-space:nowrap;flex:none}
+.circulo{flex:none!important}
+.circulo svg{width:17px!important;height:17px!important;display:block}
+input[type="file"]{font-size:12.5px!important;padding:6px 8px!important;
+ max-width:100%;box-sizing:border-box}
+input[type="file"]::file-selector-button{font:inherit;font-size:12px;font-weight:700;
+ padding:5px 10px;margin-right:8px;border:1px solid var(--borde,#d1d5db);
+ border-radius:8px;background:rgba(127,127,127,.14);color:inherit;cursor:pointer}
+.formulario input[type="file"]{margin-top:5px}
+@media(max-width:700px){
+ .actividad{flex-wrap:wrap}
+ .actividad>div{flex:1 1 160px}
+ .sistema .llaves-grid{grid-template-columns:1fr!important}
+}
+</style>
+
+<style id="vigia-311523ui-admin">
+/* 3.11.530UI: SOLO Cobros y auditorias letras legibles + fuente elegida
+   en Ajustes. Sin tocar logica ni funciones. */
+.vista-cobros .caja h3{font-size:19px!important;line-height:1.25}
+.vista-cobros .actividad b{font-size:16px!important;line-height:1.35}
+.vista-cobros .actividad span{font-size:14.5px!important;line-height:1.55!important}
+.vista-cobros .actividad time{font-size:13.5px!important;white-space:nowrap}
+.vista-cobros .mini{font-size:14px!important;line-height:1.6!important}
+.vista-cobros .vacio{font-size:14.5px!important;line-height:1.55}
+.vista-cobros .formulario{grid-template-columns:repeat(auto-fit,minmax(215px,1fr))!important;gap:14px!important}
+.vista-cobros .formulario label{font-size:14px!important;line-height:1.4}
+.vista-cobros .formulario input,.vista-cobros .formulario select,
+.vista-cobros .formulario textarea{font-size:15.5px!important;padding:12px!important}
+.vista-cobros .badge{font-size:13px!important;padding:5px 13px!important}
+.vista-cobros .btn{font-size:14.5px!important}
+.vista-cobros td{font-size:14.5px!important;line-height:1.5}
+.vista-cobros th{font-size:12.5px!important}
+@media(max-width:560px){.vista-cobros .formulario{grid-template-columns:1fr!important}}
+body,button,input,select,textarea{font-family:var(--vigia-fuente,inherit)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important}
+</style>
+<script id="vigia-311523ui-fuentes">
+(function(){
+ 'use strict';
+ var FUENTES={
+  sistema:'system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif',
+  arial:'Arial,Helvetica,sans-serif',
+  verdana:'Verdana,Geneva,Tahoma,sans-serif',
+  tahoma:'Tahoma,Verdana,sans-serif',
+  trebuchet:'"Trebuchet MS",Verdana,sans-serif',
+  georgia:'Georgia,"Times New Roman",serif',
+  times:'"Times New Roman",Times,serif',
+  courier:'"Courier New",Courier,monospace'
+ };
+ function aplicar(){
+  var fuente='sistema',tamano='1';
+  try{fuente=localStorage.getItem('vigia_admin_fuente')||'sistema';
+      tamano=localStorage.getItem('vigia_admin_tamano_letra')||'1';}catch(e){}
+  if(!FUENTES[fuente])fuente='sistema';
+  var zoom=parseFloat(tamano); if(!(zoom>=0.85&&zoom<=1.25))zoom=1;
+  document.documentElement.style.setProperty('--vigia-fuente',FUENTES[fuente]);
+  var panel=document.getElementById('panel');
+  if(panel)panel.style.zoom=String(zoom);
+  var previa=document.getElementById('fuente-previa');
+  if(previa){previa.style.fontFamily=FUENTES[fuente];
+    previa.style.fontSize=(15*zoom)+'px';}
+ }
+ document.addEventListener('change',function(e){
+  if(!e.target||(e.target.id!=='fuente-admin'&&e.target.id!=='tamano-letra-admin'))return;
+  try{
+   if(e.target.id==='fuente-admin')localStorage.setItem('vigia_admin_fuente',e.target.value);
+   else localStorage.setItem('vigia_admin_tamano_letra',e.target.value);
+  }catch(err){}
+  aplicar();
+  if(typeof aviso==='function')aviso('Letra aplicada en el panel.');
+ });
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',aplicar);
+ else aplicar();
+})();
+</script>
+
+<style id="vigia-311526ui-admin">
+/* 3.11.530UI: botones del admin pequenos y coherentes, sin exagerar
+   y sin alterar lo que existe. El de Cobros ya no ocupa todo el ancho
+   ni deja salir las letras de su marco. */
+#panel .btn{font-size:13px!important;padding:8px 13px!important;
+ min-height:37px!important;line-height:1.3!important}
+.vista-cobros .btn{font-size:13px!important}
+.vista-cobros #guardar-cobro{
+ grid-column:span 2!important;justify-self:start!important;
+ width:auto!important;max-width:100%!important;
+ box-sizing:border-box!important;white-space:normal!important;
+ overflow-wrap:break-word!important;text-align:center!important;
+ line-height:1.3!important;min-height:38px!important;height:auto!important;
+ padding:8px 14px!important;font-size:13px!important;border-radius:10px!important}
+.vista-cobros .formulario .btn{
+ max-width:100%!important;box-sizing:border-box!important;
+ white-space:normal!important;overflow-wrap:break-word!important;
+ text-align:center!important;line-height:1.3!important}
+@media(min-width:900px){
+ nav button{font-size:13.5px!important;padding:9px 14px!important}
+}
+@media(max-width:560px){
+ .vista-cobros #guardar-cobro{grid-column:1/-1!important;justify-self:start!important}
+}
+</style>
+
+<style id="vigia-311526ui-movil">
+/* 3.11.530UI: experiencia movil del admin. Botones pequenos pero
+   tocables, sin zoom en campos y avisos dentro de la pantalla. */
+
+@media(max-width:760px){
+ html{-webkit-text-size-adjust:100%}
+ html,body{overflow-x:clip!important;max-width:100%}
+ body{min-height:100dvh}
+ img,video,canvas{max-width:100%}
+ input:not([type="file"]):not([type="checkbox"]):not([type="radio"]),
+ select,textarea{font-size:16px!important}
+ button,a,input,select,textarea,label{-webkit-tap-highlight-color:transparent;
+  touch-action:manipulation}
+ div:has(>table){overflow-x:auto!important;-webkit-overflow-scrolling:touch;
+  max-width:100%}
+ pre{overflow-x:auto;max-width:100%}
+ p,li,td,th{overflow-wrap:break-word}
+ dialog,[role="dialog"]{max-width:calc(100vw - 24px)!important;
+  max-height:calc(100dvh - 24px)!important}
+}
+
+@media(max-width:760px){
+ #panel .btn{min-height:40px!important}
+ nav button{min-height:44px}
+ #login{min-height:100dvh!important}
+ main,#panel{min-height:100dvh!important}
+ aside{padding-bottom:env(safe-area-inset-bottom)}
+ #aviso,#vigia-toast{max-width:calc(100vw - 24px)!important;text-align:center;
+  bottom:calc(18px + env(safe-area-inset-bottom))!important}
+ #vigia-ia-boton{bottom:calc(16px + env(safe-area-inset-bottom))!important}
+ #vigia-ia-panel{bottom:calc(66px + env(safe-area-inset-bottom))!important}
+}
+</style>
+
+<style id="vigia-311530ui-admin-login">
+/* 3.11.530UI: el login del admin es claro siempre. Con el tema oscuro
+   guardado, las letras blancas del tema quedaban sobre la tarjeta
+   blanca y no se leia nada. Solo el login, el panel no se toca. */
+#login .login-caja{background:rgba(255,255,255,.98)!important;color:#111827!important}
+#login h1,#login h2{color:#111827!important}
+#login .login-top p{color:#334155!important}
+#login .login-cuerpo .sub{color:#64748b!important}
+#login .login-cuerpo input[type=text],#login .login-cuerpo input[type=password]{
+ background:#fff!important;color:#111827!important;border:1px solid #cbd5e1!important}
+#login .login-cuerpo input::placeholder{color:#64748b!important;opacity:1}
+#login .login-fila,#login .login-fila label{color:#111827!important}
+#login .login-fila a,#login .volver{color:#b91c1c!important}
+#login .login-o{color:#64748b!important}
+#login .login-oauth button{background:#fff!important;color:#111827!important;
+ border:1px solid #cbd5e1!important}
+#login .login-pie{color:#64748b!important}
+#login .btn-rojo{background:#dc2626!important;color:#fff!important}
+#login,#panel{animation-duration:.35s}
+</style>
+
+<style id="vigia-311530ui-admin-barra">
+/* 3.11.530UI admin movil: la barra superior se ordena en filas y
+   la fecha ya no se corta por la derecha. */
+@media(max-width:760px){
+ .barra{flex-wrap:wrap!important;height:auto!important;row-gap:8px;
+  padding-top:8px!important;padding-bottom:8px!important}
+ .barra>*{min-width:0}
+ .barra select,.barra input[type="date"]{flex:1 1 130px;min-width:0!important;
+  max-width:100%}
+ .barra .buscar{flex:1 1 150px;min-width:0!important}
+}
 </style>
 </body>
 </html>

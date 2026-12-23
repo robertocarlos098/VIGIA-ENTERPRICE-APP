@@ -73,7 +73,7 @@ async function main() {
       body: JSON.stringify({ action: 'records.replace', args: {
         collection: 'nexgile_payment_method', id: 'main',
         value: { id: 'main', proveedor: 'PayPal', activo: true, modo: 'sandbox',
-          moneda: 'USD', correoReceptor: '',
+          moneda: 'USD', correoReceptor: 'dueno@ejemplo.do',
           bancos: [{ id: 'banco-1', banco: 'Banco Prueba', tipo: 'Ahorros',
             numero: '9600000001', titular: 'Titular Prueba', documento: '001-0000000-1' }],
           planes: { basico: { precio: 0, precioVisibleRD: 0, dias: 0 },
@@ -92,6 +92,32 @@ async function main() {
     const avanzado = r.json.planes.find((x) => x.id === 'empresa');
     assert.strictEqual(avanzado.precio, 50, 'precio de pasarela viene del admin');
     assert.strictEqual(avanzado.precioVisibleRD, 3000, 'precio RD viene del admin');
+    assert.strictEqual(avanzado.nombre, 'Empresarial', 'plan empresarial');
+    assert.strictEqual(r.json.planes.find((x) => x.id === 'basico').limites.obras, 3,
+      'basica 3 obras');
+    assert.strictEqual(r.json.planes.find((x) => x.id === 'profesional').limites.obras, 7,
+      'profesional 7 obras');
+    assert.strictEqual(r.json.correoPayPal, 'dueno@ejemplo.do',
+      'correo receptor sale para verse en PayPal');
+
+    r = await pedir('/api/pagos/enlace-externo', {
+      method: 'POST', headers: cliente,
+      body: JSON.stringify({ plan: 'empresa', metodo: 'paypal' })
+    });
+    assert.strictEqual(r.status, 201, 'enlace externo creado');
+    assert.ok(r.json.url.startsWith('https://www.sandbox.paypal.com/cgi-bin/webscr?'),
+      'sale a PayPal fuera de la app');
+    assert.ok(r.json.url.includes('business=dueno%40ejemplo.do'),
+      'en PayPal aparece el correo receptor');
+    assert.ok(r.json.url.includes('amount=50.00'), 'monto empresarial');
+    assert.ok(r.json.url.includes('custom=' + r.json.pagoId), 'referencia del pago');
+    assert.ok(r.json.url.includes('notify_url='), 'aviso de confirmacion');
+    r = await pedir('/api/pagos/enlace-externo', {
+      method: 'POST', headers: cliente,
+      body: JSON.stringify({ plan: 'profesional', metodo: 'tarjeta' })
+    });
+    assert.strictEqual(r.status, 201, 'tarjeta externa creada');
+    assert.ok(r.json.url.includes('amount=25.00'), 'monto profesional');
 
     r = await pedir('/api/pagos/transferencia/reportar', {
       method: 'POST', headers: cliente,
@@ -114,10 +140,10 @@ async function main() {
     assert.ok(fs.readFileSync(path.join(__dirname,'../01-Backend/server.js'),'utf8').includes('SUPABASE_PUBLISHABLE_KEY') && publica.includes('sb_publishable: solo en apikey'), 'llaves nuevas solo en apikey y alias publishable');
     assert.ok(publica.includes('function pintarBancos()'), 'pintarBancos existe y no corta la pasarela');
     assert.ok(publica.includes('>Pagar planes</button>'), 'boton Pagar planes en Ajustes');
-    assert.ok(publica.includes('pp-checkout') && publica.includes('pp-card-number'), 'cuadro premium con campos de tarjeta');
+    assert.ok(publica.includes('pp-checkout') && publica.includes('pp-ir-tarjeta') && publica.includes('pp-ir-paypal'), 'cuadro premium con salida a pasarela');
     assert.ok(publica.includes('.pp-checkout{width:min(380px,100%);max-width:380px;margin:0 auto') && publica.includes('#pp-boton-paypal,#pp-boton-tarjeta{width:min(240px,100%)'), 'pasarela compacta centrada');
     assert.ok(publica.includes('Tu tarjeta no se guarda en VIGIA'), 'tarjeta sin rastro');
-    assert.ok(publica.includes('/api/pagos/paypal/client-token'), 'campos seguros de PayPal');
+    assert.ok(publica.includes('/api/pagos/enlace-externo') && !publica.includes('pp-card-number'), 'pago fuera de la app, sin campos de tarjeta');
     assert.ok(publica.includes('#pp-desplegar{align-self:flex-start;width:auto') && publica.includes('linear-gradient(135deg,#0b1220,#1e3a5f)'), 'boton Pagar planes premium');
     assert.ok(!publica.includes('>Agregar tarjeta</button>'), 'sin boton feo anterior');
     assert.ok(!publica.includes('#pp-desplegar{width:100%'), 'boton Pagar planes no ocupa todo el ancho');

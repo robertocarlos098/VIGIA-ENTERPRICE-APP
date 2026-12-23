@@ -115,7 +115,7 @@ assert.ok(servidorT.includes("cacheLeerHtml"),
   "leerHtml comparte caja con servirHtml y envenena la entrada");
 assert.ok(servidorT.includes("!enCache.buffer"),
   "servirHtml no se protege de una cache incompleta");
-assert.ok(swT.includes("event.waitUntil(self.skipWaiting())"),
+assert.ok(swT.includes("self.skipWaiting()"),
   "el service worker nuevo sigue esperando boton");
 assert.ok(swT.includes("ESPERA_RED_MS"),
   "sin carrera unica red/copia, la vieja entra y luego sube la nueva");
@@ -124,3 +124,33 @@ assert.ok(!publica.includes("return reg.update();"),
 assert.ok(publica.includes("inicioRevisionActualizacion>60000"),
   "el aviso de actualizacion sale en la primera entrada");
 console.log("OK regresion U: una sola entrada, sin 500 tras /api/version.");
+
+/* Regresion 518: el SW no borra la copia vieja antes de pasarla a la
+   nueva, precarga la portada y el portal cliente no recibe montos. */
+assert.ok(swT.includes("copiaVieja"), "SW borra la copia vieja y deja blanco sin red");
+assert.ok(swT.includes("esPrivada"), "SW sin respaldo offline para el admin");
+assert.ok(!servidorT.includes("valor: parseMonto(obra.monto)"),
+  "portal cliente recibe el monto de la obra");
+assert.ok(!clienteT.includes("Valor de la obra"),
+  "portal cliente muestra el valor de la obra");
+console.log("OK regresion 518: offline sin blanco y cliente sin montos.");
+
+/* Regresion 519: tarjetas PC compactas, Ajustes alineado con su marco,
+   campana pequena y guia automatica una vez, sin boton en el menu,
+   en VIGIA y en la parte del cliente. */
+assert.ok(publica.includes("@media(min-width:901px)"), "sin tarjetas PC compactas");
+assert.ok(publica.includes(".resumen-grid{width:min(960px,100%);max-width:960px"),
+  "tarjetas PC siguen alargadas a 1040");
+assert.ok(publica.includes(".head{justify-content:space-between!important;width:min(960px,100%)"),
+  "Ajustes alejado del marco de las tarjetas");
+assert.ok(publica.includes("#vigia-campana{width:40px;min-width:40px;height:40px"),
+  "circunferencia de la campana grande otra vez");
+assert.ok(!publica.includes("btn.id='guia-ia-btn'"),
+  "boton Guia volvio al menu");
+assert.ok(publica.includes("guiaAutoProgramada"),
+  "guia de VIGIA no sale sola una vez al cliente nuevo");
+assert.ok(clienteT.includes("vigia-guia-cliente"),
+  "parte del cliente sin guia automatica");
+assert.ok(clienteT.includes("vigia-guia-cliente:"),
+  "guia del cliente no recuerda que ya salio");
+console.log("OK regresion 519: tarjetas compactas, campana pequena y guia automatica.");

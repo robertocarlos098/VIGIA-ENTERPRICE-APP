@@ -129,7 +129,7 @@ async function main() {
     assert.strictEqual(r.json.acceso.vencido, true);
     assert.strictEqual(r.json.acceso.nivel, 'basico');
     assert.strictEqual(r.json.acceso.permitido, true);
-    assert.strictEqual(r.json.acceso.limites.obras, 2);
+    assert.strictEqual(r.json.acceso.limites.obras, 3);
     assert.strictEqual(r.json.acceso.limites.fotos, 100);
     assert.strictEqual(r.json.acceso.limites.extras, false);
     assert.strictEqual(r.json.acceso.vencimiento, '2026-02-01');
@@ -140,17 +140,17 @@ async function main() {
     assert.strictEqual(r.json.acceso.vencido, true);
     assert.strictEqual(r.json.acceso.tipoVencimiento, 'prueba');
     const avanzado = r.json.planes.find((x) => x.id === 'empresa');
-    assert.strictEqual(avanzado.nombre, 'Avanzado');
+    assert.strictEqual(avanzado.nombre, 'Empresarial');
     assert.strictEqual(avanzado.precioVisibleRD, 3000);
     assert.strictEqual(avanzado.dias, 30);
-    const tresObras = { obras: [1, 2, 3].map((n) => ({
+    const tresObras = { obras: [1, 2, 3, 4].map((n) => ({
       id: 'O' + n, name: 'Obra ' + n, fotos: []
     })), entradas: [], lugares: [] };
     r = await pedir(puerto, 'PUT', '/api/estado', tresObras,
       { Authorization: 'Bearer token-vencido', 'X-Vigia-Version': '0' });
     assert.strictEqual(r.status, 402, JSON.stringify(r.json));
     assert.ok(r.json.error.includes('Básica gratis'));
-    const dosObras = { obras: [1, 2].map((n) => ({
+    const dosObras = { obras: [1, 2, 3].map((n) => ({
       id: 'O' + n, name: 'Obra ' + n, fotos: []
     })), entradas: [], lugares: [] };
     r = await pedir(puerto, 'PUT', '/api/estado', dosObras,

@@ -40,8 +40,10 @@ async function main() {
   const sw = fs.readFileSync(
     path.join(raiz, '02-Frontend', '03-Compartido', 'service-worker.js'), 'utf8');
 
-  assert.ok(publica.includes("var VERSION_APP='3.1.5.8.0X';"), 'version publica 3.1.5.8.0X');
-  assert.ok(privada.includes("var VERSION_ADMIN = '3.1.5.8.0X';"), 'version admin 3.1.5.8.0X');
+  const versionApp = (publica.match(/var VERSION_APP='([^']+)';/) || [])[1];
+  assert.ok(/^3\.11\.\d+UI$/.test(versionApp || ''), 'version publica actual: ' + versionApp);
+  assert.ok(privada.includes("var VERSION_ADMIN = '" + versionApp + "';"),
+    'version admin igual a la publica');
   assert.ok(publica.includes('/api/version?actual='), 'publica revisa version en Render');
   assert.ok(privada.includes('/api/version?actual='), 'admin revisa version en Render');
   assert.ok(publica.includes("5*60*1000"), 'publica revisa actualizaciones con la app abierta');
@@ -55,7 +57,8 @@ async function main() {
   assert.ok(publica.includes('#vigia-login{position:fixed;inset:0;height:auto;min-height:100dvh'), 'login a pantalla completa en movil');
   assert.ok(publica.includes('__vigiaMiPosicion') && publica.includes('getCurrentPosition'), 'mi ubicacion pide lectura rapida y te lleva a tu punto');
   assert.ok(publica.includes('map.setView(ll,Math.max(map.getZoom()||16,16),{animate:false})'), 'mi ubicacion sin vuelo animado que friza el movil');
-  assert.ok(sw.includes("vigia-red-primero-3.1.5.8.0X-v65"), 'cache nueva de la version 3.1.5.8.0X');
+  assert.ok(sw.includes('vigia-red-primero-' + versionApp + '-v'),
+    'cache nueva de la version actual');
   assert.ok(sw.includes('SKIP_WAITING'), 'service worker aplica la actualizacion');
   assert.ok(publica.includes('tocar no marca azul') && publica.includes('button,button *,[data-act],[data-act] *'), 'menus sin marca azul al tocar');
   assert.ok(publica.includes('body:not(.dark):not(.alto-contraste) .menu-lista'), 'tema claro claro en menus');
@@ -64,7 +67,7 @@ async function main() {
   assert.ok(privada.includes('body:not(.tema-oscuro) aside') && privada.includes('button,button *,[data-act],[data-act] *,summary,summary *') && privada.includes("document.documentElement.style.colorScheme=temaAdmin==='oscuro'?'dark':'light'"), 'admin claro y sin marca azul');
   assert.ok(publica.includes('pf-actualizar-ahora'), 'boton Actualizar dentro de Informacion del software');
   assert.ok(publica.includes('vigia-actualizacion-disponible'), 'actualizacion avisa a la campana');
-  assert.ok(publica.includes('.head{justify-content:space-between!important}'), 'logo solo a la izquierda');
+  assert.ok(publica.includes('.head{justify-content:space-between!important;width:min(960px,100%)'), 'logo a la izquierda y Ajustes alineado con el marco');
   assert.ok(publica.includes('Cabecera como la referencia del cliente'), 'cabecera como la referencia');
   assert.ok(publica.includes('body.dark .gps-coords'), 'coordenadas GPS claras en tema claro');
   assert.ok(!publica.includes('background:rgba(17,24,39,.78)'), 'sin mancha negra en el GPS');
@@ -86,9 +89,9 @@ async function main() {
   assert.ok(!publica.includes('.vi-panel{width:min(1040px'), 'clima ya no abarca tanto');
   assert.ok(privada.includes("['clima','Clima']"), 'clima en el menu del admin');
   assert.ok(privada.includes('vClimaAdmin') && privada.includes('Solo lectura'), 'clima admin solo consulta');
-  assert.ok(publica.includes('#vigia-campana{width:58px;min-width:58px;height:58px'), 'campana redonda a la altura de Ajustes');
+  assert.ok(publica.includes('#vigia-campana{width:40px;min-width:40px;height:40px'), 'campana pequena, circunferencia de 40 a la altura de Ajustes');
   assert.ok(publica.includes('.head .marca img{width:88px;height:88px'), 'logo grande solo a la izquierda');
-  assert.ok(publica.includes('#vigia-notificaciones{position:fixed;z-index:1300;top:138px;right:14px'), 'panel de notificaciones a la derecha');
+  assert.ok(publica.includes('#vigia-notificaciones{position:fixed;z-index:1300;top:92px;right:max(14px,calc((100vw - 960px)/2))'), 'panel de notificaciones pegado a la campana, alineado con el marco');
   assert.ok(fs.readFileSync(path.join(raiz,'01-Backend','server.js'),'utf8').includes('[a-z]?)+'), 'servidor lee la version completa con letra');
   assert.ok(publica.includes('var EXTRAS=\'[data-act="pdf"],#bit-csv'), 'informe diario PDF fuera de extras');
   assert.ok(!publica.includes('var EXTRAS=\'[data-inf="abrir"]'), 'informe diario PDF no abre Ajustes ni Planes');
@@ -127,8 +130,8 @@ async function main() {
   try {
     let r = await pedir(puerto, 'GET', '/api/version');
     assert.strictEqual(r.status, 200);
-    assert.strictEqual(r.json.version, '3.1.5.8.0X');
-    assert.strictEqual(r.json.backend, '3.1.5.8.0X');
+    assert.strictEqual(r.json.version, versionApp);
+    assert.strictEqual(r.json.backend, versionApp);
     assert.ok(String(r.headers['cache-control']).includes('no-store'));
 
     r = await pedir(puerto, 'GET', '/api/anuncios');

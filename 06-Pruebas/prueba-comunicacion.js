@@ -574,9 +574,9 @@ async function main() {
     assert.ok(privadaPreciosHtml.includes('Recibir pagos · Tarjeta y PayPal') &&
       !privadaPreciosHtml.includes('Cuentas bancarias para transferencia'),
       'Configuracion del admin trae pasarela tarjeta/PayPal sin cuentas bancarias');
-    assert.ok(privadaPreciosHtml.includes("campoPlan('empresa','Plan Avanzado')") &&
+    assert.ok(privadaPreciosHtml.includes("campoPlan('empresa','Plan Empresarial')") &&
       privadaPreciosHtml.includes(' · Precio en la app RD$'),
-      'El admin pone el precio visible del Plan Avanzado');
+      'El admin pone el precio visible del Plan Empresarial');
     assert.ok(privadaPreciosHtml.includes('Aplicar pasarela y precios en la app'),
       'El admin aplica la pasarela y los precios para la app publica');
     const publicaHtml = (await pedir(puerto, 'GET', '/')).texto;
@@ -586,14 +586,15 @@ async function main() {
       'La publica trae pasarela tarjeta/PayPal sin datos bancarios');
     assert.ok(publicaHtml.includes('>Pagar planes</button>') && publicaHtml.includes('function pintarBancos()') && publicaHtml.includes('#pp-desplegar{align-self:flex-start;width:auto'),
       'Ajustes despliega Pagar planes premium sin cortarse');
-    assert.ok(publicaHtml.includes('Número de tarjeta') && publicaHtml.includes('pp-form-tarjeta'),
-      'La publica trae pasarela de tarjeta');
+    assert.ok(publicaHtml.includes('pp-ir-tarjeta') && publicaHtml.includes('pp-ir-paypal') &&
+      !publicaHtml.includes('pp-form-tarjeta'),
+      'La publica sale a la pasarela externa de tarjeta/PayPal');
     assert.ok(publicaHtml.includes('id="pp-metodo-tarjeta"') &&
       publicaHtml.includes('id="pp-boton-tarjeta"') &&
       publicaHtml.includes('id="pp-boton-paypal"'),
       'La pasarela sale desplegada dentro de las opciones de pago');
-    assert.ok(publicaHtml.includes('onClick:validarAntesDePagar'),
-      'La pasarela valida el precio antes de abrir el cobro');
+    assert.ok(publicaHtml.includes('/api/pagos/enlace-externo'),
+      'La pasarela pide el enlace externo antes de salir a pagar');
     assert.ok(publicaHtml.includes('Tu mes gratis con funciones extras terminó'),
       'La publica avisa cuando se agotan los dias gratis');
     assert.ok(!publicaHtml.includes('var Wm="\n<script>'),
@@ -620,7 +621,7 @@ async function main() {
     assert.strictEqual(r.json.planes.find((x) => x.id === 'profesional').precio, 25);
     assert.strictEqual(r.json.planes.find((x) => x.id === 'profesional').precioVisibleRD, 1500);
     const avanzado = r.json.planes.find((x) => x.id === 'empresa');
-    assert.strictEqual(avanzado.nombre, 'Avanzado');
+    assert.strictEqual(avanzado.nombre, 'Empresarial');
     assert.strictEqual(avanzado.precioVisibleRD, 3000);
     r = await pedir(puerto, 'POST', '/api/pagos/paypal/crear-orden',
       { plan: 'profesional' }, sesion);

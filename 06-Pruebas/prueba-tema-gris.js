@@ -27,7 +27,7 @@ assert.ok(publica.includes('#m-fotos .btn,#m-fotos label.btn'),
 assert.ok(publica.includes('#vigia-login .vl-panel{width:min(322px,100%)'),
   'acceso un poco mas pequeno');
 assert.ok(publica.includes('width:min(306px,100%)'), 'acceso pequeno en movil');
-assert.ok(publica.includes("var VERSION_APP='3.1.5.8.0X';"), 'version G');
+assert.ok(/var VERSION_APP='3\.11\.\d+UI';/.test(publica), 'version actual');
 /* Lo que ya funcionaba sigue ahi. */
 for (const marca of ['id="m-fotos"', 'id="gps-map"', 'data-sesacc="evidencia"',
   'id="mf-file"', 'id="vl-entrar"', 'vigia-ia-viva-cliente',

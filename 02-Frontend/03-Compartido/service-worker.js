@@ -3,13 +3,24 @@
    Si Render esta dormido o no hay internet, entra la copia guardada
    UNA vez y la nueva se guarda en silencio para la proxima apertura.
    Nunca se pinta la vieja y despues se reemplaza por la nueva. */
-const CACHE = 'vigia-red-primero-3.11.515UI-v79';
+const CACHE = 'vigia-red-primero-3.11.530UI-v81';
 const ESPERA_RED_MS = 4000;
 
 /* La version nueva del service worker entra sola, sin esperar a que
    el cliente toque un boton ni recargar la app abierta. */
 self.addEventListener('install', (event) => {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil((async () => {
+    /* Copia de arranque: si la primera apertura siguiente es sin red,
+       la app abre igual en vez de quedar en blanco. */
+    try {
+      const cache = await caches.open(CACHE);
+      if (!(await cache.match('/'))) {
+        const respuesta = await fetch('/');
+        if (respuesta.ok) await cache.put('/', respuesta.clone());
+      }
+    } catch (error) { /* sin red al instalar: se guarda en la proxima visita */ }
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('message', (event) => {
@@ -18,7 +29,17 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
+    /* Antes de borrar la cache vieja, pasar su copia a la nueva:
+       borrar primero dejaba la app en blanco si se abria sin red. */
     const nombres = await caches.keys();
+    const nueva = await caches.open(CACHE);
+    for (const ruta of ['/', '/privada']) {
+      if (await nueva.match(ruta)) continue;
+      const copiaVieja = await caches.match(ruta);
+      if (copiaVieja) {
+        try { await nueva.put(ruta, copiaVieja.clone()); } catch (error) {}
+      }
+    }
     await Promise.all(nombres.filter((n) => n !== CACHE).map((n) => caches.delete(n)));
     await self.clients.claim();
   })());
@@ -32,7 +53,8 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return;
   const esPublica = url.pathname === '/' || url.pathname === '/publica' ||
     url.pathname === '/instalar';
-  if (!esPublica || peticion.mode !== 'navigate') return;
+  const esPrivada = url.pathname === '/privada' || url.pathname === '/admin';
+  if ((!esPublica && !esPrivada) || peticion.mode !== 'navigate') return;
   /* Sin {cache:'no-store'} sobre una navegacion: el servidor ya manda
      no-store y ese override puede tumbar el fetch en el movil. */
   const respuestaRed = fetch(peticion);
@@ -45,7 +67,8 @@ self.addEventListener('fetch', (event) => {
   }).catch(() => {});
   event.waitUntil(guardarCopia);
   event.respondWith((async () => {
-    const respaldo = await caches.match(url.pathname) || await caches.match('/');
+    const respaldo = await caches.match(url.pathname) ||
+      await caches.match(esPrivada ? '/privada' : '/');
     if (!respaldo) return respuestaRed;
     /* Carrera unica: gana la red si responde a tiempo; si no, la copia.
        Lo que pierda no reemplaza la pantalla despues. */

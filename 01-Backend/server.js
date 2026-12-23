@@ -44,7 +44,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '3.11.515UI';
+const VERSION = '3.11.530UI';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -550,13 +550,13 @@ async function accesoCliente(almacen, usuario, crearPrueba) {
   const pagado = !!(cliente && (cliente.ultimoPago || cliente.activacionManual)) &&
     !vencido;
   let nivel = 'basico';
-  if (pagado && (planTexto.includes('empresa') || planTexto.includes('avanzado'))) {
+  if (pagado && (planTexto.includes('empresa') || planTexto.includes('empresarial') || planTexto.includes('avanzado'))) {
     nivel = 'empresa';
   }
   else if (pagado) nivel = 'profesional';
   else if (gratis && !vencido) nivel = 'profesional';
   const enPrueba = gratis && !vencido && !pagado;
-  const nombrePlan = nivel === 'empresa' ? 'Avanzado'
+  const nombrePlan = nivel === 'empresa' ? 'Empresarial'
     : nivel === 'profesional'
       ? (enPrueba ? 'Profesional · mes gratis' : 'Profesional')
       : 'Básica gratis';
@@ -576,7 +576,7 @@ function mensajeAcceso(acceso) {
   if (acceso.suspendido) {
     return 'Tu cuenta está suspendida. Comunícate con el administrador de VIGIA.';
   }
-  return 'Estás en la versión Básica gratis. Paga Profesional o Avanzado ' +
+  return 'Estás en la versión Básica gratis. Paga Profesional o Empresarial ' +
     'en Ajustes > Planes y pagos para subir más fotos y usar las funciones extras. Tus obras siguen guardadas.';
 }
 function resumenAcceso(acceso) {
@@ -2412,7 +2412,7 @@ function pedirJson(url, headers, opciones) {
       res.on('end', () => {
         let datos = null;
         try { datos = JSON.parse(cuerpo); } catch (e) { /* respuesta no JSON */ }
-        resolve({ status: res.statusCode, datos });
+        resolve({ status: res.statusCode, datos, crudo: cuerpo });
       });
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
@@ -2888,14 +2888,14 @@ function servirHtml(req, res, ruta, transformar) {
 /* ------------------------- cobro PayPal (alquiler) ------------------------- */
 const PLANES_ALQUILER = [
   { id: 'basico', nombre: 'Básica', gratis: true,
-    limites: { obras: 2, fotos: 100, extras: false },
-    descripcion: 'Gratis: 2 obras, 100 fotos, bitácora, GPS e informe diario PDF.' },
+    limites: { obras: 3, fotos: 100, extras: false },
+    descripcion: 'Gratis: 3 obras, 100 fotos, bitácora, GPS e informe diario PDF.' },
   { id: 'profesional', nombre: 'Profesional',
-    limites: { obras: 15, fotos: 2000, extras: true },
-    descripcion: '15 obras, 2,000 fotos, cronograma y exportación CSV.' },
-  { id: 'empresa', nombre: 'Avanzado',
-    limites: { obras: 500, fotos: 20000, extras: true },
-    descripcion: 'Funciones extras, hasta 500 obras y 20,000 fotos y adjuntos.' }
+    limites: { obras: 7, fotos: 2000, extras: true },
+    descripcion: '7 obras, 2,000 fotos, funciones extras, cronograma y exportación CSV.' },
+  { id: 'empresa', nombre: 'Empresarial',
+    limites: { obras: 9999, fotos: 20000, extras: true },
+    descripcion: 'Obras ilimitadas y todas las funciones: 20,000 fotos y adjuntos, cronograma, CSV y Excel.' }
 ];
 function limitesPlan(nivel) {
   const plan = PLANES_ALQUILER.find((x) => x.id === nivel) || PLANES_ALQUILER[0];
@@ -2957,19 +2957,20 @@ function mensajeLimite(acceso, uso) {
   const lim = acceso.limites;
   if (uso.obras > lim.obras) {
     return 'Tu versión ' + acceso.plan + ' permite ' + lim.obras +
-      ' obras activas. Paga Profesional o Empresa en Ajustes > Alquiler de VIGIA para crear más obras.';
+      ' obras activas. Paga Profesional o Empresarial en Ajustes > Planes y pagos para crear más obras.';
   }
   return 'Tu versión ' + acceso.plan + ' permite ' + lim.fotos +
-    ' fotos y adjuntos. Paga Profesional o Empresa en Ajustes > Alquiler de VIGIA para subir más fotos y usar las funciones extras.';
+    ' fotos y adjuntos. Paga Profesional o Empresarial en Ajustes > Planes y pagos para subir más fotos y usar las funciones extras.';
 }
 function configCobroDefecto() {
   return {
     id: 'main', proveedor: 'PayPal', activo: true, modo: 'sandbox',
     moneda: 'USD', correoReceptor: '', bancos: [],
+    linkTarjeta: { profesional: '', empresa: '' },
     planes: {
-      basico: { precio: 0, dias: 30 },
-      profesional: { precio: 0, precioVisibleRD: 0, dias: 30 },
-      empresa: { precio: 0, precioVisibleRD: 3000, dias: 30 }
+      basico: { precio: 0, precioVisibleRD: 0, dias: 30 },
+      profesional: { precio: 25, precioVisibleRD: 1500, dias: 30 },
+      empresa: { precio: 50, precioVisibleRD: 3000, dias: 30 }
     }
   };
 }
@@ -2984,21 +2985,35 @@ function normalizarBancos(valor) {
     documento: texto(b && b.documento, 40).trim()
   })).filter((b) => b.banco && b.numero);
 }
+function enlaceSeguroCobro(valor) {
+  try {
+    const u = new URL(texto(valor, 600).trim());
+    return u.protocol === 'https:' ? u.toString() : '';
+  } catch (e) { return ''; }
+}
 function normalizarConfigCobro(valor) {
   const base = configCobroDefecto();
   const v = esObjeto(valor) ? valor : {};
   const planes = esObjeto(v.planes) ? v.planes : {};
   for (const plan of PLANES_ALQUILER) {
     const p = esObjeto(planes[plan.id]) ? planes[plan.id] : {};
+    const defecto = base.planes[plan.id];
+    const precioGuardado = Math.max(0, Math.round(numero(p.precio, 0) * 100) / 100);
+    const visibleGuardado = Math.max(0, Math.round(numero(p.precioVisibleRD, 0) * 100) / 100);
+    /* Precio en cero = todavia sin poner: se usa el precio del plan
+       (Profesional RD$1,500 / USD 25, Empresarial RD$3,000 / USD 50).
+       Un precio mayor que cero puesto en el panel privado manda. */
     base.planes[plan.id] = {
-      precio: Math.max(0, Math.round(numero(p.precio, 0) * 100) / 100),
-      precioVisibleRD: Math.max(0, Math.round(numero(
-        p.precioVisibleRD != null
-          ? p.precioVisibleRD
-          : base.planes[plan.id].precioVisibleRD, 0) * 100) / 100),
+      precio: precioGuardado > 0 ? precioGuardado : defecto.precio,
+      precioVisibleRD: visibleGuardado > 0 ? visibleGuardado : defecto.precioVisibleRD,
       dias: Math.max(1, Math.min(3650, Math.round(numero(p.dias, 30)) || 30))
     };
   }
+  const enlaces = esObjeto(v.linkTarjeta) ? v.linkTarjeta : {};
+  base.linkTarjeta = {
+    profesional: enlaceSeguroCobro(enlaces.profesional),
+    empresa: enlaceSeguroCobro(enlaces.empresa)
+  };
   base.activo = v.activo !== false;
   base.modo = String(v.modo || '').toLowerCase() === 'live' ? 'live' : 'sandbox';
   base.moneda = ['USD', 'EUR'].includes(String(v.moneda || '').toUpperCase())
@@ -3065,6 +3080,8 @@ function configCobroPublica(env, config) {
     ok: true, proveedor: 'PayPal', activo: config.activo, modo,
     moneda: config.moneda,
     paypalConfigurado: paypalConfigurado(env),
+    correoPayPal: config.correoReceptor || '',
+    linkTarjeta: config.linkTarjeta || { profesional: '', empresa: '' },
     bancos: [],
     transferenciaActiva: false,
     clientId: paypalConfigurado(env) ? String(env.PAYPAL_CLIENT_ID).trim() : '',
@@ -3364,7 +3381,35 @@ function movimientosCliente(estado, obra) {
   return movs.filter((m) => m.descripcion || m.fecha)
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 30);
 }
-function datosPortalCliente(estado, obra, token, enlace, guardado) {
+/* Ayuda del area cliente: SOLO lo que el admin configura en el panel
+   privado (Ajustes > Ayuda del area cliente). Si esta vacio, el portal
+   no muestra correo ni telefono de nadie. */
+function normalizarAyudaCliente(valor) {
+  const v = esObjeto(valor) ? valor : {};
+  const correo = texto(v.correo, 160).trim().toLowerCase();
+  const whatsapp = texto(v.whatsapp, 40).replace(/\D/g, '');
+  return {
+    correo: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) ? correo : '',
+    whatsapp: whatsapp.length >= 7 ? whatsapp : '',
+    texto: texto(v.texto, 300).trim()
+  };
+}
+async function leerConfigAyuda(almacen) {
+  const registro = await almacen.getRecord('nexgile_ayuda_cliente', 'main')
+    .catch(() => null);
+  return normalizarAyudaCliente(registro ? registro.value : null);
+}
+function avanceDeObra(obra) {
+  const directo = Math.max(0, Math.min(100, numero(obra && obra.avance, 0)));
+  if (directo > 0) return Math.round(directo);
+  const etapas = listaCliente(obra && obra.vencimientos)
+    .map((v) => numero(v && v.avance, 0))
+    .filter((n) => Number.isFinite(n));
+  if (!etapas.length) return 0;
+  const promedio = etapas.reduce((a, b) => a + Math.max(0, Math.min(100, b)), 0) / etapas.length;
+  return Math.round(Math.max(0, Math.min(100, promedio)));
+}
+function datosPortalCliente(estado, obra, token, enlace, guardado, ayuda) {
   const perfil = perfilDueno(estado);
   const entradas = listaCliente(estado && estado.entradas)
     .filter((e) => String(e.obra) === String(obra.id))
@@ -3420,8 +3465,10 @@ function datosPortalCliente(estado, obra, token, enlace, guardado) {
       descripcion: campoCliente(v, ['descripcion', 'detalle']),
       inicio: campoCliente(v, ['inicio', 'fechaInicio']),
       fin, orden: i + 1,
-      estado: fin && fin.slice(0, 10) < hoy ? 'Retrasada' : 'Pendiente',
-      avance: numero(v.avance, 0)
+      estado: numero(v.avance, 0) >= 100 ? 'Completada'
+        : numero(v.avance, 0) > 0 ? 'En curso'
+        : fin && fin.slice(0, 10) < hoy ? 'Retrasada' : 'Pendiente',
+      avance: Math.max(0, Math.min(100, numero(v.avance, 0)))
     };
   });
   if (!cronograma.length && (obra.cronoInicio || obra.cronoEntrega)) {
@@ -3432,6 +3479,15 @@ function datosPortalCliente(estado, obra, token, enlace, guardado) {
     }];
   }
   const coords = parseCoords(obra);
+  const avanceObra = avanceDeObra(obra);
+  const inicios = cronograma.map((e) => e.inicio).filter(Boolean).sort();
+  const fines = cronograma.map((e) => e.fin).filter(Boolean).sort();
+  const etapaActualObj = cronograma.find((e) => e.avance > 0 && e.avance < 100) ||
+    cronograma.find((e) => e.estado === 'En curso' || e.estado === 'Retrasada') ||
+    cronograma.find((e) => e.estado !== 'Completada') || null;
+  const proximaObj = etapaActualObj
+    ? cronograma.find((e) => e.orden > etapaActualObj.orden && e.estado !== 'Completada')
+    : null;
   const actualizado = (guardado && guardado.actualizadoEn) ||
     (bitacora[0] && bitacora[0].fecha) || (fotos[0] && fotos[0].fecha) || '';
   return {
@@ -3439,22 +3495,25 @@ function datosPortalCliente(estado, obra, token, enlace, guardado) {
     cliente: { nombre: texto(enlace && enlace.nombreCliente, 120) },
     ingeniero: {
       nombre: perfil.nombre || texto(obra.resp, 120),
-      cargo: perfil.cargo, empresa: perfil.empresa, telefono: perfil.telefono
+      cargo: perfil.cargo, empresa: perfil.empresa
     },
+    ayuda: normalizarAyudaCliente(ayuda),
     obra: {
       id: texto(obra.id, 120), nombre: texto(obra.name, 200),
       codigo: texto(obra.code, 60), estado: texto(obra.estado || 'En ejecución', 80),
       descripcion: texto(obra.sub, 600),
       ubicacion: texto(obra.lugar || obra.direccion || obra.zone, 300),
       zona: texto(obra.zone, 160), responsable: texto(obra.resp, 120),
-      avance: Math.max(0, Math.min(100, numero(obra.avance, 0))),
-      valor: parseMonto(obra.monto) || listaCliente(obra.presupuesto)
-        .reduce((total, partida) => total +
-          Math.max(0, numero(partida && partida.presupuesto, 0)), 0),
-      etapa_actual: texto(obra.etapa || obra.etapaActual || obra.sub, 120),
+      avance: avanceObra,
+      tipo_obra: texto(obra.tipo || obra.tipoObra || obra.categoria, 120),
+      alcance: texto(obra.alcance || obra.alcancePublicado, 600),
+      etapa_actual: texto(obra.etapa || obra.etapaActual ||
+        (etapaActualObj && etapaActualObj.nombre) || '', 120),
+      proxima_etapa: texto(obra.proximaEtapa ||
+        (proximaObj && proximaObj.nombre) || '', 120),
       coords: coords ? coords.lat + ',' + coords.lng : texto(obra.coords, 80),
-      fecha_inicio: texto(obra.cronoInicio, 30),
-      fecha_entrega: texto(obra.cronoEntrega, 30),
+      fecha_inicio: texto(obra.cronoInicio || inicios[0] || '', 30),
+      fecha_entrega: texto(obra.cronoEntrega || fines[fines.length - 1] || '', 30),
       lat: coords ? coords.lat : '', lng: coords ? coords.lng : '',
       foto_portada: fotos.length ? fotos[fotos.length - 1].url : '',
       actualizado_en: texto(actualizado, 60)
@@ -3938,11 +3997,12 @@ async function contextoPortalCliente(almacen, env, segmento, obraPedida) {
   const climaPermitido = perfil.tipoIa === 'completa' || perfil.tipoIa === 'clima';
   const clima = climaPermitido && coords
     ? await obtenerClimaIa(env, coords.lat, coords.lng) : null;
-  const portal = datosPortalCliente(estado, obra, token, enlace, guardado);
+  const ayuda = await leerConfigAyuda(almacen);
+  const portal = datosPortalCliente(estado, obra, token, enlace, guardado, ayuda);
   const analisis = analizarObraIa(estado, obra, clima);
   portal.obras = (esTodas ? obras : [obra]).map((o) => ({
     id: texto(o.id, 120), nombre: texto(o.name, 200),
-    avance: Math.max(0, Math.min(100, numero(o.avance, 0))),
+    avance: avanceDeObra(o),
     estado: texto(o.estado, 80), zona: texto(o.zone, 160),
     seleccionada: String(o.id) === String(obra.id)
   }));
@@ -4068,7 +4128,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow">' +
-    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.11.515UI">' +
+    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.11.530UI">' +
     '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
     '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
     'background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#111827;line-height:1.5}' +
@@ -4095,7 +4155,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
     '.mov{display:grid;grid-template-columns:118px 1fr;gap:10px}.mov time{color:#64748b;font-size:12px;font-weight:700}' +
     '@media(max-width:560px){.caja{padding:18px 12px 42px}h1{font-size:25px}.fotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mov{grid-template-columns:1fr;gap:2px}.adj img{max-width:180px;max-height:140px}}' +
     'footer{color:#94a3b8;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.11.515UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.11.530UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
     '<span class="solo">SOLO LECTURA PARA EL CLIENTE</span>' +
     (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
     '<h1>' + escaparHtml(obra.name) + '</h1>' +
@@ -4203,7 +4263,7 @@ function paginaClienteTodas(obras, expiraEn, token) {
     '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
     '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
     'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.11.515UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.11.530UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
     '<h1>Sus obras</h1>' +
     '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
     (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
@@ -4226,6 +4286,7 @@ function crearServidor(opciones) {
   const opts = opciones || {};
   const env = opts.env || process.env;
   const almacen = opts.almacen;
+  const estadoArranque = opts.estadoArranque || { listo: true };
   const validarToken = opts.validarToken || crearValidadorSupabase(env);
   programarRespaldos(almacen, env);
 
@@ -4520,7 +4581,7 @@ function crearServidor(opciones) {
       return responder(res, 200, await ejecutarMotor(
         process.env.JAVA_BIN || 'java', [RUTA_MOTOR_JAVA], datos, 'Java'));
     }
-    if (ruta === '/api/motor/cubicacion') {
+    if (ruta === '/api/motor/cubicacion' || ruta === '/api/motor/ribbon') {
       if (!fs.existsSync(RUTA_MOTOR_CPP)) {
         throw new ErrorHttp(503,
           'El motor C++ no esta compilado en este servidor.');
@@ -4569,8 +4630,19 @@ function crearServidor(opciones) {
           actualizacion: 'automatica', hora: ahora()
         }, { 'Cache-Control': 'no-store' });
       }
+      if (!estadoArranque.listo && ruta.indexOf('/api/') === 0 &&
+          ruta !== '/api/salud' && ruta !== '/api/version') {
+        /* Anti-502: la app y la salud responden desde el primer
+           segundo; la API espera a que la base conecte y lo dice
+           en JSON en vez de tumbar el servidor. */
+        return responder(res, 503, {
+          error: 'La base de datos esta conectando. Reintenta en unos segundos.',
+          conectando: true
+        }, { 'Retry-After': '10' });
+      }
       if ((ruta === '/api/motor/presupuesto'
           || ruta === '/api/motor/cubicacion'
+          || ruta === '/api/motor/ribbon'
           || ruta === '/api/motor/ensayos') && req.method === 'POST') {
         return await rutaMotor(req, res, ruta);
       }
@@ -4881,6 +4953,128 @@ function crearServidor(opciones) {
         }
         return responder(res, 200, salida);
       }
+      if (ruta === '/api/pagos/enlace-externo' && req.method === 'POST') {
+        /* Pago fuera de la app: el cliente toca Tarjeta o PayPal y sale
+           a la pasarela segura. En PayPal ve el correo receptor puesto
+           en el panel privado. VIGIA nunca ve ni guarda la tarjeta. */
+        const usuario = await usuarioPublico(req);
+        const cuerpo = await leerJson(req);
+        const config = await leerConfigCobro(almacen);
+        if (!config.activo) throw new ErrorHttp(503, 'El cobro esta desactivado en Configuracion.');
+        const plan = PLANES_ALQUILER.find((x) => x.id === String(cuerpo.plan || '').toLowerCase());
+        if (!plan || plan.gratis) throw new ErrorHttp(400, 'Elige Profesional o Empresarial para pagar.');
+        const metodo = String(cuerpo.metodo || '').toLowerCase() === 'tarjeta' ? 'tarjeta' : 'paypal';
+        const precio = config.planes[plan.id].precio;
+        const dias = config.planes[plan.id].dias;
+        if (!(precio > 0)) {
+          throw new ErrorHttp(503, 'El precio del plan ' + plan.nombre +
+            ' todavia no esta puesto en el panel privado.');
+        }
+        limitar(req, 'pago-externo:' + usuario.id, 20);
+        const pagoId = 'PAY-' + crypto.randomUUID().slice(0, 8).toUpperCase();
+        const clienteId = idCorto('CL', usuario.id);
+        const origen = origenPublico(req, env);
+        const linkTarjeta = config.linkTarjeta && config.linkTarjeta[plan.id];
+        let url = '';
+        let proveedor = '';
+        if (metodo === 'tarjeta' && linkTarjeta) {
+          /* Pasarela de tarjeta propia (enlace de pago pegado en el
+             panel privado, ej. Stripe o Azul): solo se redirige. */
+          url = linkTarjeta;
+          try {
+            const u = new URL(url);
+            if (/stripe\.com$/i.test(u.hostname)) {
+              u.searchParams.set('client_reference_id', pagoId);
+              url = u.toString();
+            }
+          } catch (e) { /* enlace ya validado al guardarlo */ }
+          proveedor = 'Tarjeta (enlace externo)';
+        } else {
+          const correo = String(config.correoReceptor || '').trim();
+          if (!correo) {
+            throw new ErrorHttp(503, 'Falta el correo PayPal receptor en el panel privado ' +
+              '(Cobro con tarjeta y PayPal). Sin ese correo no se puede salir a pagar.');
+          }
+          const modo = paypalModo(env, config);
+          const hostPaypal = modo === 'live' ? 'www.paypal.com' : 'www.sandbox.paypal.com';
+          const q = new URLSearchParams({
+            cmd: '_xclick', business: correo,
+            item_name: 'VIGIA Plan ' + plan.nombre + ' ' + dias + ' dias',
+            amount: precio.toFixed(2), currency_code: config.moneda,
+            custom: pagoId, invoice: pagoId, no_shipping: '1', rm: '1',
+            charset: 'utf-8',
+            return: origen + '/?pago=ok',
+            cancel_return: origen + '/?pago=cancelado',
+            notify_url: origen + '/api/pagos/paypal/ipn'
+          });
+          url = 'https://' + hostPaypal + '/cgi-bin/webscr?' + q.toString();
+          proveedor = metodo === 'tarjeta' ? 'Tarjeta (PayPal externo)' : 'PayPal (externo)';
+        }
+        const pago = {
+          id: pagoId, proveedor, estado: 'Creada', modo: paypalModo(env, config),
+          ordenId: '', enlaceExterno: true, clienteId,
+          usuarioId: usuario.id, email: texto(usuario.email, 200),
+          nombre: texto(usuario.nombre, 160), plan: plan.nombre, planId: plan.id,
+          monto: precio, moneda: config.moneda,
+          precioVisibleRD: config.planes[plan.id].precioVisibleRD,
+          dias, fecha: ahora()
+        };
+        await almacen.upsertRecord('nexgile_payments', pagoId, pago, 'publica');
+        return responder(res, 201, {
+          ok: true, url, pagoId, plan: plan.nombre, metodo,
+          monto: precio, moneda: config.moneda, dias,
+          correoPayPal: config.correoReceptor || ''
+        });
+      }
+      if (ruta === '/api/pagos/paypal/ipn' && req.method === 'POST') {
+        /* PayPal avisa aqui cuando el pago externo se completa. Solo se
+           activa si PayPal verifica el aviso (VERIFIED) y coinciden
+           receptor, monto, moneda y la referencia creada por VIGIA. */
+        const crudo = await leerCuerpo(req);
+        const params = new URLSearchParams(crudo);
+        const config = await leerConfigCobro(almacen);
+        const modo = paypalModo(env, config);
+        const verificacion = await pedirJson(
+          (modo === 'live' ? 'https://ipnpb.paypal.com' : 'https://ipnpb.sandbox.paypal.com') +
+            '/cgi-bin/webscr', {},
+          { method: 'POST', bodyCrudo: 'cmd=_notify-validate&' + crudo,
+            contentType: 'application/x-www-form-urlencoded' }).catch(() => null);
+        if (!verificacion || String(verificacion.crudo || '').trim() !== 'VERIFIED') {
+          throw new ErrorHttp(400, 'Aviso de PayPal no verificado.');
+        }
+        if (String(params.get('payment_status') || '') !== 'Completed') {
+          return responder(res, 200, { ok: true, ignorado: true });
+        }
+        const pagoId = texto(params.get('custom') || params.get('invoice'), 80).trim();
+        const registro = pagoId
+          ? await almacen.getRecord('nexgile_payments', pagoId) : null;
+        if (!registro) throw new ErrorHttp(404, 'Ese pago no existe en VIGIA.');
+        const pago = registro.value;
+        const receptor = String(params.get('receiver_email') || '').trim().toLowerCase();
+        const correo = String(config.correoReceptor || '').trim().toLowerCase();
+        const monto = numero(params.get('mc_gross'), 0);
+        const moneda = String(params.get('mc_currency') || '').toUpperCase();
+        const txnId = texto(params.get('txn_id'), 80).trim();
+        if (!correo || receptor !== correo || moneda !== pago.moneda ||
+            Math.abs(monto - pago.monto) > 0.01 || !txnId) {
+          throw new ErrorHttp(400, 'El pago no coincide con el plan. No se activo nada.');
+        }
+        if (pago.estado !== 'Completado') {
+          const otros = await almacen.listRecords('nexgile_payments', 5000);
+          if (otros.some((x) => x.value && x.id !== pago.id &&
+              String(x.value.txnId || '') === txnId)) {
+            throw new ErrorHttp(409, 'Esa transaccion ya activo otro pago.');
+          }
+          pago.estado = 'Completado';
+          pago.txnId = txnId;
+          pago.completadoEn = ahora();
+          await almacen.upsertRecord('nexgile_payments', pago.id, pago, 'publica');
+        }
+        const vencimiento = await activarAlquilerPagado(almacen, pago,
+          { id: pago.usuarioId, email: pago.email, nombre: pago.nombre },
+          'PayPal', txnId);
+        return responder(res, 200, { ok: true, plan: pago.plan, vencimiento });
+      }
       if (ruta === '/api/pagos/paypal/client-token' && req.method === 'GET') {
         /* Token corto para los campos seguros de tarjeta dentro del
            cuadro premium. La tarjeta se escribe en PayPal, nunca
@@ -4909,7 +5103,7 @@ function crearServidor(opciones) {
         const plan = PLANES_ALQUILER.find((x) => x.id === String(cuerpo.plan || '').toLowerCase());
         if (!plan) throw new ErrorHttp(400, 'Plan de alquiler no valido.');
         if (plan.gratis) {
-          throw new ErrorHttp(400, 'La version Basica es gratis. Elige Profesional o Avanzado para las funciones extras.');
+          throw new ErrorHttp(400, 'La version Basica es gratis. Elige Profesional o Empresarial para las funciones extras.');
         }
         const precio = config.planes[plan.id].precio;
         const dias = config.planes[plan.id].dias;
@@ -5631,7 +5825,19 @@ async function main() {
   }
   let almacen;
   if (env.DATABASE_URL) {
-    almacen = new AlmacenPostgres(env.DATABASE_URL, env);
+    try {
+      almacen = new AlmacenPostgres(env.DATABASE_URL, env);
+    } catch (e) {
+      /* Anti-502: ni un DATABASE_URL mal formado ni un modulo
+         ausente tumban el proceso; la app abre y la API avisa
+         que la base esta conectando mientras se corrige. */
+      console.error('No se pudo preparar PostgreSQL: ' + (e && e.message ? e.message : e));
+      const errorArranque = e;
+      almacen = {
+        tipo: 'sin-base',
+        async init() { throw errorArranque; }
+      };
+    }
   } else if (env.NODE_ENV === 'production') {
     console.error('Falta DATABASE_URL. En produccion los datos deben vivir en PostgreSQL, no en un archivo.');
     process.exit(1);
@@ -5639,20 +5845,58 @@ async function main() {
     almacen = new AlmacenArchivo(env.DATA_FILE || path.join(__dirname, 'datos-locales.json'));
     console.log('Sin DATABASE_URL: usando archivo local solo para desarrollo.');
   }
-  await almacen.init();
-  if (almacen.descripcion) {
-    console.log('Base de datos conectada: ' + almacen.descripcion.host + ':' + almacen.descripcion.puerto +
-      ' usuario ' + almacen.descripcion.usuario +
-      (almacen.descripcion.usuarioCorregido ? ' (usuario pooler corregido automaticamente)' : ''));
-  }
+  /* Anti-502: el puerto abre DE INMEDIATO y la base de datos
+     conecta en segundo plano con reintentos. Antes, si Supabase
+     tardaba o fallaba, el proceso moria antes de escuchar y
+     Render respondia 502 en bucle. */
+  const estadoArranque = { listo: false };
   const puerto = numero(env.PORT, 3000);
-  crearServidor({ env, almacen }).listen(puerto, () => {
+  const servidorHttp = crearServidor({ env, almacen, estadoArranque });
+  servidorHttp.keepAliveTimeout = 65000;
+  servidorHttp.headersTimeout = 66000;
+  servidorHttp.listen(puerto, () => {
     console.log('Nexgile + VIGIA escuchando en el puerto ' + puerto);
     console.log('Publica: /   Privada: /privada   Salud: /api/salud');
   });
+  ['SIGTERM', 'SIGINT'].forEach((senal) => {
+    process.on(senal, () => {
+      console.log('Senal ' + senal + ': cerrando con calma.');
+      servidorHttp.close(() => process.exit(0));
+      setTimeout(() => process.exit(0), 8000).unref();
+    });
+  });
+  (async () => {
+    for (;;) {
+      try {
+        await almacen.init();
+        estadoArranque.listo = true;
+        if (almacen.descripcion) {
+          console.log('Base de datos conectada: ' + almacen.descripcion.host + ':' + almacen.descripcion.puerto +
+            ' usuario ' + almacen.descripcion.usuario +
+            (almacen.descripcion.usuarioCorregido ? ' (usuario pooler corregido automaticamente)' : ''));
+        } else {
+          console.log('Almacen listo.');
+        }
+        break;
+      } catch (e) {
+        console.error('Base de datos aun no conecta, reintento en 15s: ' +
+          (e && e.message ? e.message : e));
+        await new Promise((res) => setTimeout(res, 15000));
+      }
+    }
+  })();
 }
 
 if (require.main === module) {
+  /* Anti-502: un error suelto se registra, no tumba el servidor. */
+  process.on('unhandledRejection', (e) => {
+    console.error('Promesa sin atrapar (el servidor sigue vivo):',
+      e && e.message ? e.message : e);
+  });
+  process.on('uncaughtException', (e) => {
+    console.error('Error sin atrapar (el servidor sigue vivo):',
+      e && e.message ? e.message : e);
+  });
   main().catch((e) => { console.error(e); process.exit(1); });
 }
 
@@ -5667,5 +5911,5 @@ module.exports = {
   mapearResultadosPhoton, conteoProtegido, reduccionProtegida,
   slugCliente, tokenDesdeSegmento, datosPortalCliente, interpretarClimaIa,
   analizarObraIa, responderIaViva, analizarEcosistemaIa, resumenPresencias,
-  resumenIaAdmin, contextoPortalCliente
+  resumenIaAdmin, contextoPortalCliente, normalizarAyudaCliente, avanceDeObra
 };
