@@ -6,8 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>VIGIA - Obras y Bitácora</title>
-<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.11.59UI">
-<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.11.59UI">
+<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.11.510UI">
+<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=3.11.510UI">
 <meta name="theme-color" content="#b91c1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -7966,8 +7966,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return usuarioPrefs ? CLAVE_AJUSTES+':'+encodeURIComponent(usuarioPrefs) : null;
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
-  var VERSION_APP='3.11.59UI';
-  var NOTA_VERSION='Version 3.11.59UI: el ingles funciona en la app, en el portal del cliente (selector ES/EN) y en el admin. Corregido el salto de la app en el celular al hacer scroll.';
+  var VERSION_APP='3.11.510UI';
+  var NOTA_VERSION='Version 3.11.510UI: el ingles funciona en la app, en el portal del cliente (selector ES/EN) y en el admin. Corregido el salto de la app en el celular al hacer scroll.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
     idioma:'es', hora:'24', letra:'sora', tamano:'normal', altoContraste:false, brillo:100, mantenerPantalla:false,
@@ -8968,7 +8968,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function cabecerasEstado(version){
     var h={'X-Vigia-Version':String(version),
-      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.11.59UI')};
+      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'3.11.510UI')};
     try{
       var base=(sessionStorage.getItem('vigia-base-usuario')===usuarioActivo())
         ? sessionStorage.getItem('vigia-base-version') : null;
@@ -15310,7 +15310,7 @@ body:not(.dark):not(.alto-contraste) .vi-estado.error{
 body.dark:not(.alto-contraste) .vi-estado.error{
   background:#2b1a1a!important;color:#fca5a5!important;border-color:#7f1d1d!important}
 
-/* 3.11.59UI: menu Agregar como Ajustes. Lista agrupada en tarjeta,
+/* 3.11.510UI: menu Agregar como Ajustes. Lista agrupada en tarjeta,
    separadores, icono a la izquierda y flecha; nada liso. */
 #m-acc .acc-list{display:flex;flex-direction:column;gap:0;margin-top:6px;
   background:#ffffff;border:1px solid #e0e0e0;border-radius:16px;overflow:hidden}
@@ -15334,7 +15334,7 @@ body.dark #m-acc .acc .ico-funcion{background:#333338;color:#e5e5e5}
 </style>
 
 <style id="vigia-menus-perfil-s">
-/* 3.11.59UI: todos los menus con el formato de Perfil.
+/* 3.11.510UI: todos los menus con el formato de Perfil.
    Hoja, titulo de grupo, tarjeta agrupada, fila con icono simple,
    valor a la derecha, flecha y separador inset. Solo estilo. */
 body:not(.alto-contraste){
@@ -15517,21 +15517,21 @@ body.fondo-ejecutivo:not(.alto-contraste) .head .sub{color:#cbd5e1!important}
 @media print{body.fondo-ejecutivo{background:#ffffff!important;color:#111827!important}}
 </style>
 <style id="vigia-31580v-movil">
-/* 3.11.59UI: solo la capa de entrada en movil. El login tapa la
+/* 3.11.510UI: solo la capa de entrada en movil. El login tapa la
    pantalla completa (antes height:100svh dejaba ver el mapa abajo
    en iPhone) y el anuncio no se pinta grande en el tablero. */
 #vigia-login{position:fixed;inset:0;height:auto;min-height:100svh;z-index:10000}
 body.vigia-login-abierto{overflow:hidden}
 </style>
 <style id="vigia-scroll-estable-x">
-/* 3.11.59UI: scroll sin saltos en el celular. */
+/* 3.11.510UI: scroll sin saltos en el celular. */
 html,body{overscroll-behavior-y:contain}
 .modal .mbox{scrollbar-gutter:auto}
 img{content-visibility:auto}
 </style>
 
 <style id="vigia-tema-y">
-/* 3.11.59UI: botones Claro/Oscuro y tema coherente en toda la app. */
+/* 3.11.510UI: botones Claro/Oscuro y tema coherente en toda la app. */
 .vigia-anuncio-cerrar{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--vigia-borde,#e2e8f0);
   background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer}
 body:not(.dark):not(.alto-contraste){color-scheme:light}
@@ -15552,7 +15552,7 @@ select option{color:#171717;background:#ffffff}
 </style>
 
 <style id="vigia-z-clima-menus">
-/* 3.11.59UI: clima legible en oscuro (antes todo claro con numeros
+/* 3.11.510UI: clima legible en oscuro (antes todo claro con numeros
    y letras invisibles), botones alineados y menus sin desbordes. */
 body.dark .vi-panel{background:#1e1e20!important;color:#f5f5f5!important;border-color:#3a3a3e!important}
 body.dark .vi-caja,body.dark .vi-objetivo,body.dark .vi-metrica,body.dark .vi-hora,
@@ -15602,7 +15602,7 @@ body:not(.dark) .vi-panel{background:#ffffff!important;color:#171717!important}
 </script>
 
 <style id="vigia-movil-31159ui">
-/* 3.11.59UI movil: todo cabe en celular sin desbordes ni zoom forzado. */
+/* 3.11.510UI movil: todo cabe en celular sin desbordes ni zoom forzado. */
 @media(max-width:640px){
   html,body{overflow-x:hidden}
   .wrap{padding:12px 12px 84px!important}
@@ -15732,5 +15732,102 @@ body.dark:not(.alto-contraste) .vi-panel{color:#f1f5f9;background:#0f172a}
 body.dark:not(.alto-contraste) .vi-panel :where(h3,h4,p,span,small,b,strong,li){color:#f1f5f9}
 body.dark:not(.alto-contraste) .vi-caja{background:#1e293b;border-color:#334155;color:#f1f5f9}
 </style>
+
+<style id="vigia-311510ui-publica">
+/* 3.11.510UI publica: tableros moviles compactos, logo coherente,
+   inicio suave y sin saltos en todos los sistemas. */
+html{-webkit-tap-highlight-color:transparent}
+button,a{-webkit-tap-highlight-color:transparent}
+.btn,.acc,.modulo-boton{transition:transform .12s ease,opacity .12s ease}
+.btn:active,.acc:active,.modulo-boton:active{transform:scale(.98)}
+.head .marca img{width:56px!important;height:56px!important;flex:0 0 56px!important;border-radius:14px!important}
+#vigia-login .vl-logo{width:72px!important;height:72px!important;border-radius:16px!important}
+#vigia-login .vl-panel{width:min(364px,92vw)!important;max-height:94dvh;overflow-y:auto}
+.resumen-titulo,.resumen-sub{white-space:normal!important;overflow:visible!important;
+  text-overflow:clip!important;line-height:1.25}
+.resumen-numero{font-size:26px!important}
+@media(max-width:900px){
+  .head .marca img{width:50px!important;height:50px!important;flex-basis:50px!important}
+}
+@media(max-width:640px){
+  .head .marca img{width:44px!important;height:44px!important;flex-basis:44px!important;border-radius:11px!important}
+  #vigia-login .vl-logo{width:64px!important;height:64px!important}
+  #vigia-login input:not([type=checkbox]):not([type=radio]){font-size:16px!important}
+  .resumen-grid{grid-template-columns:1fr 1fr!important;gap:8px!important}
+  .resumen-card{padding:10px!important;border-radius:13px!important;min-height:98px}
+  .resumen-top{gap:7px!important}
+  .resumen-icono{width:26px!important;height:26px!important;flex:0 0 26px!important}
+  .resumen-icono svg{width:15px!important;height:15px!important}
+  .resumen-titulo{font-size:12px!important}
+  .resumen-numero{font-size:23px!important;margin-top:6px!important}
+  .resumen-sub{font-size:11px!important}
+  .panel{padding:13px 12px!important;border-radius:14px!important}
+  .ph h3,.panel h3{font-size:15px!important}
+}
+</style>
+
+<script id="vigia-311510ui-estabilidad">
+/* Apertura, suspension y reanudacion suaves: sin pantallas vacias,
+   sin saltos al volver, errores JS controlados y sesion persistente. */
+(function(){
+ 'use strict';
+ if(window.__vigiaEstabilidad) return; window.__vigiaEstabilidad=true;
+ function guardarError(tipo,msg){
+  try{
+   var lista=JSON.parse(sessionStorage.getItem('vigia_errores')||'[]');
+   lista.push({tipo:tipo,msg:String(msg||'').slice(0,220),cuando:new Date().toISOString()});
+   sessionStorage.setItem('vigia_errores',JSON.stringify(lista.slice(-20)));
+  }catch(e){}
+ }
+ var avisoMostrado=false;
+ function avisarError(){
+  if(avisoMostrado||!document.body) return; avisoMostrado=true;
+  var d=document.createElement('div');
+  d.setAttribute('role','status');
+  d.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;'+
+   'background:#111827;color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;'+
+   'display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.35)';
+  d.innerHTML='<span style="flex:1">Se detectó un error y la app lo controló. '+
+   'Si algo se ve raro, recarga sin perder tu sesión.</span>'+
+   '<button type="button" style="border:0;border-radius:9px;padding:8px 12px;'+
+   'font-weight:800;background:#e30613;color:#fff">Recargar</button>'+
+   '<button type="button" aria-label="Cerrar" style="border:0;background:transparent;'+
+   'color:#fff;font-size:18px">×</button>';
+  d.children[1].onclick=function(){location.reload();};
+  d.children[2].onclick=function(){d.remove();};
+  document.body.appendChild(d);
+  setTimeout(function(){ if(d.isConnected) d.remove(); },9000);
+ }
+ window.addEventListener('error',function(ev){
+  guardarError('js',ev.message||'error');
+  if(ev.message) avisarError();
+ });
+ window.addEventListener('unhandledrejection',function(ev){
+  guardarError('promesa',ev.reason&&ev.reason.message||ev.reason);
+ });
+ var scrollGuardado=0;
+ document.addEventListener('visibilitychange',function(){
+  if(document.hidden){ scrollGuardado=window.scrollY||0; }
+  else if(scrollGuardado>40 && (window.scrollY||0)<4){
+   requestAnimationFrame(function(){ window.scrollTo(0,scrollGuardado); });
+  }
+ });
+ window.addEventListener('pageshow',function(ev){
+  if(ev.persisted && scrollGuardado>40 && (window.scrollY||0)<4){
+   requestAnimationFrame(function(){ window.scrollTo(0,scrollGuardado); });
+  }
+ });
+ window.addEventListener('online',function(){
+  document.documentElement.classList.remove('vigia-sin-red');
+ });
+ window.addEventListener('offline',function(){
+  document.documentElement.classList.add('vigia-sin-red');
+ });
+ /* Si la pantalla quedara vacia, se ofrece recargar en vez de dejarla en blanco. */
+ setTimeout(function(){
+  if(document.body && document.body.innerText.trim().length<3) avisarError();
+ },3500);
+})();
+</script>
 </body>
 </html>

@@ -890,7 +890,7 @@ button:hover{box-shadow:none}
 </style>
 
 <style id="vigia-menus-perfil-s">
-/* 3.11.59UI: pestañas del cliente como grupo de menu. Solo estilo. */
+/* 3.11.510UI: pestañas del cliente como grupo de menu. Solo estilo. */
 .tabs{gap:4px!important;border:1px solid var(--line)!important;border-radius:16px;
   padding:5px;background:rgba(127,127,127,.06)}
 .tab{min-height:44px;border-radius:12px!important;border-bottom:0!important;
@@ -1004,7 +1004,7 @@ button:hover{box-shadow:none}
 </script>
 
 <style id="vigia-cliente-tema-y">
-/* 3.11.59UI: tema claro/oscuro con botones y componentes legibles.
+/* 3.11.510UI: tema claro/oscuro con botones y componentes legibles.
    Antes el selector de obra, el aviso de entrega y la caja de la IA
    quedaban blancos con letra blanca en oscuro. */
 :root[data-tema="claro"]{--ink:#171717;--muted:#525252;--line:#e0e0e0;--paper:#ffffff;
@@ -1144,7 +1144,7 @@ select option{color:#171717;background:#ffffff}
 </script>
 
 <style id="vigia-cliente-notif-z">
-/* 3.11.59UI: campana del cliente con mensajes del admin y clima. */
+/* 3.11.510UI: campana del cliente con mensajes del admin y clima. */
 .vigia-campana{position:relative;width:38px;height:38px;border-radius:50%;
   border:1px solid var(--line);background:var(--paper);color:var(--ink);
   display:grid;place-items:center;cursor:pointer;flex:none}
@@ -1309,7 +1309,7 @@ select option{color:#171717;background:#ffffff}
 </script>
 
 <style id="vigia-cliente-movil-31159ui">
-/* 3.11.59UI cliente movil: barra superior, campana y paneles sin desbordes. */
+/* 3.11.510UI cliente movil: barra superior, campana y paneles sin desbordes. */
 @media(max-width:640px){
   html,body{overflow-x:hidden}
   .topbar{height:auto;min-height:64px;padding:10px 14px;gap:10px;flex-wrap:wrap}
@@ -1336,5 +1336,145 @@ select option{color:#171717;background:#ffffff}
 body{color:#111827}
 :where(h1,h2,h3,h4,p,label,td,th,li){color:#111827}
 </style>
+
+<style id="vigia-311510ui-cliente">
+/* 3.11.510UI cliente: temas e idioma coherentes, compacto y suave. */
+html{-webkit-tap-highlight-color:transparent}
+:root[data-tema="claro"] body{color:#111827}
+:root[data-tema="claro"] :where(h1,h2,h3,h4,p,span,div,b,strong,small,label,td,th,li){color:#111827}
+:root[data-tema="oscuro"] body{color:#f5f5f5}
+:root[data-tema="oscuro"] :where(h1,h2,h3,h4,p,b,strong,label,td,th,li){color:#f5f5f5}
+:root[data-tema="oscuro"] #vigia-idioma-cliente{background:#28282b!important;color:#f5f5f5!important}
+.brand img,.topbar img{max-width:52px;max-height:52px;object-fit:contain}
+button{transition:transform .12s ease,opacity .12s ease}
+button:active{transform:scale(.98)}
+@media(max-width:640px){
+  .brand img,.topbar img{max-width:44px;max-height:44px}
+  .welcome h1{font-size:25px!important}
+  .hero-content{padding:17px 15px!important}
+  .panel{padding:15px 13px!important;border-radius:15px!important}
+}
+</style>
+<script id="vigia-311510ui-cliente-idioma">
+/* Ingles completo del portal: traduce lo que quedaba en espanol,
+   tambien lo que aparece despues de cargar. */
+(function(){
+ 'use strict';
+ var EXTRA={'Claro':'Light','Oscuro':'Dark','Tema':'Theme','Hoy':'Today','Ayer':'Yesterday',
+  'Completada':'Completed','Retrasada':'Delayed','En curso':'In progress','Pendiente':'Pending',
+  'Fotografía de la obra':'Project photograph','Bajar foto':'Download photo',
+  'Sin foto':'No photo','Avance general':'Overall progress','Fecha de entrega':'Delivery date',
+  'Última foto':'Latest photo','Ver todas':'View all','Cerrar':'Close','Abrir':'Open',
+  'Descargar':'Download','Compartir':'Share','Mapa':'Map','Clima':'Weather',
+  'Temperatura':'Temperature','Humedad':'Humidity','Viento':'Wind','Lluvia':'Rain',
+  'Despejado':'Clear','Nublado':'Cloudy','Parcialmente nublado':'Partly cloudy',
+  'Mayormente despejado':'Mostly clear','Chubascos':'Showers','Tormenta':'Thunderstorm',
+  'Responsable':'Manager','Ingeniero':'Engineer','Cliente':'Client','Estado':'Status',
+  'Fecha':'Date','Hora':'Time','Días':'Days','Semana':'Week','Mes':'Month',
+  'Sin registros':'No records','Sin documentos':'No documents','Sin fotos':'No photos',
+  'Actualizado':'Updated','Publicado':'Published','Revisado':'Reviewed'};
+ var claves=Object.keys(EXTRA).sort(function(a,b){return b.length-a.length;});
+ function enIngles(){
+  try{return localStorage.getItem('vigia_cliente_idioma')==='en';}catch(e){return false;}
+ }
+ function traducir(){
+  if(!enIngles()||!document.body)return;
+  var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  var nodos=[];while(walker.nextNode())nodos.push(walker.currentNode);
+  nodos.forEach(function(n){
+   if(n.parentNode&&/SCRIPT|STYLE/.test(n.parentNode.tagName))return;
+   var salida=n.nodeValue;
+   claves.forEach(function(k){
+    if(salida.indexOf(k)!==-1)salida=salida.split(k).join(EXTRA[k]);
+   });
+   if(salida!==n.nodeValue)n.nodeValue=salida;
+  });
+  document.querySelectorAll('[title],[aria-label],[placeholder]').forEach(function(el){
+   ['title','aria-label','placeholder'].forEach(function(attr){
+    var v=el.getAttribute(attr);if(!v)return;
+    var salida=v;
+    claves.forEach(function(k){
+     if(salida.indexOf(k)!==-1)salida=salida.split(k).join(EXTRA[k]);
+    });
+    if(salida!==v)el.setAttribute(attr,salida);
+   });
+  });
+ }
+ var pendiente=null;
+ function programar(){
+  clearTimeout(pendiente);pendiente=setTimeout(traducir,160);
+ }
+ document.addEventListener('change',function(ev){
+  if(ev.target&&ev.target.id==='vigia-idioma-cliente')programar();
+ });
+ if(window.MutationObserver)
+  new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
+ traducir();
+})();
+</script>
+
+<script id="vigia-311510ui-estabilidad">
+/* Apertura, suspension y reanudacion suaves: sin pantallas vacias,
+   sin saltos al volver, errores JS controlados y sesion persistente. */
+(function(){
+ 'use strict';
+ if(window.__vigiaEstabilidad) return; window.__vigiaEstabilidad=true;
+ function guardarError(tipo,msg){
+  try{
+   var lista=JSON.parse(sessionStorage.getItem('vigia_errores')||'[]');
+   lista.push({tipo:tipo,msg:String(msg||'').slice(0,220),cuando:new Date().toISOString()});
+   sessionStorage.setItem('vigia_errores',JSON.stringify(lista.slice(-20)));
+  }catch(e){}
+ }
+ var avisoMostrado=false;
+ function avisarError(){
+  if(avisoMostrado||!document.body) return; avisoMostrado=true;
+  var d=document.createElement('div');
+  d.setAttribute('role','status');
+  d.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;'+
+   'background:#111827;color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;'+
+   'display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.35)';
+  d.innerHTML='<span style="flex:1">Se detectó un error y la app lo controló. '+
+   'Si algo se ve raro, recarga sin perder tu sesión.</span>'+
+   '<button type="button" style="border:0;border-radius:9px;padding:8px 12px;'+
+   'font-weight:800;background:#e30613;color:#fff">Recargar</button>'+
+   '<button type="button" aria-label="Cerrar" style="border:0;background:transparent;'+
+   'color:#fff;font-size:18px">×</button>';
+  d.children[1].onclick=function(){location.reload();};
+  d.children[2].onclick=function(){d.remove();};
+  document.body.appendChild(d);
+  setTimeout(function(){ if(d.isConnected) d.remove(); },9000);
+ }
+ window.addEventListener('error',function(ev){
+  guardarError('js',ev.message||'error');
+  if(ev.message) avisarError();
+ });
+ window.addEventListener('unhandledrejection',function(ev){
+  guardarError('promesa',ev.reason&&ev.reason.message||ev.reason);
+ });
+ var scrollGuardado=0;
+ document.addEventListener('visibilitychange',function(){
+  if(document.hidden){ scrollGuardado=window.scrollY||0; }
+  else if(scrollGuardado>40 && (window.scrollY||0)<4){
+   requestAnimationFrame(function(){ window.scrollTo(0,scrollGuardado); });
+  }
+ });
+ window.addEventListener('pageshow',function(ev){
+  if(ev.persisted && scrollGuardado>40 && (window.scrollY||0)<4){
+   requestAnimationFrame(function(){ window.scrollTo(0,scrollGuardado); });
+  }
+ });
+ window.addEventListener('online',function(){
+  document.documentElement.classList.remove('vigia-sin-red');
+ });
+ window.addEventListener('offline',function(){
+  document.documentElement.classList.add('vigia-sin-red');
+ });
+ /* Si la pantalla quedara vacia, se ofrece recargar en vez de dejarla en blanco. */
+ setTimeout(function(){
+  if(document.body && document.body.innerText.trim().length<3) avisarError();
+ },3500);
+})();
+</script>
 </body>
 </html>
