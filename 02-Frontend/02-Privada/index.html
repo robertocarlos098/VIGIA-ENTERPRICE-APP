@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VIGIA · Área Administrativa</title>
-<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=3.11.510UI">
-<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=3.11.510UI">
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=3.11.515UI">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=3.11.515UI">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -394,7 +394,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <section id="login">
   <form class="login-caja" id="form-login">
     <div class="login-top">
-      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=3.11.510UI" alt="VIGIA · Control Legal de Obra">
+      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=3.11.515UI" alt="VIGIA · Control Legal de Obra">
       <h1>ADMINISTRACIÓN <span>DE VIGIA</span></h1>
       <p>Panel de Administración</p>
     </div>
@@ -487,7 +487,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '3.11.510UI';
+var VERSION_ADMIN = '3.11.515UI';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],cobro:null};
 var vista = 'dashboard';
@@ -1150,14 +1150,14 @@ function notificaciones(){
  if(cacheNotificaciones&&cacheNotificaciones.version===versionDatos)return cacheNotificaciones.items;
  var items=[];
  documentosEnRangoAdmin().forEach(function(d){var v=d.value;
-  if(v.type==='Incidencia')items.push({icono:'!',color:'#e30613',titulo:'Incidencia: '+v.name,
+  if(v.type==='Incidencia')items.push({icono:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 4 2.5 20h19L12 4Z'/><path d='M12 10v4M12 17.5h.01'/></svg>",color:'#e30613',titulo:'Incidencia: '+v.name,
    detalle:nombreProyecto(v.project),fecha:d.updated_at||v.date,proyecto:v.project});
-  else if(/pendiente/i.test(v.status||''))items.push({icono:'P',color:'#f59e0b',titulo:'Pendiente: '+v.name,
+  else if(/pendiente/i.test(v.status||''))items.push({icono:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16'/><path d='M16 9h3a1 1 0 0 1 1 1v11M2 21h20'/></svg>",color:'#f59e0b',titulo:'Pendiente: '+v.name,
    detalle:nombreProyecto(v.project)+' · '+v.type,fecha:d.updated_at||v.date,proyecto:v.project});
-  else if(v.type==='Foto')items.push({icono:'F',color:'#0ea5e9',titulo:'Foto recibida',
+  else if(v.type==='Foto')items.push({icono:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='6' width='18' height='14' rx='2'/><circle cx='12' cy='13' r='3.5'/><path d='M8.5 6 10 3.5h4L15.5 6'/></svg>",color:'#0ea5e9',titulo:'Foto recibida',
    detalle:nombreProyecto(v.project),fecha:d.updated_at||v.date,proyecto:v.project});
  });
- datos.clientes.forEach(function(c){items.push({icono:'★',color:'#16a34a',
+ datos.clientes.forEach(function(c){items.push({icono:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7l-5.4 2.9 1.1-6L3.2 9.4l6.1-.8L12 3Z'/></svg>",color:'#16a34a',
   titulo:'Usuario nuevo: '+(c.value.name||c.value.email),detalle:'Entró a la app pública',fecha:c.updated_at,proyecto:null,tipo:'usuario-nuevo'})});
  items=items.sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''))}).slice(0,12);
  cacheNotificaciones={version:versionDatos,items:items};
@@ -1347,19 +1347,19 @@ function pintar(){
 }
 function actividadReciente(){
  var items=[];
- proyectosEnRangoAdmin().forEach(function(p){items.push({icono:'P',color:'#2563eb',titulo:'Proyecto recibido',
+ proyectosEnRangoAdmin().forEach(function(p){items.push({icono:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16'/><path d='M16 9h3a1 1 0 0 1 1 1v11M2 21h20'/></svg>",color:'#2563eb',titulo:'Proyecto recibido',
   detalle:p.value.name,fecha:p.updated_at||p.value.date})});
  documentosEnRangoAdmin().forEach(function(d){var v=d.value;
-   var mapa={Foto:['F','#0ea5e9','Foto recibida'],Equipo:['E','#16a34a','Equipo registrado'],
-   Herramienta:['H','#16a34a','Herramienta registrada'],'Almacén':['A','#f59e0b','Inventario actualizado'],
-   Incidencia:['!','#e30613','Incidencia reportada'],Evidencia:['B','#f97316','Bitácora actualizada'],
+   var mapa={Foto:["<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='6' width='18' height='14' rx='2'/><circle cx='12' cy='13' r='3.5'/><path d='M8.5 6 10 3.5h4L15.5 6'/></svg>",'#0ea5e9','Foto recibida'],Equipo:["<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14.5 6.5a4 4 0 0 1 5.6-3.7l-3 3 1.4 2.8 3-1A4 4 0 0 1 17 12L7.5 21.5a2.1 2.1 0 0 1-3-3L14.5 6.5Z'/></svg>",'#16a34a','Equipo registrado'],
+   Herramienta:["<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M14.5 6.5a4 4 0 0 1 5.6-3.7l-3 3 1.4 2.8 3-1A4 4 0 0 1 17 12L7.5 21.5a2.1 2.1 0 0 1-3-3L14.5 6.5Z'/></svg>",'#16a34a','Herramienta registrada'],'Almacén':["<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 8 12 3l8 5v8l-8 5-8-5V8Z'/><path d='M4 8l8 5 8-5M12 13v8'/></svg>",'#f59e0b','Inventario actualizado'],
+   Incidencia:["<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 4 2.5 20h19L12 4Z'/><path d='M12 10v4M12 17.5h.01'/></svg>",'#e30613','Incidencia reportada'],Evidencia:["<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-4-5Z'/><path d='M15 3v5h4M9 13h6M9 17h6'/></svg>",'#f97316','Bitácora actualizada'],
    Nota:['N','#8b5cf6','Nota de obra']};
   var m=mapa[v.type]||['D','#64748b','Documento recibido'];
   items.push({icono:m[0],color:m[1],titulo:m[2],detalle:v.type==='Foto'?nombreProyecto(v.project):v.name+' · '+nombreProyecto(v.project),fecha:d.updated_at||v.date});
  });
- tareasEnRangoAdmin().forEach(function(t){items.push({icono:'B',color:'#f97316',titulo:'Bitácora actualizada',
+ tareasEnRangoAdmin().forEach(function(t){items.push({icono:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-4-5Z'/><path d='M15 3v5h4M9 13h6M9 17h6'/></svg>",color:'#f97316',titulo:'Bitácora actualizada',
   detalle:t.value.title||'Entrada de bitácora',fecha:t.updated_at||t.value.date})});
- clientesEnRangoAdmin().forEach(function(c){items.push({icono:'C',color:'#8b5cf6',titulo:'Cliente conectado',
+ clientesEnRangoAdmin().forEach(function(c){items.push({icono:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='9' cy='8' r='3.2'/><path d='M3.5 20c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5'/><circle cx='17' cy='9' r='2.6'/><path d='M16.5 15.2c2.2.3 3.7 2 4.1 4.8'/></svg>",color:'#8b5cf6',titulo:'Cliente conectado',
   detalle:c.value.name||c.value.email,fecha:c.updated_at})});
  return items.sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''))}).slice(0,5);
 }
@@ -2818,7 +2818,7 @@ body.tema-oscuro .tarjeta,body.tema-oscuro .barra{
 </style>
 
 <style id="vigia-admin-filas-k">
-/* 3.11.510UI: codigo nuevo unico, variables nuevas. La fila no
+/* 3.11.515UI: codigo nuevo unico, variables nuevas. La fila no
    cambia con el cursor y el boton conserva su fondo. */
 body{--vigia-admin-fila:transparent;--vigia-admin-boton:var(--superficie)}
 body nav button,body .menu-flotante button,body .notificacion{
@@ -2838,7 +2838,7 @@ body button:hover{box-shadow:none!important}
 </style>
 
 <style id="vigia-menus-perfil-s">
-/* 3.11.510UI: menu del admin con el formato de Perfil. Solo estilo. */
+/* 3.11.515UI: menu del admin con el formato de Perfil. Solo estilo. */
 .menu-flotante{border-radius:18px!important;z-index:80!important;
   box-shadow:0 18px 44px rgba(0,0,0,.28)!important}
 #menu-usuario button{min-height:50px;padding:10px 16px!important;
@@ -2853,7 +2853,7 @@ body button:hover{box-shadow:none!important}
 </style>
 
 <style id="vigia-admin-z">
-/* 3.11.510UI: iconos mas pequenos, diagnostico y tema oscuro coherente. */
+/* 3.11.515UI: iconos mas pequenos, diagnostico y tema oscuro coherente. */
 nav button svg{width:16px;height:16px}
 .tarjeta .icono{font-size:22px}
 .tarjeta .icono svg{width:24px;height:24px}
@@ -2912,7 +2912,7 @@ body.tema-oscuro .dato span,body.tema-oscuro .diag-fila span{color:#c9c9c9}
 </script>
 
 <style id="vigia-admin-movil-31159ui">
-/* 3.11.510UI admin movil: menu de iconos, paneles y tablas sin desbordes. */
+/* 3.11.515UI admin movil: menu de iconos, paneles y tablas sin desbordes. */
 @media(max-width:760px){
   html,body{overflow-x:hidden}
   aside{width:60px}
@@ -2993,7 +2993,7 @@ body.tema-oscuro .dato span,body.tema-oscuro .diag-fila span{color:#cbd5e1}
 </style>
 
 <style id="vigia-311510ui-admin">
-/* 3.11.510UI admin: compacto, fluido, sin parpadeos, letras negras
+/* 3.11.515UI admin: compacto, fluido, sin parpadeos, letras negras
    en claro y claras en oscuro, logo coherente. */
 html{-webkit-tap-highlight-color:transparent}
 .btn{min-height:38px;padding:8px 13px;border-radius:10px;
@@ -3243,54 +3243,79 @@ body.tema-oscuro #vigia-ia-panel{background:#1e1e20;color:#f5f5f5;border-color:#
 })();
 </script>
 
-<style id="vigia-311510ui-tableros">
+<style id="vigia-311511ui-admin">
+/* 3.11.515UI admin: tableros interactivos y pequenos, oscuro sin
+   blancos, letras dentro de los botones, iconos sin alargarse al
+   minimizar o mover la ventana. Interfaz establecida intacta. */
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+img,svg{flex:none}
+nav button svg,.btn svg,button svg{width:18px!important;height:18px!important;
+  flex:0 0 18px!important}
+.logo-vigia,img[class*="logo"]{object-fit:contain!important;height:auto}
+button,.btn,a.btn{max-width:100%;overflow-wrap:anywhere;white-space:normal;
+  line-height:1.25;font-size:13px}
 .diag-fila .punto{background:#16a34a}
 .diag-aviso .punto{background:#d97706!important}
 .diag-error .punto{background:#e30613!important}
-.diag-estado{font-style:normal;font-size:10.5px;font-weight:900;letter-spacing:.04em;
-  text-transform:uppercase;border-radius:99px;padding:2px 8px;margin-left:6px;
-  background:#dcfce7;color:#166534;vertical-align:2px}
+.diag-estado{font-style:normal;font-size:10px;font-weight:900;letter-spacing:.04em;
+  text-transform:uppercase;border-radius:99px;padding:2px 7px;margin-left:5px;
+  background:#dcfce7;color:#166534;vertical-align:2px;white-space:nowrap}
 .diag-aviso .diag-estado{background:#fef3c7;color:#92400e}
 .diag-error .diag-estado{background:#fee2e2;color:#991b1b}
 #diagnostico-comunicacion{display:grid!important;
-  grid-template-columns:repeat(auto-fit,minmax(252px,1fr))!important;gap:8px!important}
-#diagnostico-comunicacion .diag-fila{padding:8px 10px!important;margin:0!important}
-.diag-fila b{font-size:13px!important}
-.diag-fila span{font-size:12px!important;line-height:1.4}
-.sistema .sistema-grid{grid-template-columns:repeat(auto-fit,minmax(152px,1fr))!important;gap:8px!important}
-.sistema .dato{padding:8px 10px!important;cursor:copy}
-.sistema .dato span{font-size:10.5px!important}
-.sistema .dato b{font-size:13px!important;white-space:normal!important;
+  grid-template-columns:repeat(auto-fit,minmax(240px,1fr))!important;gap:8px!important}
+#diagnostico-comunicacion .diag-fila{padding:8px 10px!important;margin:0!important;min-width:0}
+.diag-fila b{font-size:12.5px!important;line-height:1.35;overflow-wrap:anywhere}
+.diag-fila span{font-size:11.5px!important;line-height:1.4;overflow-wrap:anywhere}
+#diag-filtros{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 9px}
+#diag-filtros button{border:1px solid rgba(127,127,127,.45);background:transparent;
+  color:inherit;border-radius:99px;padding:4px 10px!important;font-size:11.5px!important;
+  font-weight:800;cursor:pointer;white-space:nowrap;line-height:1.3}
+#diag-filtros button.activo{background:#e30613;border-color:#e30613;color:#fff}
+.sistema .sistema-grid{grid-template-columns:repeat(auto-fit,minmax(148px,1fr))!important;gap:8px!important}
+.sistema .dato{padding:8px 10px!important;cursor:copy;min-width:0}
+.sistema .dato span{font-size:10px!important;line-height:1.3}
+.sistema .dato b{font-size:12.5px!important;line-height:1.35;white-space:normal!important;
   overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
-.sistema .llaves-grid{grid-template-columns:repeat(auto-fit,minmax(196px,1fr))!important;gap:8px!important}
-.sistema .llave{padding:6px 8px!important;cursor:pointer}
-.sistema .llave code{font-size:11px!important;white-space:normal!important;
+.sistema .llaves-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))!important;gap:8px!important}
+.sistema .llave{padding:6px 8px!important;cursor:pointer;min-width:0}
+.sistema .llave code{font-size:10.5px!important;white-space:normal!important;
   overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
 .diag-fila{cursor:pointer}
-.sistema .dato,.diag-fila,.sistema .llave{
-  transition:transform .14s ease,box-shadow .14s ease}
+.sistema .dato,.diag-fila,.sistema .llave{transition:transform .14s ease,box-shadow .14s ease}
 .sistema .dato:hover,.diag-fila:hover,.sistema .llave:hover{
   transform:translateY(-1px);box-shadow:0 6px 16px rgba(0,0,0,.14)}
 .sistema .dato:active,.diag-fila:active,.sistema .llave:active{transform:scale(.99)}
 .diag-fila.seleccionada{outline:2px solid #e30613;outline-offset:1px}
-#diag-filtros{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 9px}
-#diag-filtros button{border:1px solid rgba(127,127,127,.45);background:transparent;
-  color:inherit;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:800;cursor:pointer}
-#diag-filtros button.activo{background:#e30613;border-color:#e30613;color:#fff}
 #vigia-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);
   z-index:99995;background:#111827;color:#fff;border-radius:99px;padding:8px 14px;
-  font-size:13px;font-weight:700;box-shadow:0 10px 26px rgba(0,0,0,.35)}
-@media(max-width:640px){
+  font-size:13px;font-weight:700;box-shadow:0 10px 26px rgba(0,0,0,.35);max-width:92vw}
+/* Oscuro: ninguna zona blanca */
+body.tema-oscuro .caja,body.tema-oscuro .tarjeta,body.tema-oscuro .panel,
+body.tema-oscuro .dato,body.tema-oscuro .llave,body.tema-oscuro .diag-fila,
+body.tema-oscuro .actividad,body.tema-oscuro .menu-flotante,
+body.tema-oscuro .notificacion,body.tema-oscuro table,body.tema-oscuro td,
+body.tema-oscuro th,body.tema-oscuro .formulario,body.tema-oscuro .modal-caja{
+  background:#1e1e20!important;color:#f5f5f5!important;border-color:#3a3a3e!important}
+body.tema-oscuro .dato b,body.tema-oscuro .diag-fila b,body.tema-oscuro h1,
+body.tema-oscuro h2,body.tema-oscuro h3,body.tema-oscuro h4{color:#ffffff!important}
+body.tema-oscuro .dato span,body.tema-oscuro .diag-fila span,
+body.tema-oscuro .mini,body.tema-oscuro small{color:#c9c9c9!important}
+body.tema-oscuro input,body.tema-oscuro select,body.tema-oscuro textarea{
+  background:#28282b!important;color:#f5f5f5!important;border-color:#3a3a3e!important}
+@media(max-width:700px){
   .sistema .sistema-grid{grid-template-columns:1fr 1fr!important}
   #diagnostico-comunicacion{grid-template-columns:1fr!important}
   .sistema .llaves-grid{grid-template-columns:1fr!important}
+  button,.btn{font-size:12.5px}
 }
 @media(prefers-reduced-motion:reduce){
   .sistema .dato,.diag-fila,.sistema .llave{transition:none}
   .sistema .dato:hover,.diag-fila:hover,.sistema .llave:hover{transform:none}
 }
 </style>
-<script id="vigia-311510ui-interactivo">
+<script id="vigia-311511ui-interactivo">
 (function(){
  'use strict';
  if(window.__vigiaTableros)return;window.__vigiaTableros=true;
@@ -3367,5 +3392,96 @@ body.tema-oscuro #vigia-ia-panel{background:#1e1e20;color:#f5f5f5;border-color:#
  montarFiltros();
 })();
 </script>
+
+<style id="vigia-311512ui-admin">
+/* 3.11.515UI: revision de letras, botones e iconos en todo el admin,
+   incluido Pagos. Nada corrido, nada gigante, colores con letras
+   claras. Interfaz establecida intacta. */
+#panel{zoom:1!important}
+main{min-width:0!important;max-width:100%}
+.contenido{max-width:1180px!important;padding:18px 20px 30px!important;min-width:0}
+.contenido *{min-width:0}
+.columnas{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)!important;gap:14px!important}
+.tarjetas{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important}
+.caja,.tarjeta{padding:15px 16px!important;overflow:hidden}
+.contenido h2{font-size:20px!important;line-height:1.25}
+.contenido h3,.caja h3{font-size:15.5px!important;line-height:1.35}
+.contenido h4{font-size:13.5px!important;line-height:1.35}
+.contenido p,.actividad span,.mini{font-size:12.5px!important;line-height:1.45}
+.actividad b{font-size:13px!important;line-height:1.4;overflow-wrap:anywhere}
+.actividad{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.actividad>div{flex:1 1 220px}
+.actividad time{font-size:11.5px;white-space:nowrap}
+.btn,a.btn,button.btn{font-size:12.5px!important;padding:8px 12px!important;
+  min-height:36px!important;text-decoration:none!important;line-height:1.3}
+input,select,textarea{max-width:100%;font-size:13px}
+table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tarjeta .icono{font-size:24px!important}
+.tarjeta .icono svg{width:26px!important;height:26px!important}
+.caja h3 svg,.actividad svg{width:18px!important;height:18px!important;flex:0 0 18px!important}
+/* Colores con letras claras */
+.badge,.diag-estado,.chip,.etiqueta{color:#ffffff!important;font-weight:800!important}
+.badge{background:#374151!important}
+.badge.verde,.diag-ok .diag-estado{background:#15803d!important;color:#ffffff!important}
+.badge.ambar,.diag-aviso .diag-estado{background:#b45309!important;color:#ffffff!important}
+.badge.rojo,.diag-error .diag-estado{background:#b91c1c!important;color:#ffffff!important}
+.btn.primario,.btn.peligro,button.primario{background:#d90429!important;
+  border-color:#d90429!important;color:#ffffff!important}
+.btn.primario *,.btn.peligro *{color:#ffffff!important}
+#diag-filtros button.activo{background:#d90429!important;color:#ffffff!important}
+.sistema .ok{background:#15803d!important;color:#ffffff!important}
+.sistema .ok.mal{background:#b91c1c!important;color:#ffffff!important}
+@media(max-width:1100px){
+  .columnas{grid-template-columns:1fr!important}
+  .tarjetas{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:700px){
+  .contenido{padding:13px 11px 26px!important}
+  .contenido h2{font-size:18px!important}
+  .caja,.tarjeta{padding:13px 12px!important}
+  .tarjetas{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+  input,select,textarea{font-size:16px!important}
+  .btn,a.btn{font-size:12px!important;padding:7px 10px!important}
+  .actividad>div{flex-basis:100%}
+}
+@media(max-width:430px){.tarjetas{grid-template-columns:1fr!important}}
+</style>
+
+<style id="vigia-311513ui-azul">
+/* 3.11.515UI admin: colores azules con letras blancas legibles y
+   ancho sin corte por la izquierda. Interfaz establecida intacta. */
+:root{--rojo:#1d4ed8}
+html,body{overflow-x:clip!important;max-width:100vw}
+aside{width:196px!important}
+main{margin-left:196px!important;width:calc(100% - 196px)!important;min-width:0!important}
+.contenido{max-width:1120px!important;width:100%!important;margin:0 auto!important;
+  padding:16px 18px 28px!important}
+.sistema .sistema-grid{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))!important}
+.sistema .llaves-grid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))!important}
+.caja,.tarjeta{overflow:visible!important}
+/* Azul con letras claras */
+.badge.rojo,.diag-error .diag-estado,.sistema .ok.mal{
+  background:#1d4ed8!important;color:#ffffff!important}
+.btn.primario,.btn.peligro,button.primario{
+  background:#1d4ed8!important;border-color:#1d4ed8!important;color:#ffffff!important}
+.btn.primario:hover,.btn.peligro:hover{background:#1e40af!important}
+#diag-filtros button.activo{background:#1d4ed8!important;border-color:#1d4ed8!important;
+  color:#ffffff!important}
+.diag-error .punto{background:#2563eb!important}
+.diag-fila.seleccionada{outline-color:#2563eb!important}
+a{color:#1d4ed8}
+body.tema-oscuro a{color:#93c5fd}
+@media(max-width:900px){
+  aside{width:64px!important}
+  main{margin-left:64px!important;width:calc(100% - 64px)!important}
+  .contenido{padding:13px 11px 26px!important}
+}
+</style>
+
+<style id="vigia-515-iconos">
+.circulo svg{width:16px;height:16px;display:block}
+.circulo{display:inline-flex;align-items:center;justify-content:center;color:#fff}
+img.logo-vigia{object-fit:contain!important;filter:none!important}
+</style>
 </body>
 </html>

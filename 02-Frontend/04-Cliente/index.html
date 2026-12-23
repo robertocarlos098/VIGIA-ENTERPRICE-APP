@@ -9,7 +9,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>VIGIA | Portal del cliente</title>
   <style>
-    :root{--ink:#18212b;--muted:#75808c;--line:#e8ebef;--paper:#fff;--bg:#f5f6f8;--accent:#bd3038;--accent-soft:#fff0f0;--green:#23845d;--shadow:0 12px 34px rgba(22,34,48,.06)}
+    :root{--ink:#18212b;--muted:#75808c;--line:#e8ebef;--paper:#fff;--bg:#f5f6f8;--accent:#1d4ed8;--accent-soft:#e8eef7;--green:#23845d;--shadow:0 12px 34px rgba(22,34,48,.06)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button{font:inherit;cursor:pointer}.app{min-height:100vh}.topbar{height:72px;background:rgba(255,255,255,.92);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,5vw,72px);position:sticky;top:0;z-index:5;backdrop-filter:blur(14px)}.brand{display:flex;align-items:center;gap:11px;font-weight:800;letter-spacing:.13em}.brand-mark{width:34px;height:34px;border-radius:11px;background:var(--accent);display:grid;place-items:center;color:white;font-size:17px;box-shadow:0 5px 12px #bd303833}.brand small{display:block;font-size:9px;letter-spacing:.2em;color:var(--muted);font-weight:700;margin-top:-3px}.top-right{display:flex;align-items:center;gap:18px;color:var(--muted);font-size:13px}.secure{display:flex;align-items:center;gap:7px}.avatar{width:34px;height:34px;border-radius:50%;background:#e9edf1;color:#394653;display:grid;place-items:center;font-weight:700}.wrap{max-width:1160px;margin:auto;padding:38px 24px 64px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}h1{font-size:clamp(27px,4vw,38px);line-height:1.15;letter-spacing:-.04em;margin:7px 0 8px}.sub{color:var(--muted);margin:0}.welcome{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:26px}.project-code{font-size:12px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:99px;padding:9px 13px;white-space:nowrap}.hero{position:relative;min-height:290px;border-radius:22px;overflow:hidden;background-color:#65717b;background-image:linear-gradient(90deg,rgba(14,24,33,.84),rgba(14,24,33,.23));background-position:center;background-size:cover;color:#fff;display:flex;align-items:flex-end;padding:30px}.hero-content{max-width:580px}.hero .eyebrow{color:#ffd6d8}.hero h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.035em;margin:5px 0}.hero p{color:#e0e5e9;margin:0}.hero-meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:17px;color:#f0f2f4;font-size:13px}.hero-meta span{display:flex;align-items:center;gap:7px}.status{position:absolute;right:24px;top:24px;background:#ffffffeb;color:#216e50;padding:8px 12px;border-radius:99px;font-size:12px;font-weight:700}.dot{width:7px;height:7px;border-radius:50%;background:#32a875;display:inline-block}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0 28px}.stat,.panel{background:var(--paper);border:1px solid var(--line);border-radius:17px;box-shadow:var(--shadow)}.stat{padding:19px 20px}.stat-label{font-size:12px;color:var(--muted)}.stat-value{font-size:21px;font-weight:750;letter-spacing:-.03em;margin-top:5px}.stat-note{font-size:11px;color:var(--muted);margin-top:2px}.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,.8fr);gap:18px;align-items:start}.panel{padding:22px;margin-bottom:18px}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:17px}.panel h3{font-size:16px;margin:0;letter-spacing:-.02em}.muted{color:var(--muted);font-size:12px}.text-link{border:0;background:none;color:var(--accent);font-size:12px;font-weight:700;padding:5px}.tabs{display:flex;gap:6px;overflow:auto;border-bottom:1px solid var(--line);margin:-2px 0 18px}.tab{border:0;background:none;padding:10px 13px;color:var(--muted);font-size:13px;white-space:nowrap;border-bottom:2px solid transparent}.tab.active{color:var(--accent);border-color:var(--accent);font-weight:700}.gallery{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:9px}.photo{height:126px;border-radius:11px;overflow:hidden;position:relative;background:#d9dee2;cursor:pointer}.photo:first-child{height:261px;grid-row:span 2}.photo img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}.photo:hover img{transform:scale(1.04)}.photo span{position:absolute;left:9px;bottom:8px;background:#111a;color:white;border-radius:6px;padding:4px 7px;font-size:10px}.activity{display:flex;gap:13px;padding:13px 0;border-bottom:1px solid var(--line)}.activity:last-child{border:0;padding-bottom:0}.activity-icon{width:34px;height:34px;border-radius:10px;background:#f3f5f7;display:grid;place-items:center;flex:none}.activity strong{display:block;font-size:13px}.activity p{margin:2px 0;color:var(--muted);font-size:12px}.activity time{font-size:10px;color:#9aa3ac}.map{height:180px;border-radius:12px;overflow:hidden;position:relative;background-color:#e7ece8;background-image:linear-gradient(35deg,transparent 47%,#fff 48%,#fff 51%,transparent 52%),linear-gradient(120deg,transparent 45%,#fff 46%,#fff 49%,transparent 50%),linear-gradient(8deg,transparent 65%,#d3ddd3 66%,#d3ddd3 68%,transparent 69%);background-size:130px 100px,170px 120px,100% 100%}.map-label{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);background:#fff;padding:8px 11px;border-radius:9px;box-shadow:0 4px 14px #26352222;font-size:11px;font-weight:700;white-space:nowrap}.pin{display:inline-block;width:9px;height:9px;background:var(--accent);border:2px solid white;border-radius:50%;box-shadow:0 0 0 5px #bd303826;margin-right:6px}.map-foot{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:11px;color:var(--muted)}.document{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.document:last-child{border:0}.doc-icon{width:34px;height:38px;border-radius:8px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:10px;font-weight:800}.document strong{font-size:12px;display:block}.document small{color:var(--muted);font-size:10px}.download{margin-left:auto;border:1px solid var(--line);background:white;border-radius:8px;padding:6px 9px;color:#485460;font-size:11px}.footer{text-align:center;color:#9aa3ac;font-size:11px;padding:20px 0}.empty{padding:24px;text-align:center;color:var(--muted);font-size:13px;background:#fafbfc;border:1px dashed var(--line);border-radius:12px}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1d2934;color:white;padding:11px 16px;border-radius:10px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}.toast.show{opacity:1}.modal{display:none;position:fixed;inset:0;background:#101820dd;z-index:30;align-items:center;justify-content:center;padding:20px}.modal.open{display:flex}.modal img{max-width:min(100%,1000px);max-height:85vh;border-radius:12px}.modal button{position:absolute;right:22px;top:18px;background:#ffffff22;color:white;border:1px solid #ffffff55;border-radius:50%;width:40px;height:40px;font-size:22px}
     @media(max-width:760px){.topbar{height:64px;padding:0 17px}.top-right .secure{display:none}.wrap{padding:27px 15px 40px}.welcome{align-items:flex-start;flex-direction:column}.project-code{font-size:11px}.hero{min-height:270px;padding:22px}.status{right:14px;top:14px}.stats{gap:8px}.stat{padding:14px 12px}.stat-value{font-size:17px}.stat-label{font-size:10px}.layout{grid-template-columns:1fr}.panel{padding:17px}.gallery{grid-template-columns:1fr 1fr}.photo{height:120px}.photo:first-child{height:249px}.top-right{gap:10px}.brand{font-size:13px}}
     @media(max-width:390px){.stats{grid-template-columns:1fr}.stat{display:flex;justify-content:space-between;align-items:center}.stat-value{margin:0}.gallery{gap:6px}.photo{height:100px}.photo:first-child{height:206px}}
@@ -70,7 +70,7 @@
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand"><div class="brand-mark">V</div><div>VIGÍA<small>CLIENT PORTAL</small></div></div>
+    <div class="brand"><img class="brand-logo" src="../03-Compartido/logo-vigia.png?v=3.11.515UI" alt="Logo de VIGIA"><div>VIGÍA<small>CLIENT PORTAL</small></div></div>
     <div class="top-right"><span class="secure">♧ &nbsp; Acceso privado y seguro</span><span>Vista de cliente</span><div class="avatar" id="clientAvatar">V</div></div>
   </header>
   <main class="wrap">
@@ -145,16 +145,17 @@
         <section class="panel">
           <div class="panel-head"><div><h3>Ubicación de la obra</h3><div class="muted">Referencia del proyecto</div></div><span style="font-size:18px">⌖</span></div>
           <div class="map"><div class="map-label"><span class="pin"></span><span id="mapProjectName">Tu obra</span></div></div>
-          <div class="map-foot"><span id="mapLocation">Ubicación compartida</span><button class="text-link" id="mapButton" type="button" disabled>Abrir mapa ↗</button></div>
+          <div class="map-foot"><span id="mapLocation">Ubicación compartida</span><span class="gps-acciones"><button class="text-link" id="gpsButton" type="button">◎ Mi ubicación</button><button class="text-link" id="routeButton" type="button" disabled>Cómo llegar</button><button class="text-link" id="mapButton" type="button" disabled>Abrir mapa ↗</button></span></div><div class="gps-estado" id="gpsEstado" role="status"></div>
         </section>
         <section class="panel">
           <div class="panel-head"><div><h3>Información del proyecto</h3><div class="muted">Datos visibles para el cliente</div></div></div>
-          <div class="document"><div class="doc-icon">OB</div><div><strong>Proyecto</strong><small id="infoProjectName">—</small></div></div>
-          <div class="document"><div class="doc-icon">ID</div><div><strong>Código</strong><small id="infoProjectCode">—</small></div></div>
-          <div class="document"><div class="doc-icon">SUP</div><div><strong>Equipo responsable</strong><small id="infoEngineerName">Equipo de obra</small></div></div>
-          <div class="document"><div class="doc-icon">%</div><div><strong>Avance</strong><small id="infoProgress">—</small></div></div>
-          <div class="document"><div class="doc-icon">ET</div><div><strong>Etapa actual</strong><small id="infoStage">—</small></div></div>
-          <div class="document"><div class="doc-icon">FE</div><div><strong>Entrega estimada</strong><small id="infoDelivery">—</small></div></div>
+          <div class="document"><div class="doc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h3a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 7h2M8 11h2M8 15h2"/></svg></div><div><strong>Proyecto</strong><small id="infoProjectName">—</small></div></div>
+          <div class="document"><div class="doc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></svg></div><div><strong>Código</strong><small id="infoProjectCode">—</small></div></div>
+          <div class="document"><div class="doc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 15.2c2.2.3 3.7 2 4.1 4.8"/></svg></div><div><strong>Equipo responsable</strong><small id="infoEngineerName">Equipo de obra</small></div></div>
+          <div class="document"><div class="doc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/></svg></div><div><strong>Avance</strong><small id="infoProgress">—</small></div></div>
+          <div class="document"><div class="doc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5v11M15 9.2c-.6-1-1.7-1.5-3-1.5-1.8 0-3 .9-3 2.2 0 3 6.2 1.6 6.2 4.3 0 1.4-1.4 2.3-3.2 2.3-1.4 0-2.6-.6-3.2-1.7"/></svg></div><div><strong>Valor de la obra</strong><small id="infoValue">—</small></div></div>
+          <div class="document"><div class="doc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg></div><div><strong>Etapa actual</strong><small id="infoStage">—</small></div></div>
+          <div class="document"><div class="doc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 15h3"/></svg></div><div><strong>Entrega estimada</strong><small id="infoDelivery">—</small></div></div>
         </section>
         <section class="panel">
           <h3>¿Necesitas ayuda?</h3><p class="muted" id="contactText">Comunícate con el equipo responsable de tu proyecto.</p><button class="download" id="contactButton" type="button" style="width:100%;padding:10px" disabled>Contactar al equipo</button>
@@ -402,6 +403,9 @@
     $('workDetails').innerHTML=workItems.length?`<div class="detail-grid">${workItems.map(item=>`<div class="detail-item"><span>${esc(item[0])}</span><strong>${esc(item[1])}</strong></div>`).join('')}</div>`:'<div class="empty">Todavía no hay datos de la obra compartidos.</div>';
     $('infoDelivery').textContent=deliveryDate?formatDate(deliveryDate,false):'—';
     $('infoProgress').textContent=Number.isFinite(avance)?`${percentValue(avance)}%`:status;
+    const valorObra=Number(pick(obra,['valor','presupuesto','monto','budget']));
+    $('infoValue').textContent=Number.isFinite(valorObra)&&valorObra>0
+      ?'RD$ '+valorObra.toLocaleString((localStorage.getItem('vigia_cliente_idioma')==='en'?'en-US':'es-DO'),{maximumFractionDigits:0}):'—';
     $('infoStage').textContent=currentStage?pick(currentStage,['nombre','titulo','etapa']):(pick(obra,['etapa_actual'])||'—');
 
     let updates=sortNewest(actualizaciones);
@@ -429,6 +433,18 @@
     const mapQuery=Number.isFinite(lat)&&Number.isFinite(lng)&&pick(obra,['lat','latitud','latitude'])!==''?`${lat},${lng}`:(locationText&&locationText!=='Ubicación de la obra'?locationText:'');
     mapButton.disabled=!mapQuery;
     mapButton.onclick=mapQuery?()=>window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`,'_blank','noopener'):null;
+     window.__vigiaObraGPS={lat:Number.isFinite(lat)?lat:null,lng:Number.isFinite(lng)?lng:null,query:mapQuery||''};
+     const routeBtn=$('routeButton'); if(routeBtn)routeBtn.disabled=!mapQuery;
+    const cajaMapa=document.querySelector('.map');
+    if(cajaMapa&&mapQuery){
+      let marco=cajaMapa.querySelector('iframe.mapa-real');
+      if(!marco){marco=document.createElement('iframe');marco.className='mapa-real';
+        marco.loading='lazy';marco.title='Mapa de la obra';
+        marco.setAttribute('referrerpolicy','no-referrer-when-downgrade');
+        cajaMapa.insertBefore(marco,cajaMapa.firstChild);}
+      const srcMapa='https://www.google.com/maps?q='+encodeURIComponent(mapQuery)+'&output=embed';
+      if(marco.dataset.src!==srcMapa){marco.dataset.src=srcMapa;marco.src=srcMapa;}
+    }
 
     const whatsapp=String(pick(ingeniero,['whatsapp','telefono','phone'])||pick(obra,['telefono_contacto','whatsapp'])).replace(/\D/g,'');
     const contactButton=$('contactButton');
@@ -890,7 +906,7 @@ button:hover{box-shadow:none}
 </style>
 
 <style id="vigia-menus-perfil-s">
-/* 3.11.510UI: pestañas del cliente como grupo de menu. Solo estilo. */
+/* 3.11.515UI: pestañas del cliente como grupo de menu. Solo estilo. */
 .tabs{gap:4px!important;border:1px solid var(--line)!important;border-radius:16px;
   padding:5px;background:rgba(127,127,127,.06)}
 .tab{min-height:44px;border-radius:12px!important;border-bottom:0!important;
@@ -904,7 +920,44 @@ button:hover{box-shadow:none}
    equipo y tambien acepta ?lang=en en el enlace. */
 (function(){
   'use strict';
-  var TEXTOS = {"Acceso privado y seguro": "Private and secure access", "Vista de cliente": "Client view", "Portal de proyecto": "Project portal", "Cargando tu proyecto": "Loading your project", "Estamos consultando la información compartida por tu ingeniero.": "We are checking the information shared by your engineer.", "PROYECTO": "PROJECT", "Cargando": "Loading", "Tu proyecto": "Your project", "Tu obra": "Your project", "Ubicación de la obra": "Project location", "Actualizando": "Updating", "Estado del proyecto": "Project status", "Información compartida": "Shared information", "Último registro": "Last record", "Bitácora de obra": "Site logbook", "Fotos compartidas": "Shared photos", "Galería del proyecto": "Project gallery", "Tus obras": "Your projects", "Solo lectura: puedes ver y bajar, no editar.": "Read only: you can view and download, not edit.", "IA viva de tu obra": "Live AI for your project", "Lee avance, bitácora, fotos y clima. Te aclara los puntos.": "Reads progress, logbook, photos and weather. It clarifies the points for you.", "Estoy leyendo tu proyecto…": "Reading your project…", "Preguntar": "Ask", "Actividad del proyecto": "Project activity", "Información publicada por el equipo de obra": "Information published by the site team", "Ver historial": "View history", "Fotografías": "Photographs", "Bitácora": "Logbook", "Cronograma": "Schedule", "Obra": "Project", "Documentos": "Documents", "Últimas imágenes compartidas": "Latest shared images", "Bajar todas": "Download all", "Cargando fotografías…": "Loading photographs…", "Acciones y registros publicados": "Published actions and records", "Bajar bitácora": "Download logbook", "Cargando bitácora…": "Loading logbook…", "Etapas, fechas y avance de la obra": "Stages, dates and project progress", "Bajar cronograma": "Download schedule", "Cargando cronograma…": "Loading schedule…", "Datos de la obra compartidos por tu ingeniero": "Project data shared by your engineer", "Bajar ficha": "Download sheet", "Cargando información de la obra…": "Loading project information…", "Cargando documentos…": "Loading documents…", "Últimas actualizaciones": "Latest updates", "Novedades compartidas con el cliente": "Updates shared with the client", "Cargando actualizaciones…": "Loading updates…", "Referencia del proyecto": "Project reference", "Ubicación compartida": "Shared location", "Abrir mapa": "Open map", "Información del proyecto": "Project information", "Datos visibles para el cliente": "Data visible to the client", "Proyecto": "Project", "Código": "Code", "Equipo responsable": "Responsible team", "Equipo de obra": "Site team", "Avance": "Progress", "Etapa actual": "Current stage", "Entrega estimada": "Estimated delivery", "¿Necesitas ayuda?": "Need help?", "Comunícate con el equipo responsable de tu proyecto.": "Contact the team responsible for your project.", "Contactar al equipo": "Contact the team", "Portal privado de consulta": "Private viewing portal", "Tu ingeniero todavía no ha compartido fotografías.": "Your engineer has not shared photographs yet.", "Observación:": "Observation:", "Próxima actividad:": "Next activity:", "Bajar acción": "Download action", "Bajar fotos": "Download photos", "Todavía no hay registros de bitácora compartidos.": "No shared logbook records yet.", "Ver": "View", "Bajar": "Download", "Los documentos aparecerán aquí cuando tu ingeniero los comparta.": "Documents will appear here when your engineer shares them.", "Bajar etapa": "Download stage", "Tu ingeniero todavía no ha compartido el cronograma.": "Your engineer has not shared the schedule yet.", "Todavía no hay datos de la obra compartidos.": "No shared project data yet.", "Cuando tu ingeniero comparta novedades, aparecerán aquí.": "When your engineer shares updates, they will appear here.", "Aquí verás las fotografías, la bitácora y los documentos que tu ingeniero comparta contigo.": "Here you will see the photographs, logbook and documents your engineer shares with you.", "Elegir obra": "Choose project", "Resumen del proyecto": "Project summary", "Idioma": "Language", "Sin fotos": "No photos", "Fecha": "Date", "Estado": "Status", "Responsable": "Person in charge", "Clima": "Weather", "Pronóstico": "Forecast", "Hoy": "Today", "Mañana": "Tomorrow"};
+  var TEXTOS = {"Acceso privado y seguro": "Private and secure access", "Vista de cliente": "Client view", "Portal de proyecto": "Project portal", "Cargando tu proyecto": "Loading your project", "Estamos consultando la información compartida por tu ingeniero.": "We are checking the information shared by your engineer.", "PROYECTO": "PROJECT", "Cargando": "Loading", "Tu proyecto": "Your project", "Tu obra": "Your project", "Ubicación de la obra": "Project location", "Actualizando": "Updating", "Estado del proyecto": "Project status", "Información compartida": "Shared information", "Último registro": "Last record", "Bitácora de obra": "Site logbook", "Fotos compartidas": "Shared photos", "Galería del proyecto": "Project gallery", "Tus obras": "Your projects", "Solo lectura: puedes ver y bajar, no editar.": "Read only: you can view and download, not edit.", "IA viva de tu obra": "Live AI for your project", "Lee avance, bitácora, fotos y clima. Te aclara los puntos.": "Reads progress, logbook, photos and weather. It clarifies the points for you.", "Estoy leyendo tu proyecto…": "Reading your project…", "Preguntar": "Ask", "Actividad del proyecto": "Project activity", "Información publicada por el equipo de obra": "Information published by the site team", "Ver historial": "View history", "Fotografías": "Photographs", "Bitácora": "Logbook", "Cronograma": "Schedule", "Obra": "Project", "Documentos": "Documents", "Últimas imágenes compartidas": "Latest shared images", "Bajar todas": "Download all", "Cargando fotografías…": "Loading photographs…", "Acciones y registros publicados": "Published actions and records", "Bajar bitácora": "Download logbook", "Cargando bitácora…": "Loading logbook…", "Etapas, fechas y avance de la obra": "Stages, dates and project progress", "Bajar cronograma": "Download schedule", "Cargando cronograma…": "Loading schedule…", "Datos de la obra compartidos por tu ingeniero": "Project data shared by your engineer", "Bajar ficha": "Download sheet", "Cargando información de la obra…": "Loading project information…", "Cargando documentos…": "Loading documents…", "Últimas actualizaciones": "Latest updates", "Novedades compartidas con el cliente": "Updates shared with the client", "Cargando actualizaciones…": "Loading updates…", "Referencia del proyecto": "Project reference", "Ubicación compartida": "Shared location", "Abrir mapa": "Open map", "Información del proyecto": "Project information", "Datos visibles para el cliente": "Data visible to the client", "Proyecto": "Project", "Código": "Code", "Equipo responsable": "Responsible team", "Equipo de obra": "Site team", "Avance": "Progress", "Etapa actual": "Current stage", "Entrega estimada": "Estimated delivery", "¿Necesitas ayuda?": "Need help?", "Comunícate con el equipo responsable de tu proyecto.": "Contact the team responsible for your project.", "Contactar al equipo": "Contact the team", "Portal privado de consulta": "Private viewing portal", "Tu ingeniero todavía no ha compartido fotografías.": "Your engineer has not shared photographs yet.", "Observación:": "Observation:", "Próxima actividad:": "Next activity:", "Bajar acción": "Download action", "Bajar fotos": "Download photos", "Todavía no hay registros de bitácora compartidos.": "No shared logbook records yet.", "Ver": "View", "Bajar": "Download", "Los documentos aparecerán aquí cuando tu ingeniero los comparta.": "Documents will appear here when your engineer shares them.", "Bajar etapa": "Download stage", "Tu ingeniero todavía no ha compartido el cronograma.": "Your engineer has not shared the schedule yet.", "Todavía no hay datos de la obra compartidos.": "No shared project data yet.", "Cuando tu ingeniero comparta novedades, aparecerán aquí.": "When your engineer shares updates, they will appear here.", "Aquí verás las fotografías, la bitácora y los documentos que tu ingeniero comparta contigo.": "Here you will see the photographs, logbook and documents your engineer shares with you.", "Elegir obra": "Choose project", "Resumen del proyecto": "Project summary", "Idioma": "Language", "Sin fotos": "No photos", "Fecha": "Date", "Estado": "Status", "Responsable": "Person in charge", "Clima": "Weather", "Pronóstico": "Forecast", "Hoy": "Today", "Mañana": "Tomorrow",
+"Valor de la obra":"Project value","Bienvenido":"Welcome",
+"Bienvenido a tu proyecto":"Welcome to your project",
+"Consulta la información y las actualizaciones de tu obra.":"Check the information and updates for your project.",
+"En ejecución":"In progress","Terminada":"Completed","Etapa de obra":"Project stage",
+"Tipo de obra":"Project type","Ingeniero responsable":"Responsible engineer",
+"Fecha de inicio":"Start date","Próxima etapa":"Next stage",
+"Alcance publicado":"Published scope","Ubicación":"Location",
+"Mi ubicación":"My location","Cómo llegar":"Directions",
+"Buscando tu ubicación…":"Finding your location…",
+"No se pudo obtener tu ubicación. Activa el GPS y permite la ubicación.":"Could not get your location. Turn on GPS and allow location access.",
+"Tu navegador no permite ubicación.":"Your browser does not allow location.",
+"Abre tu enlace de cliente":"Open your client link",
+"Actualización de bitácora":"Logbook update","Actualización de obra":"Project update",
+"Actualización del proyecto":"Project update","Avance del proyecto":"Project progress",
+"BITÁCORA":"LOGBOOK","Bitácora de la obra":"Project logbook",
+"Cronograma de la obra":"Project schedule","Documento del proyecto":"Project document",
+"Este archivo todavía no tiene enlace de descarga":"This file does not have a download link yet",
+"Este enlace expiró. Pide uno nuevo a tu ingeniero.":"This link expired. Ask your engineer for a new one.",
+"Este enlace no es válido o fue desactivado por tu ingeniero.":"This link is not valid or was disabled by your engineer.",
+"Mapa de la obra":"Project map","No hay fotos para bajar":"No photos to download",
+"No pudimos abrir tu proyecto":"We could not open your project",
+"No pudimos cargar tu proyecto en este momento.":"We could not load your project right now.",
+"No se pudo descargar":"Could not download","Portal del cliente":"Client portal",
+"Registro de bitácora":"Logbook record","Se abrió el archivo para guardarlo desde ahí":"The file was opened so you can save it from there",
+"Sin conexión con VIGIA":"No connection with VIGIA",
+"Tu ingeniero compartió una nueva actualización":"Your engineer shared a new update",
+"Ver mas":"View more","Ver más":"View more",
+"ZIP creado con enlaces de las fotos que no bajaron":"ZIP created with links to the photos that did not download",
+"¿Cuándo es la entrega?":"When is the delivery?","¿Qué hicieron último?":"What was done last?",
+"¿Va a llover?":"Will it rain?","Aclárame los puntos importantes":"Clarify the key points for me",
+"Faltan":"Days left:","días de retraso":"days late","días":"days",
+"Estás a":"You are","de la obra":"from the project",
+"Lluvia probable":"Rain likely","Sin lluvia prevista":"No rain expected",
+"Temperatura":"Temperature","Humedad":"Humidity","Viento":"Wind",
+"Despejado":"Clear","Nublado":"Cloudy","Parcialmente nublado":"Partly cloudy",
+"Mayormente despejado":"Mostly clear","Chubascos":"Showers","Tormenta":"Thunderstorm",
+"Niebla":"Fog","Llovizna":"Drizzle"};
   var CLAVES = Object.keys(TEXTOS).filter(function(k){return k.length>=4;})
     .sort(function(a,b){return b.length-a.length;});
   var ORIGEN = {};
@@ -1004,11 +1057,11 @@ button:hover{box-shadow:none}
 </script>
 
 <style id="vigia-cliente-tema-y">
-/* 3.11.510UI: tema claro/oscuro con botones y componentes legibles.
+/* 3.11.515UI: tema claro/oscuro con botones y componentes legibles.
    Antes el selector de obra, el aviso de entrega y la caja de la IA
    quedaban blancos con letra blanca en oscuro. */
 :root[data-tema="claro"]{--ink:#171717;--muted:#525252;--line:#e0e0e0;--paper:#ffffff;
-  --bg:#f2f2f2;--accent-soft:#fff0f0;--shadow:0 12px 34px rgba(0,0,0,.06);color-scheme:light}
+  --bg:#f2f2f2;--accent-soft:#e8eef7;--shadow:0 12px 34px rgba(0,0,0,.06);color-scheme:light}
 :root[data-tema="oscuro"]{--ink:#f5f5f5;--muted:#c9c9c9;--line:#3a3a3e;--paper:#1e1e20;
   --bg:#111113;--accent-soft:#2b1a1a;--shadow:0 12px 34px rgba(0,0,0,.35);color-scheme:dark}
 :root[data-tema="oscuro"] body{background:var(--bg);color:var(--ink)}
@@ -1144,7 +1197,7 @@ select option{color:#171717;background:#ffffff}
 </script>
 
 <style id="vigia-cliente-notif-z">
-/* 3.11.510UI: campana del cliente con mensajes del admin y clima. */
+/* 3.11.515UI: campana del cliente con mensajes del admin y clima. */
 .vigia-campana{position:relative;width:38px;height:38px;border-radius:50%;
   border:1px solid var(--line);background:var(--paper);color:var(--ink);
   display:grid;place-items:center;cursor:pointer;flex:none}
@@ -1309,7 +1362,7 @@ select option{color:#171717;background:#ffffff}
 </script>
 
 <style id="vigia-cliente-movil-31159ui">
-/* 3.11.510UI cliente movil: barra superior, campana y paneles sin desbordes. */
+/* 3.11.515UI cliente movil: barra superior, campana y paneles sin desbordes. */
 @media(max-width:640px){
   html,body{overflow-x:hidden}
   .topbar{height:auto;min-height:64px;padding:10px 14px;gap:10px;flex-wrap:wrap}
@@ -1338,7 +1391,7 @@ body{color:#111827}
 </style>
 
 <style id="vigia-311510ui-cliente">
-/* 3.11.510UI cliente: temas e idioma coherentes, compacto y suave. */
+/* 3.11.515UI cliente: temas e idioma coherentes, compacto y suave. */
 html{-webkit-tap-highlight-color:transparent}
 :root[data-tema="claro"] body{color:#111827}
 :root[data-tema="claro"] :where(h1,h2,h3,h4,p,span,div,b,strong,small,label,td,th,li){color:#111827}
@@ -1476,5 +1529,209 @@ button:active{transform:scale(.98)}
  },3500);
 })();
 </script>
+
+<style id="vigia-311511ui-cliente">
+/* 3.11.515UI cliente: temas completos, iconos iguales en todas las
+   plataformas, letras y numeros ordenados, actividad coherente en
+   movil con scroll lateral. Sin cambiar la interfaz establecida. */
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+img,svg,video,iframe{max-width:100%}
+.mapa-real{position:absolute;inset:0;width:100%;height:100%;border:0}
+.map-label{z-index:2;max-width:88%;white-space:normal;text-align:center}
+.doc-icon,.activity-icon{width:36px!important;height:36px!important;flex:0 0 36px!important;
+  display:grid!important;place-items:center!important;font-size:11px!important;
+  font-weight:800;line-height:1;border-radius:10px}
+.document{display:grid!important;grid-template-columns:36px minmax(0,1fr);
+  align-items:center;gap:10px;padding:9px 0}
+.document strong{font-size:12.5px;line-height:1.3;overflow-wrap:anywhere}
+.document small{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.stat-value{font-size:19px!important;line-height:1.15;overflow-wrap:anywhere}
+.panel h3{font-size:15px!important;line-height:1.3}
+.muted,.stat-note,.stat-label{font-size:12px;line-height:1.4}
+button,.tab,.download,.text-link{max-width:100%;overflow-wrap:anywhere;
+  white-space:normal;line-height:1.25}
+.tabs{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;
+  -webkit-overflow-scrolling:touch;scrollbar-width:thin;padding-bottom:6px}
+.tabs .tab{flex:0 0 auto;white-space:nowrap;padding:8px 12px;font-size:12.5px}
+.vigia-tema-botones{display:inline-flex!important;flex:none}
+.vigia-tema-btn{padding:6px 10px!important;font-size:12px!important;line-height:1.2}
+/* Tema oscuro completo: nada blanco en historial ni paneles */
+:root[data-tema="oscuro"] .panel,:root[data-tema="oscuro"] .stat,
+:root[data-tema="oscuro"] .document,:root[data-tema="oscuro"] .detail-item,
+:root[data-tema="oscuro"] .activity,:root[data-tema="oscuro"] .update-wrap,
+:root[data-tema="oscuro"] .log-item,:root[data-tema="oscuro"] .schedule-item,
+:root[data-tema="oscuro"] .obras-selector,:root[data-tema="oscuro"] .ia-panel,
+:root[data-tema="oscuro"] .welcome,:root[data-tema="oscuro"] .empty{
+  background:var(--paper)!important;color:var(--ink)!important;border-color:var(--line)!important}
+:root[data-tema="oscuro"] .document strong,:root[data-tema="oscuro"] .panel h3,
+:root[data-tema="oscuro"] .stat-value,:root[data-tema="oscuro"] .detail-item strong,
+:root[data-tema="oscuro"] .activity b,:root[data-tema="oscuro"] h1,
+:root[data-tema="oscuro"] h2{color:#f5f5f5!important}
+:root[data-tema="oscuro"] .document small,:root[data-tema="oscuro"] .muted,
+:root[data-tema="oscuro"] .stat-note,:root[data-tema="oscuro"] .stat-label,
+:root[data-tema="oscuro"] .detail-item span,:root[data-tema="oscuro"] .map-foot{
+  color:#c9c9c9!important}
+:root[data-tema="oscuro"] .tab,:root[data-tema="oscuro"] .text-link,
+:root[data-tema="oscuro"] .download{background:#28282b!important;color:#f5f5f5!important}
+:root[data-tema="oscuro"] .tab.active{background:#e30613!important;color:#fff!important}
+:root[data-tema="oscuro"] select,:root[data-tema="oscuro"] input{
+  background:#28282b!important;color:#f5f5f5!important;border-color:var(--line)!important}
+:root[data-tema="claro"] .panel,:root[data-tema="claro"] .stat{
+  background:#ffffff;color:#171717}
+/* Movil: actividad del proyecto coherente, letras pequenas */
+@media(max-width:700px){
+  .panel{padding:14px 12px!important;margin-bottom:12px!important;border-radius:14px!important}
+  .panel-head{gap:8px!important;margin-bottom:10px!important;flex-wrap:wrap}
+  .panel h3{font-size:14px!important}
+  .welcome h1{font-size:21px!important;line-height:1.2}
+  .hero h2{font-size:22px!important;line-height:1.2}
+  .stats{display:grid!important;grid-template-columns:1fr 1fr 1fr;gap:8px!important}
+  .stat{padding:10px!important;min-width:0}
+  .stat-value{font-size:16px!important}
+  .stat-label,.stat-note{font-size:10.5px!important;line-height:1.3}
+  .gallery{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important}
+  .photo img{width:100%;height:118px!important;object-fit:cover}
+  .tabs{margin:0 -2px;padding:0 2px 7px}
+  .tabs .tab{padding:7px 10px;font-size:12px}
+  .download,.text-link{font-size:12px!important;padding:7px 10px!important}
+  .activity,.log-item,.schedule-item{padding:10px!important;gap:9px!important}
+  .activity b,.log-item b{font-size:13px!important;line-height:1.35}
+  .activity p,.log-item p,.muted{font-size:12px!important;line-height:1.4}
+  .detail-grid{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important}
+  .detail-item{padding:9px!important;min-width:0}
+  .detail-item span{font-size:10.5px!important}
+  .detail-item strong{font-size:12.5px!important;overflow-wrap:anywhere}
+  .map{height:168px!important}
+  .topbar{flex-wrap:wrap;gap:8px}
+  .top-right{display:flex!important;align-items:center;gap:7px;flex-wrap:wrap}
+  .doc-icon,.activity-icon{width:34px!important;height:34px!important;flex-basis:34px!important}
+  .document{grid-template-columns:34px minmax(0,1fr)}
+}
+@media(max-width:420px){
+  .stats{grid-template-columns:1fr 1fr!important}
+  .gallery{grid-template-columns:1fr 1fr!important}
+  .detail-grid{grid-template-columns:1fr!important}
+}
+</style>
+
+<style id="vigia-311512ui-cliente2">
+/* 3.11.515UI cliente: colores con letras claras y tamanos revisados. */
+.chip,.badge,.etiqueta{color:#ffffff!important;font-weight:800!important}
+.chip{background:#374151!important}
+.tab.active{background:#d90429!important;color:#ffffff!important}
+.download.primario,button.primario{background:#d90429!important;color:#ffffff!important}
+.panel h3{font-size:15px!important}
+@media(max-width:700px){
+  input,select,textarea{font-size:16px!important}
+  .hero h2{font-size:21px!important}
+}
+</style>
+
+<style id="vigia-311514ui-cliente">
+/* 3.11.515UI cliente: botones coherentes sin rojo saturado, iconos
+   por funcion y letras legibles. Sin quitar funciones. */
+:root{--accent:#1d4ed8;--accent-soft:#e8eef7}
+.tab.active{background:transparent!important;color:#1d4ed8!important;
+  border-bottom:2px solid #1d4ed8!important}
+:root[data-tema="oscuro"] .tab.active{color:#93c5fd!important;border-color:#93c5fd!important}
+.download,.text-link{color:#1d4ed8!important;border-color:#c7d6ee!important;background:#fff!important}
+.download:hover,.text-link:hover{background:#eef3fb!important;color:#1e40af!important}
+:root[data-tema="oscuro"] .download,:root[data-tema="oscuro"] .text-link{
+  background:#1e1e20!important;color:#93c5fd!important;border-color:#334155!important}
+.download.primario,button.primario,#contactButton{background:#1d4ed8!important;
+  border-color:#1d4ed8!important;color:#ffffff!important}
+.chip{background:#eef3fb!important;color:#1e3a5f!important;border:1px solid #c7d6ee!important}
+:root[data-tema="oscuro"] .chip{background:#1e293b!important;color:#dbeafe!important;border-color:#334155!important}
+.doc-icon{width:38px!important;height:38px!important;border-radius:11px!important;
+  background:#e8eef7!important;color:#1d4ed8!important}
+.doc-icon svg{width:21px;height:21px;display:block}
+:root[data-tema="oscuro"] .doc-icon{background:#1e293b!important;color:#93c5fd!important}
+.document strong{font-size:13.5px!important;line-height:1.35}
+.document small{font-size:12.5px!important;line-height:1.4;overflow-wrap:anywhere}
+.gps-acciones{display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.gps-estado{font-size:12px;color:var(--muted);padding:6px 2px 0;min-height:0}
+.gps-estado:empty{display:none}
+.map-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+@media(max-width:560px){.gps-acciones{width:100%;justify-content:flex-start}}
+</style>
+<script id="vigia-311514ui-gps-idioma">
+/* GPS del cliente: Mi ubicacion, distancia a la obra y Como llegar.
+   Ingles: patrones con numeros sin dejar espanol. */
+(function(){
+ 'use strict';
+ function en(){try{return localStorage.getItem('vigia_cliente_idioma')==='en';}catch(e){return false;}}
+ function distanciaKm(a,b,c,d){
+  var R=6371,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r;
+  var h=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)*Math.sin(y/2);
+  return 2*R*Math.asin(Math.sqrt(h));
+ }
+ function textoDistancia(km){
+  var loc=en()?'en-US':'es-DO';
+  if(km<1)return Math.round(km*1000).toLocaleString(loc)+' m';
+  return km.toLocaleString(loc,{maximumFractionDigits:1})+' km';
+ }
+ var miPos=null;
+ function estado(txt){var e=document.getElementById('gpsEstado');if(e)e.textContent=txt;}
+ document.addEventListener('click',function(ev){
+  var gps=ev.target.closest&&ev.target.closest('#gpsButton');
+  var ruta=ev.target.closest&&ev.target.closest('#routeButton');
+  var obra=window.__vigiaObraGPS||{};
+  if(ruta){
+   var destino=obra.query||'';
+   if(!destino)return;
+   var url='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(destino)+'&travelmode=driving';
+   if(miPos)url+='&origin='+miPos.lat+','+miPos.lng;
+   window.open(url,'_blank','noopener');return;
+  }
+  if(!gps)return;
+  if(!navigator.geolocation){
+   estado(en()?'Your browser does not allow location.':'Tu navegador no permite ubicación.');return;
+  }
+  estado(en()?'Finding your location…':'Buscando tu ubicación…');
+  navigator.geolocation.getCurrentPosition(function(pos){
+   miPos={lat:pos.coords.latitude,lng:pos.coords.longitude};
+   if(obra.lat!==null&&obra.lat!==undefined&&obra.lng!==null&&obra.lng!==undefined){
+    var km=distanciaKm(miPos.lat,miPos.lng,obra.lat,obra.lng);
+    estado(en()?('You are '+textoDistancia(km)+' from the project.')
+               :('Estás a '+textoDistancia(km)+' de la obra.'));
+   }else{
+    estado(en()?'Location found.':'Ubicación encontrada.');
+    window.open('https://www.google.com/maps/search/?api=1&query='+miPos.lat+','+miPos.lng,'_blank','noopener');
+   }
+  },function(){
+   estado(en()?'Could not get your location. Turn on GPS and allow location access.'
+              :'No se pudo obtener tu ubicación. Activa el GPS y permite la ubicación.');
+  },{enableHighAccuracy:true,timeout:12000,maximumAge:30000});
+ });
+ function patrones(){
+  if(!en()||!document.body)return;
+  var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),nodos=[];
+  while(w.nextNode())nodos.push(w.currentNode);
+  nodos.forEach(function(n){
+   if(n.parentNode&&/SCRIPT|STYLE/.test(n.parentNode.tagName))return;
+   var s=n.nodeValue,o=s;
+   s=s.replace(/Faltan (\d+) días/g,'$1 days left');
+   s=s.replace(/(\d+) días de retraso/g,'$1 days late');
+   s=s.replace(/Bienvenido, /g,'Welcome, ');
+   s=s.replace(/Days left: (\d+) days/g,'$1 days left');
+   if(s!==o)n.nodeValue=s;
+  });
+ }
+ var pend=null;
+ function prog(){clearTimeout(pend);pend=setTimeout(patrones,180);}
+ document.addEventListener('change',function(ev){
+  if(ev.target&&ev.target.id==='vigia-idioma-cliente')prog();
+ });
+ if(window.MutationObserver&&document.body)
+  new MutationObserver(prog).observe(document.body,{childList:true,subtree:true});
+ patrones();
+})();
+</script>
+
+<style id="vigia-515-logo">
+.brand-logo{width:42px;height:42px;object-fit:contain;border-radius:10px;display:block;flex:0 0 42px}
+@media(max-width:640px){.brand-logo{width:38px;height:38px;flex-basis:38px}}
+</style>
 </body>
 </html>
