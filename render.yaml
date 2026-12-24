@@ -1,10 +1,8 @@
 services:
   - type: web
     name: nexgile-vigia
-    runtime: node
+    runtime: docker
     plan: free
-    buildCommand: npm install && if command -v g++ >/dev/null; then g++ -O2 -std=c++17 -o 01-Backend/02-Cpp/motor-vigia 01-Backend/02-Cpp/motor.cpp; else echo "sin g++: motor C++ no compilado"; fi
-    startCommand: npm start
     healthCheckPath: /api/salud
     envVars:
       - key: NODE_ENV

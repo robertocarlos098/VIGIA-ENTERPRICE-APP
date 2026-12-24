@@ -63,6 +63,18 @@ async function main() {
           muestra: 'C-1', valor: 240, cumple: true, fecha: '2026-12-19',
           responsable: 'Lab Interno' }],
         vencimientos: []
+      }, {
+        id: 'obra-2', name: 'Casa Juan', code: 'CJ01', cliente: 'Juan Perez Garcia',
+        zone: 'La Romana', avance: 20, estado: 'Activo', archivada: false,
+        fotos: [], vencimientos: []
+      }, {
+        id: 'obra-3', name: 'Local Juan', code: 'LJ01', cliente: 'Juan Perez Garcia',
+        zone: 'La Romana', avance: 60, estado: 'Activo', archivada: false,
+        fotos: [], vencimientos: []
+      }, {
+        id: 'obra-4', name: 'Edificio Maria', code: 'EM01', cliente: 'Maria',
+        zone: 'La Romana', avance: 10, estado: 'Activo', archivada: false,
+        fotos: [], vencimientos: []
       }],
       entradas: [{
         id: 'b1', fecha: '2026-12-19T10:00:00.000Z', tipo: 'ACTIVIDAD',
@@ -134,6 +146,47 @@ async function main() {
     r = await pedir(puerto, 'GET', rutaCliente);
     assert.strictEqual(r.status, 410, 'revocado deja de abrir');
     assert.ok(r.texto.includes('ya no está disponible'));
+
+    /* 3.11.553UI: link por cliente con nombre corto. Juan tiene 2
+       obras y solo ve esas; la de Maria no aparece ni pidiendola. */
+    r = await pedir(puerto, 'POST', '/api/enlaces',
+      { obraId: 'cliente', nombreCliente: 'Juan Perez Garcia' }, sesion);
+    assert.strictEqual(r.status, 201, JSON.stringify(r.json));
+    assert.ok(r.json.url.includes('/cliente/juan-perez--'),
+      'nombre corto en el link: ' + r.json.url);
+    const segmentoJuan = new URL(r.json.url).pathname.split('/').pop();
+    r = await pedir(puerto, 'GET', '/api/cliente/' + segmentoJuan);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    assert.strictEqual(r.json.cliente.nombre, 'Juan Perez Garcia');
+    assert.deepStrictEqual(r.json.obras.map((o) => o.nombre).sort(),
+      ['Casa Juan', 'Local Juan'], 'solo las obras de Juan');
+    assert.ok(!JSON.stringify(r.json).includes('Edificio Maria'),
+      'no ve la obra de Maria');
+    r = await pedir(puerto, 'GET',
+      '/api/cliente/' + segmentoJuan + '?obra=obra-4');
+    assert.notStrictEqual(r.status, 200, 'no abre la obra de Maria');
+    /* 3.11.553UI: el link no vence en 24 horas ni en 30 dias.
+       Aunque se pida dias:1, nace sin vencimiento practico, y un
+       link viejo con la fecha ya pasada sigue abriendo mientras
+       la obra avance. Solo revocar lo cierra. */
+    r = await pedir(puerto, 'POST', '/api/enlaces',
+      { obraId: 'cliente', nombreCliente: 'Maria', dias: 1 }, sesion);
+    assert.strictEqual(r.status, 201, JSON.stringify(r.json));
+    assert.ok(new Date(r.json.expiraEn).getTime() >
+      Date.now() + 9 * 365 * 86400000,
+      'sin vencimiento corto: ' + r.json.expiraEn);
+    Object.values(almacen.datos.enlaces).forEach((e) => {
+      e.expiraEn = '2020-01-01T00:00:00.000Z';
+    });
+    r = await pedir(puerto, 'GET', '/api/cliente/' + segmentoJuan);
+    assert.strictEqual(r.status, 200,
+      'link con fecha vencida sigue vivo mientras la obra avance');
+    assert.deepStrictEqual(r.json.obras.map((o) => o.nombre).sort(),
+      ['Casa Juan', 'Local Juan']);
+
+    r = await pedir(puerto, 'POST', '/api/enlaces',
+      { obraId: 'cliente', nombreCliente: 'Pedro' }, sesion);
+    assert.strictEqual(r.status, 404, 'cliente sin obras no crea link');
 
     r = await pedir(puerto, 'GET', '/cliente/tokeninventado1234567890');
     assert.strictEqual(r.status, 410, 'token inventado no abre');

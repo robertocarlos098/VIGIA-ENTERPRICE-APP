@@ -44,7 +44,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '3.11.544UI';
+const VERSION = '3.11.557UI';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -3314,12 +3314,37 @@ function slugCliente(v) {
   return texto(v, 90).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
 }
+/* Nombre corto del cliente en el link: dos palabras, ej. juan-perez. */
+function slugCortoCliente(v) {
+  return slugCliente(texto(v, 90).split(/\s+/).slice(0, 2).join(' '))
+    .slice(0, 24).replace(/-+$/g, '');
+}
+/* Obras que un enlace puede ver. Link de cliente: solo las obras
+   asignadas a ese cliente. Link automatico: solo obras sin cliente
+   asignado, para no mostrar obras de un cliente a otro. */
+function obrasPermitidasEnlace(enlace, obras) {
+  if (!enlace) return [];
+  if (enlace.obraId === 'cliente') {
+    const slug = slugCliente(enlace.nombreCliente || '');
+    return slug ? obras.filter((o) =>
+      slugCliente(o.cliente || o.client || '') === slug) : [];
+  }
+  if (enlace.obraId === 'auto') {
+    return obras.filter((o) => !texto(o.cliente || o.client || '', 120));
+  }
+  if (enlace.obraId === 'todas') return obras;
+  return obras.filter((o) => String(o.id) === String(enlace.obraId));
+}
 function tokenDesdeSegmento(seg) {
   const s = texto(seg, 180);
   return s.includes('--') ? s.split('--').pop() : s;
 }
 function enlaceVigente(e) {
-  return !!e && !e.revocado && new Date(e.expiraEn) > new Date();
+  /* 3.11.557UI: el link del cliente NO vence por tiempo. Dura
+     mientras la obra avance; solo deja de abrir si el ingeniero lo
+     revoca o archiva la obra. Los links ya creados con fecha corta
+     (24 horas, 7 o 30 dias) vuelven a abrir sin reenviarlos. */
+  return !!e && !e.revocado;
 }
 function listaCliente(v) { return Array.isArray(v) ? v.filter(esObjeto) : []; }
 function campoCliente(x, nombres) {
@@ -3520,7 +3545,8 @@ function datosPortalCliente(estado, obra, token, enlace, guardado, ayuda) {
     },
     fotos, bitacora, documentos, cronograma,
     actualizaciones: movimientosCliente(estado, obra),
-    enlace: { expiraEn: texto(enlace && enlace.expiraEn, 60), soloLectura: true },
+    enlace: { expiraEn: texto(enlace && enlace.expiraEn, 60), soloLectura: true,
+      sinVencimiento: true },
     ia: { viva: perfil.tipoIa !== 'apagada', tipo: perfil.tipoIa }
   };
 }
@@ -3982,10 +4008,14 @@ async function contextoPortalCliente(almacen, env, segmento, obraPedida) {
   const guardado = await almacen.getEstado(enlace.usuarioId);
   const estado = guardado && guardado.estado ? guardado.estado : {};
   const obras = listaCliente(estado.obras).filter((o) => !o.archivada);
-  const esTodas = enlace.obraId === 'todas' || enlace.obraId === 'auto';
+  const esTodas = enlace.obraId === 'todas' || enlace.obraId === 'auto' ||
+    enlace.obraId === 'cliente';
+  const permitidas = obrasPermitidasEnlace(enlace, obras);
   let obra = null;
   if (esTodas) {
-    obra = obraPedida ? obraDesdeSegmento(obras, obraPedida) : (obras[0] || null);
+    obra = obraPedida ? obraDesdeSegmento(permitidas, obraPedida)
+      : (permitidas[0] || null);
+    if (obraPedida && !obra) return null;
   } else {
     if (obraPedida && !obraDesdeSegmento(
       obras.filter((o) => String(o.id) === String(enlace.obraId)), obraPedida)) return null;
@@ -4000,7 +4030,7 @@ async function contextoPortalCliente(almacen, env, segmento, obraPedida) {
   const ayuda = await leerConfigAyuda(almacen);
   const portal = datosPortalCliente(estado, obra, token, enlace, guardado, ayuda);
   const analisis = analizarObraIa(estado, obra, clima);
-  portal.obras = (esTodas ? obras : [obra]).map((o) => ({
+  portal.obras = (esTodas ? permitidas : [obra]).map((o) => ({
     id: texto(o.id, 120), nombre: texto(o.name, 200),
     avance: avanceDeObra(o),
     estado: texto(o.estado, 80), zona: texto(o.zone, 160),
@@ -4012,7 +4042,7 @@ async function contextoPortalCliente(almacen, env, segmento, obraPedida) {
     alertas: analisis.alertas, aclaraciones: analisis.aclaraciones,
     proximosPasos: analisis.proximosPasos
   });
-  return { enlace, token, guardado, estado, obras, obra, esTodas, perfil, clima, portal, analisis };
+  return { enlace, token, guardado, estado, obras: permitidas, obra, esTodas, perfil, clima, portal, analisis };
 }
 function resumenIaAdmin(clientes, proyectos, presencias) {
   const presencia = resumenPresencias(presencias || []);
@@ -4128,7 +4158,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow">' +
-    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.11.544UI">' +
+    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.11.557UI">' +
     '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
     '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
     'background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#111827;line-height:1.5}' +
@@ -4155,7 +4185,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
     '.mov{display:grid;grid-template-columns:118px 1fr;gap:10px}.mov time{color:#64748b;font-size:12px;font-weight:700}' +
     '@media(max-width:560px){.caja{padding:18px 12px 42px}h1{font-size:25px}.fotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mov{grid-template-columns:1fr;gap:2px}.adj img{max-width:180px;max-height:140px}}' +
     'footer{color:#94a3b8;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.11.544UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.11.557UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
     '<span class="solo">SOLO LECTURA PARA EL CLIENTE</span>' +
     (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
     '<h1>' + escaparHtml(obra.name) + '</h1>' +
@@ -4226,8 +4256,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
       item(x.material, 'Cantidad: ' + (x.cant != null ? x.cant : '') + ' ' + (x.unidad || ''), '')).join('') : '') +
     seccion('Notas', notas.length ? notas.map((x) =>
       item('', x.fecha ? fechaHoraCliente(x.fecha) : '', x.texto)).join('') : '') +
-    '<footer>Vista de solo lectura generada por VIGIA. Este enlace vence el ' +
-    fechaCliente(expiraEn) + '.</footer></div></body></html>';
+    '<footer>Vista de solo lectura generada por VIGIA. Enlace vigente mientras la obra avance.</footer></div></body></html>';
 }
 function paginaClienteTodas(obras, expiraEn, token) {
   const tarjetas = (obras || []).map((obra) => {
@@ -4263,12 +4292,11 @@ function paginaClienteTodas(obras, expiraEn, token) {
     '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
     '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
     'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.11.544UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.11.557UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
     '<h1>Sus obras</h1>' +
     '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
     (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
-    '<footer>Vista de solo lectura generada por VIGIA. Este enlace vence el ' +
-    fechaCliente(expiraEn) + '.</footer></div></body></html>';
+    '<footer>Vista de solo lectura generada por VIGIA. Enlace vigente mientras la obra avance.</footer></div></body></html>';
 }
 function paginaEnlaceVencido() {
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
@@ -4303,6 +4331,110 @@ function crearServidor(opciones) {
       if (/^[0-9a-fA-F:.]{3,64}$/.test(reenviada)) return reenviada;
     }
     return String(req.socket && req.socket.remoteAddress || '');
+  }
+  /* Motores en vivo (JavaScript): eventos SSE para que los anuncios
+     del admin lleguen al momento, sin esperar el polling. No cambia
+     la logica: la publica escucha y usa su misma cargarAnuncios. */
+  const clientesEventos = new Set();
+  function emitirEvento(tipo) {
+    const linea = 'event: ' + tipo + '\ndata: {}\n\n';
+    for (const r of clientesEventos) {
+      try { r.write(linea); } catch (e) { clientesEventos.delete(r); }
+    }
+  }
+  /* Respaldo JavaScript de los motores: si en el servidor falta el
+     binario C++, Java o Python, el calculo sale igual con la misma
+     formula y la misma respuesta. El motor original manda primero. */
+  function redondearMotor(v) { return Math.round(v * 100) / 100; }
+  function motorCubicacionJS(datos) {
+    const d = datos || {};
+    if (d.ribbon) {
+      let anchoPantalla = Number(d.ancho) || 0;
+      let avance = Number(d.avance) || 0;
+      anchoPantalla = Math.max(240, Math.min(5120, anchoPantalla));
+      avance = Math.max(0, Math.min(100, avance));
+      const columnas = anchoPantalla >= 901 ? 4 : 2;
+      return { ok: true, modo: 'ribbon', columnas,
+        corte: anchoPantalla >= 901 ? 16 : (anchoPantalla >= 521 ? 14 : 12),
+        tarjetaAncho: redondearMotor((anchoPantalla - (columnas + 1) * 12) / columnas),
+        brilloMs: avance >= 75 ? 5200 : (avance >= 40 ? 6800 : 8200),
+        flotaPx: anchoPantalla >= 901 ? 3 : 2,
+        avance: redondearMotor(avance), motor: 'javascript' };
+    }
+    const largo = Number(d.largo), ancho = Number(d.ancho), alto = Number(d.alto);
+    const desperdicio = d.desperdicio === undefined ? 0.05 : Number(d.desperdicio);
+    const cementoKgM3 = d.cementoKgM3 === undefined ? 350 : Number(d.cementoKgM3);
+    if (!(largo > 0) || !(ancho > 0) || !(alto > 0) ||
+        !(desperdicio >= 0 && desperdicio <= 1) || !(cementoKgM3 > 0)) {
+      return { ok: false, error: 'Faltan largo, ancho y alto en metros.' };
+    }
+    const volumen = largo * ancho * alto;
+    const volumenPedido = volumen * (1 + desperdicio);
+    return { ok: true, motor: 'javascript',
+      volumenM3: redondearMotor(volumen),
+      volumenPedidoM3: redondearMotor(volumenPedido),
+      cementoSacos: redondearMotor(volumenPedido * cementoKgM3 / 42.5),
+      arenaM3: redondearMotor(volumenPedido * 0.52),
+      gravaM3: redondearMotor(volumenPedido * 0.78),
+      aguaLitros: redondearMotor(volumenPedido * 180) };
+  }
+  function motorEnsayosJS(datos) {
+    const d = datos || {};
+    const diseno = Number(d.resistenciaDiseno);
+    if (!(diseno > 0) || !Array.isArray(d.roturas) || !d.roturas.length) {
+      return { ok: false, error: 'Faltan resistenciaDiseno y roturas.' };
+    }
+    const porEdad = {};
+    for (const r of d.roturas) {
+      const edad = Number(r && r.edadDias), resistencia = Number(r && r.resistencia);
+      if (edad > 0 && resistencia >= 0) (porEdad[edad] = porEdad[edad] || []).push(resistencia);
+    }
+    const edades = Object.keys(porEdad).map(Number).sort((a, b) => a - b).map((edad) => {
+      const valores = porEdad[edad];
+      const promedio = valores.reduce((s, v) => s + v, 0) / valores.length;
+      return { edadDias: edad, muestras: valores.length,
+        promedio: redondearMotor(promedio),
+        minimo: redondearMotor(Math.min.apply(null, valores)),
+        porcentajeDiseno: Math.round(promedio / diseno * 1000) / 10 };
+    });
+    if (!edades.length) return { ok: false, error: 'Ninguna rotura trae edadDias y resistencia.' };
+    const ultima = edades[edades.length - 1];
+    let estado, estimado28Dias = null;
+    if (ultima.edadDias >= 28) {
+      estado = ultima.promedio >= diseno ? 'cumple' : 'no cumple';
+    } else {
+      const factor = ultima.edadDias <= 7 ? 0.65 : 0.85;
+      estimado28Dias = redondearMotor(ultima.promedio / factor);
+      estado = 'en proceso';
+    }
+    return { ok: true, motor: 'javascript', resistenciaDiseno: diseno,
+      edades, estado, estimado28Dias };
+  }
+  function motorPresupuestoJS(datos) {
+    const d = datos || {};
+    const partidas = Array.isArray(d.partidas) ? d.partidas : [];
+    if (!partidas.length) {
+      return { ok: false, error: 'Faltan partidas con cantidad y precioUnitario.' };
+    }
+    let subtotal = 0;
+    for (const p of partidas) {
+      const cantidad = Number(p && p.cantidad), precio = Number(p && p.precioUnitario);
+      if (!(cantidad >= 0) || !(precio >= 0)) {
+        return { ok: false, error: 'Cantidad y precio no pueden ser negativos.' };
+      }
+      subtotal += cantidad * precio;
+    }
+    const imp = d.imprevistos === undefined ? 0 : Number(d.imprevistos);
+    const itbis = d.itbis === undefined ? 0 : Number(d.itbis);
+    const montoImprevistos = subtotal * imp;
+    const montoItbis = (subtotal + montoImprevistos) * itbis;
+    return { ok: true, motor: 'javascript',
+      subtotal: redondearMotor(subtotal),
+      imprevistos: redondearMotor(montoImprevistos),
+      montoImprevistos: redondearMotor(montoImprevistos),
+      itbis: redondearMotor(montoItbis),
+      montoItbis: redondearMotor(montoItbis),
+      total: redondearMotor(subtotal + montoImprevistos + montoItbis) };
   }
   function limitar(req, clave, maximo) {
     const ip = ipCliente(req);
@@ -4540,6 +4672,7 @@ function crearServidor(opciones) {
       await sincronizarPrivadaAPublica(
         almacen, coleccion, accion === 'records.create' ? 'create' : 'replace', previo, valor
       ).catch((e) => console.error('sync privada->publica:', e.message));
+      if (coleccion === 'nexgile_anuncios' && typeof emitirEvento === 'function') emitirEvento('anuncios');
       if (coleccion !== 'nexgile_audit') {
         const auditId = 'AUD-' + crypto.randomUUID();
         await almacen.upsertRecord('nexgile_audit', auditId, {
@@ -4556,6 +4689,7 @@ function crearServidor(opciones) {
       if (previo) {
         await sincronizarPrivadaAPublica(almacen, coleccion, 'delete', previo, null)
           .catch((e) => console.error('sync privada->publica:', e.message));
+      if (coleccion === 'nexgile_anuncios' && typeof emitirEvento === 'function') emitirEvento('anuncios');
         if (coleccion !== 'nexgile_audit') {
           const auditId = 'AUD-' + crypto.randomUUID();
           await almacen.upsertRecord('nexgile_audit', auditId, {
@@ -4578,19 +4712,24 @@ function crearServidor(opciones) {
     limitar(req, 'motor', 60);
     const datos = await leerJson(req);
     if (ruta === '/api/motor/presupuesto') {
-      return responder(res, 200, await ejecutarMotor(
-        process.env.JAVA_BIN || 'java', [RUTA_MOTOR_JAVA], datos, 'Java'));
+      try {
+        return responder(res, 200, await ejecutarMotor(
+          process.env.JAVA_BIN || 'java', [RUTA_MOTOR_JAVA], datos, 'Java'));
+      } catch (e) { return responder(res, 200, motorPresupuestoJS(datos)); }
     }
     if (ruta === '/api/motor/cubicacion' || ruta === '/api/motor/ribbon') {
-      if (!fs.existsSync(RUTA_MOTOR_CPP)) {
-        throw new ErrorHttp(503,
-          'El motor C++ no esta compilado en este servidor.');
+      if (fs.existsSync(RUTA_MOTOR_CPP)) {
+        try {
+          return responder(res, 200, await ejecutarMotor(
+            RUTA_MOTOR_CPP, [], datos, 'C++'));
+        } catch (e) { /* sigue el respaldo JavaScript */ }
       }
-      return responder(res, 200, await ejecutarMotor(
-        RUTA_MOTOR_CPP, [], datos, 'C++'));
+      return responder(res, 200, motorCubicacionJS(datos));
     }
-    return responder(res, 200, await ejecutarMotor(
-      process.env.PYTHON_BIN || 'python3', [RUTA_MOTOR_PYTHON], datos, 'Python'));
+    try {
+      return responder(res, 200, await ejecutarMotor(
+        process.env.PYTHON_BIN || 'python3', [RUTA_MOTOR_PYTHON], datos, 'Python'));
+    } catch (e) { return responder(res, 200, motorEnsayosJS(datos)); }
   }
 
   const servidor = http.createServer(async (req, res) => {
@@ -4684,6 +4823,175 @@ function crearServidor(opciones) {
         const cuentaNueva = await registrarUsuarioSupabase(env, correo, contrasena);
         await registrarSeguridad('Registro de usuario nuevo', correo);
         return responder(res, 200, cuentaNueva);
+      }
+      if (ruta === '/api/presencia/ingeniero' && req.method === 'POST') {
+        const usuario = await usuarioPublico(req);
+        limitar(req, 'presencia-ingeniero:' + usuario.id, 240);
+        const cuerpo = await leerJson(req);
+        const sesionId = texto(cuerpo && cuerpo.sesionId, 80)
+          .replace(/[^A-Za-z0-9_-]/g, '');
+        if (sesionId.length < 8) throw new ErrorHttp(400, 'Falta la sesion.');
+        const estadoPresencia = ['activo', 'oculto', 'cerrado']
+          .includes(cuerpo && cuerpo.estado) ? cuerpo.estado : 'activo';
+        await almacen.putPresencia({
+          id: 'pi' + hash(usuario.id + '|' + sesionId).slice(0, 24),
+          enlaceId: 'ingeniero', usuarioId: usuario.id,
+          obraId: texto(cuerpo && cuerpo.obraId, 120), sesionId,
+          estado: estadoPresencia, duenoSlug: '', ruta: 'publica',
+          idioma: texto(cuerpo && cuerpo.idioma, 30),
+          plataforma: texto(cuerpo && cuerpo.plataforma, 60),
+          pantalla: texto(cuerpo && cuerpo.pantalla, 30),
+          zonaHoraria: texto(cuerpo && cuerpo.zonaHoraria, 60),
+          ipHash: hash(ipCliente(req)).slice(0, 24),
+          userAgent: texto(req.headers['user-agent'], 240),
+          creadoEn: ahora(), ultimoLatido: ahora()
+        });
+        return responder(res, 200, { ok: true },
+          { 'Cache-Control': 'no-store' });
+      }
+      if (ruta === '/api/admin/presencia' && req.method === 'GET') {
+        await exigirAdmin(req);
+        const lista = almacen.listPresencias
+          ? await almacen.listPresencias({ limite: 500 }).catch(() => []) : [];
+        const estados = {};
+        const ahoraMs = Date.now();
+        const presencias = [];
+        for (const p of lista) {
+          if (!(p.usuarioId in estados)) {
+            estados[p.usuarioId] = await almacen.getEstado(p.usuarioId)
+              .catch(() => null);
+          }
+          const guardado = estados[p.usuarioId];
+          const estado = guardado && guardado.estado ? guardado.estado : {};
+          const perfil = perfilDueno(estado);
+          const obra = Array.isArray(estado.obras)
+            ? estado.obras.find((o) => o && String(o.id) === String(p.obraId))
+            : null;
+          const latido = Date.parse(p.ultimoLatido || '');
+          presencias.push({
+            usuarioId: p.usuarioId,
+            tipo: p.enlaceId === 'ingeniero' ? 'ingeniero' : 'cliente',
+            nombre: perfil.nombre || perfil.empresa || '',
+            ingeniero: (guardado && guardado.email) || perfil.nombre || '',
+            obra: obra ? (obra.name || 'Obra') : (p.obraId || ''),
+            cliente: obra ? (obra.cliente || obra.client || '') : '',
+            estado: p.estado || '', plataforma: p.plataforma || '',
+            pantalla: p.pantalla || '', idioma: p.idioma || '',
+            ultimoLatido: p.ultimoLatido || '',
+            enVivo: p.estado !== 'cerrado' && Number.isFinite(latido) &&
+              ahoraMs - latido <= 120000
+          });
+        }
+        return responder(res, 200, {
+          ok: true, presencias,
+          enVivo: presencias.filter((p) => p.enVivo).length
+        });
+      }
+      if (ruta === '/api/admin/usuarios' && req.method === 'GET') {
+        await exigirAdmin(req);
+        const estados = await almacen.listEstados();
+        const enlaces = await almacen.listEnlacesTodos().catch(() => []);
+        const presencias = almacen.listPresencias
+          ? await almacen.listPresencias({ limite: 500 }).catch(() => []) : [];
+        const ahoraMs = Date.now();
+        const usuarios = [];
+        for (const guardado of estados) {
+          const estado = guardado && guardado.estado ? guardado.estado : {};
+          const perfil = perfilDueno(estado);
+          const acceso = await accesoCliente(almacen, {
+            id: guardado.usuarioId, email: guardado.email || '',
+            nombre: perfil.nombre || ''
+          }, false).catch(() => null);
+          usuarios.push({
+            usuarioId: guardado.usuarioId,
+            email: guardado.email || '',
+            nombre: perfil.nombre || perfil.empresa || '',
+            plan: acceso ? acceso.plan : '',
+            vencimiento: acceso ? acceso.vencimiento : '',
+            suspendido: !!(acceso && acceso.suspendido),
+            obras: Array.isArray(estado.obras)
+              ? estado.obras.filter((o) => o && !o.archivada).length : 0,
+            enlacesVigentes: enlaces.filter((e) =>
+              e.usuarioId === guardado.usuarioId && !e.revocado).length,
+            clientesEnVivo: presencias.filter((p) =>
+              p.usuarioId === guardado.usuarioId &&
+              p.enlaceId !== 'ingeniero' && p.estado !== 'cerrado' &&
+              ahoraMs - Date.parse(p.ultimoLatido || '') <= 120000).length,
+            ingenieroEnVivo: presencias.some((p) =>
+              p.usuarioId === guardado.usuarioId &&
+              p.enlaceId === 'ingeniero' && p.estado !== 'cerrado' &&
+              ahoraMs - Date.parse(p.ultimoLatido || '') <= 120000),
+            actualizadoEn: guardado.actualizadoEn || ''
+          });
+        }
+        usuarios.sort((a, b) =>
+          String(b.actualizadoEn).localeCompare(String(a.actualizadoEn)));
+        return responder(res, 200, { ok: true, usuarios });
+      }
+      if (ruta === '/api/admin/usuarios/estado' && req.method === 'POST') {
+        await exigirAdmin(req);
+        const cuerpo = await leerJson(req);
+        const usuarioId = texto(cuerpo && cuerpo.usuarioId, 160);
+        if (!usuarioId) throw new ErrorHttp(400, 'Falta el usuario.');
+        const suspendido = !!(cuerpo && cuerpo.suspendido);
+        const clienteId = idCorto('CL', usuarioId);
+        const previo = await almacen.getRecord('nexgile_clients', clienteId);
+        const guardado = await almacen.getEstado(usuarioId).catch(() => null);
+        const cliente = Object.assign({}, previo ? previo.value : {}, {
+          id: clienteId,
+          email: (previo && previo.value && previo.value.email) ||
+            (guardado && guardado.email) || '',
+          status: suspendido ? 'Suspendido' : 'Activo',
+          vigia: Object.assign({},
+            (previo && previo.value && previo.value.vigia) || {},
+            { usuarioId })
+        });
+        await almacen.upsertRecord('nexgile_clients', clienteId, cliente,
+          'privada');
+        return responder(res, 200, { ok: true, suspendido });
+      }
+      if (ruta === '/api/admin/enlaces' && req.method === 'GET') {
+        await exigirAdmin(req);
+        const todos = await almacen.listEnlacesTodos();
+        const estados = {};
+        const enlaces = [];
+        for (const e of todos) {
+          if (!(e.usuarioId in estados)) {
+            estados[e.usuarioId] = await almacen.getEstado(e.usuarioId)
+              .catch(() => null);
+          }
+          const guardado = estados[e.usuarioId];
+          const estado = guardado && guardado.estado ? guardado.estado : {};
+          const perfil = perfilDueno(estado);
+          const obra = Array.isArray(estado.obras)
+            ? estado.obras.find((o) => o && String(o.id) === String(e.obraId))
+            : null;
+          enlaces.push({
+            id: e.id, usuarioId: e.usuarioId,
+            ingeniero: (guardado && guardado.email) || perfil.nombre || '',
+            obraId: e.obraId,
+            obra: obra ? (obra.name || 'Obra') :
+              (e.obraId === 'auto' ? 'Link automatico de la cuenta' :
+                (e.obraId === 'todas' ? 'Todas las obras' :
+                  (e.obraId === 'cliente' ? 'Obras del cliente' : e.obraId))),
+            cliente: e.nombreCliente || (obra && (obra.cliente || obra.client)) || '',
+            nombreCliente: e.nombreCliente || '', slug: e.slug || '',
+            creadoEn: e.creadoEn || '', ultimoUso: e.ultimoUso || null,
+            vigente: !e.revocado
+          });
+        }
+        enlaces.sort((a, b) =>
+          String(b.creadoEn).localeCompare(String(a.creadoEn)));
+        return responder(res, 200, { ok: true, enlaces });
+      }
+      if (ruta === '/api/admin/enlaces/revocar' && req.method === 'POST') {
+        await exigirAdmin(req);
+        const cuerpo = await leerJson(req);
+        const ok = await almacen.revocarEnlace(
+          texto(cuerpo && cuerpo.usuarioId, 160),
+          texto(cuerpo && cuerpo.id, 80));
+        if (!ok) throw new ErrorHttp(404, 'Ese enlace no existe.');
+        return responder(res, 200, { ok: true });
       }
       if (ruta === '/api/admin/salud' && req.method === 'GET') {
         const sesion = await exigirAdmin(req);
@@ -5328,11 +5636,46 @@ function crearServidor(opciones) {
             String(foto.usuarioId) !== String(enlaceFoto.usuarioId)) {
           throw new ErrorHttp(410, 'Este enlace ya no esta activo.');
         }
+        if (enlaceFoto) {
+          const guardadoFoto = await almacen.getEstado(enlaceFoto.usuarioId)
+            .catch(() => null);
+          const estadoFoto = guardadoFoto && guardadoFoto.estado
+            ? guardadoFoto.estado : {};
+          const obrasFoto = listaCliente(estadoFoto.obras)
+            .filter((o) => !o.archivada);
+          const permitidasFoto = obrasPermitidasEnlace(enlaceFoto, obrasFoto);
+          const idsPermitidos = new Set(permitidasFoto.map((o) => String(o.id)));
+          const entradasFoto = listaCliente(estadoFoto.entradas)
+            .filter((e) => idsPermitidos.has(String(e.obra)));
+          const textoPermitido = JSON.stringify([permitidasFoto, entradasFoto]);
+          if (!textoPermitido.includes(ruta.split('/').pop())) {
+            throw new ErrorHttp(410, 'Este enlace ya no esta activo.');
+          }
+        }
         return responder(res, 200, foto.buffer, {
           'Content-Type': mimeSeguro(foto.mime),
           'Content-Length': String(foto.buffer.length),
           'Cache-Control': 'private, max-age=31536000, immutable'
         });
+      }
+      if (ruta === '/api/eventos' && req.method === 'GET') {
+        limitar(req, 'eventos', 60);
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-store',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no'
+        });
+        res.write('event: listo\ndata: {}\n\n');
+        clientesEventos.add(res);
+        const latido = setInterval(() => {
+          try { res.write(': latido\n\n'); } catch (e) { /* cerrado */ }
+        }, 25000);
+        req.on('close', () => {
+          clearInterval(latido);
+          clientesEventos.delete(res);
+        });
+        return;
       }
       if (ruta === '/api/anuncios' && req.method === 'GET') {
         limitar(req, 'anuncios', 240);
@@ -5357,22 +5700,34 @@ function crearServidor(opciones) {
         const estadoEnlace = guardadoEnlace && guardadoEnlace.estado
           ? guardadoEnlace.estado : {};
         let obraEnlace = null;
-        if (obraId !== 'todas' && obraId !== 'auto') {
+        if (obraId !== 'todas' && obraId !== 'auto' && obraId !== 'cliente') {
           obraEnlace = Array.isArray(estadoEnlace.obras)
             ? estadoEnlace.obras.find((o) => o && String(o.id) === obraId) : null;
           if (!obraEnlace) throw new ErrorHttp(404, 'Esa obra no existe en su cuenta. Sincronice primero.');
         }
         const perfilEnlace = perfilDueno(estadoEnlace);
         const nombreCliente = texto(cuerpo && cuerpo.nombreCliente, 120);
-        const slugEnlace = slugCliente(nombreCliente ||
-          (automatico ? (perfilEnlace.empresa || perfilEnlace.nombre)
-            : (obraEnlace ? obraEnlace.name : perfilEnlace.nombre)));
-        const dias = automatico ? 365
-          : ([7, 30, 90].includes(Number(cuerpo.dias)) ? Number(cuerpo.dias) : 30);
+        if (obraId === 'cliente') {
+          if (!nombreCliente) {
+            throw new ErrorHttp(400, 'Falta el nombre corto del cliente.');
+          }
+          const slugBuscado = slugCliente(nombreCliente);
+          const delCliente = (Array.isArray(estadoEnlace.obras)
+            ? estadoEnlace.obras : []).filter((o) => o && !o.archivada &&
+              slugCliente(o.cliente || o.client || '') === slugBuscado);
+          if (!delCliente.length) {
+            throw new ErrorHttp(404,
+              'Ese cliente no tiene obras asignadas. Asigne el cliente en la obra y sincronice.');
+          }
+        }
+        const slugEnlace = nombreCliente ? slugCortoCliente(nombreCliente)
+          : slugCliente(automatico
+            ? (perfilEnlace.empresa || perfilEnlace.nombre)
+            : (obraEnlace ? obraEnlace.name : perfilEnlace.nombre));
+        const dias = 3650; /* sin vencimiento mientras la obra avance */
         if (automatico) {
           const previos = await almacen.listEnlaces(usuario.id, 'auto');
-          const vigente = previos.find((previo) => !previo.revocado &&
-            new Date(previo.expiraEn) > new Date());
+          const vigente = previos.find((previo) => !previo.revocado);
           const renovar = !!(cuerpo && cuerpo.renovar);
           if (vigente && !renovar) {
             return responder(res, 200, {
@@ -5415,7 +5770,7 @@ function crearServidor(opciones) {
             id: e.id, obraId: e.obraId, creadoEn: e.creadoEn, expiraEn: e.expiraEn,
             nombreCliente: e.nombreCliente || '', slug: e.slug || '',
             revocado: !!e.revocado, ultimoUso: e.ultimoUso || null,
-            vigente: !e.revocado && new Date(e.expiraEn) > new Date()
+            vigente: !e.revocado
           }))
         });
       }

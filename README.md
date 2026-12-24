@@ -18,7 +18,7 @@ Un solo backend sirve y comunica las dos aplicaciones sin mezclarlas:
   borra el token del navegador y lo revoca en el servidor.
   La pantalla tambien se ve al abrir el HTML suelto, pero entrar solo
   funciona desde Render en /privada, donde vive el backend.
-- Version actual: VIGIA 3.11.544UI. Al subir una version nueva a Render,
+- Version actual: VIGIA 3.11.553UI. Al subir una version nueva a Render,
   la publica y el admin revisan /api/version al abrir, al volver a la
   app, al recuperar internet y cada 5 minutos. Si hay version mayor,
   aparece Hay una actualizacion de VIGIA con el boton Actualizar la
@@ -175,7 +175,7 @@ GET /api/salud publico solo confirma ok y version; el detalle de motores y llave
   del cliente sin montos ni valor de la obra, service worker que no
   deja la app en blanco sin red y login movil a pantalla completa.
 
-- 3.11.544UI: tarjetas de resumen compactas en PC/macOS (960px),
+- 3.11.553UI: tarjetas de resumen compactas en PC/macOS (960px),
   cabecera alineada con el marco de las tarjetas, campana de 40px a la
   altura de Ajustes, sin boton Guia en el menu: la guia sale sola una
   vez al cliente nuevo en VIGIA y en el portal del cliente.

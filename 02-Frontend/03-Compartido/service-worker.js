@@ -3,7 +3,7 @@
    Si Render esta dormido o no hay internet, entra la copia guardada
    UNA vez y la nueva se guarda en silencio para la proxima apertura.
    Nunca se pinta la vieja y despues se reemplaza por la nueva. */
-const CACHE = 'vigia-red-primero-3.11.544UI-v81';
+const CACHE = 'vigia-red-primero-3.11.557UI-v85';
 const ESPERA_RED_MS = 4000;
 
 /* La version nueva del service worker entra sola, sin esperar a que
