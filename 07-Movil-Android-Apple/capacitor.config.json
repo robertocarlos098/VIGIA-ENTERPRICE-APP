@@ -1,0 +1,23 @@
+{
+  "appId": "com.rcprosystems.vigia",
+  "appName": "VIGIA",
+  "webDir": "www",
+  "backgroundColor": "#f8fafc",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "always"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#f8fafc",
+      "showSpinner": false
+    }
+  }
+}

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#f5f6f8" />
-  <script>(function(){try{var t=localStorage.getItem('vigia_cliente_tema');if(t!=='oscuro'&&t!=='claro')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'oscuro':'claro';document.documentElement.setAttribute('data-tema',t);}catch(e){}})();</script>
+  <script>(function(){try{if(!localStorage.getItem('vigia_cliente_tema_dispositivo')){localStorage.removeItem('vigia_cliente_tema');localStorage.setItem('vigia_cliente_tema_dispositivo','1');}var t=localStorage.getItem('vigia_cliente_tema');if(t!=='oscuro'&&t!=='claro')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'oscuro':'claro';document.documentElement.setAttribute('data-tema',t);}catch(e){}})();</script>
   <meta name="robots" content="noindex,nofollow" />
   <meta name="referrer" content="no-referrer" />
   <title>VIGIA | Portal del cliente</title>
@@ -1160,9 +1160,9 @@ select option{color:#171717;background:#ffffff}
   function temaActual(){
     return document.documentElement.getAttribute('data-tema')==='oscuro'?'oscuro':'claro';
   }
-  function fijarTema(t){
+  function fijarTema(t,guardar){
     document.documentElement.setAttribute('data-tema',t);
-    try{ localStorage.setItem('vigia_cliente_tema',t); }catch(e){}
+    if(guardar!==false){ try{ localStorage.setItem('vigia_cliente_tema',t); }catch(e){} }
     document.querySelectorAll('[data-tema-btn]').forEach(function(b){
       var activo=b.dataset.temaBtn===t;
       b.classList.toggle('activo',activo);
@@ -1185,7 +1185,7 @@ select option{color:#171717;background:#ffffff}
       var b=e.target.closest('[data-tema-btn]');
       if(b) fijarTema(b.dataset.temaBtn);
     });
-    fijarTema(temaActual());
+    fijarTema(temaActual(),false);
   }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -2172,5 +2172,31 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 :root:not([data-tema="oscuro"]) .download:focus{
  background:#eef3fb!important;color:#1e40af!important}
 </style>
+<script id="vigia-cliente-tema-dispositivo-559">
+/* Portal del cliente: por defecto sigue el movil o tablet en vivo;
+   solo se fija si el cliente toca Claro u Oscuro. */
+(function(){
+ 'use strict';
+ function pintar(){
+  try{ if(localStorage.getItem('vigia_cliente_tema')) return; }catch(e){}
+  var oscuro=!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
+  var t=oscuro?'oscuro':'claro';
+  document.documentElement.setAttribute('data-tema',t);
+  document.querySelectorAll('[data-tema-btn]').forEach(function(b){
+   var activo=b.dataset.temaBtn===t;
+   b.classList.toggle('activo',activo);
+   b.setAttribute('aria-pressed',activo?'true':'false');
+  });
+  var meta=document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.setAttribute('content',oscuro?'#111113':'#f5f6f8');
+ }
+ if(window.matchMedia){
+  var mq=matchMedia('(prefers-color-scheme: dark)');
+  if(mq.addEventListener) mq.addEventListener('change',pintar);
+  else if(mq.addListener) mq.addListener(pintar);
+ }
+ pintar();
+})();
+</script>
 </body>
 </html>

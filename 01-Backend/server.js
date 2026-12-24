@@ -2807,7 +2807,9 @@ function aplicarCors(req, res, env) {
      CORS. Solo pasan los origenes de CORS_ORIGINS y el desarrollo local. */
   const permitidos = String(env.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const esLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origen);
-  if (permitidos.includes(origen) || esLocal) {
+    /* App nativa Android/Apple (Capacitor): origenes fijos del WebView. */
+    const esNativo = origen === 'capacitor://localhost' || origen === 'https://localhost';
+  if (permitidos.includes(origen) || esLocal || esNativo) {
     res.setHeader('Access-Control-Allow-Origin', origen);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Vigia-Version, X-Vigia-App, X-Vigia-Base, X-Vigia-Reduccion, X-Vigia-Dispositivo, X-Vigia-Usuario, X-Vigia-Nombre, X-Vigia-Borrado-Total, X-Admin-Key, X-Admin-Session');
