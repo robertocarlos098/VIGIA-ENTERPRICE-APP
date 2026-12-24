@@ -16,6 +16,20 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VIGIA">
 <link rel="manifest" href="../03-Compartido/manifest.webmanifest">
+<meta name="description" content="Control y supervisión de obras: bitácora, fotos, GPS y avance para tus clientes.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="VIGIA">
+<meta property="og:title" content="VIGIA - Obras y Bitácora">
+<meta property="og:description" content="Control y supervisión de obras: bitácora, fotos, GPS y avance para tus clientes.">
+<meta property="og:url" content="https://vigia-sio1.onrender.com/instalar">
+<meta property="og:image" content="https://vigia-sio1.onrender.com/03-Compartido/og-vigia.png?v=3.11.59UI">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Icono de VIGIA">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="VIGIA - Obras y Bitácora">
+<meta name="twitter:description" content="Control y supervisión de obras: bitácora, fotos, GPS y avance para tus clientes.">
+<meta name="twitter:image" content="https://vigia-sio1.onrender.com/03-Compartido/og-vigia.png?v=3.11.59UI">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html{scrollbar-gutter:stable;min-height:100%}
@@ -7872,7 +7886,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
   var VERSION_APP='3.11.59UI';
-  var NOTA_VERSION='Version 3.11.59UI: en Ajustes y Perfil las filas ya no se pintan con fondo claro al pasar el mouse o tocar; en Dock y tamano quedan solo Tamano y Aplicacion, fuera Ampliacion; temas segun el dispositivo.';
+  var NOTA_VERSION='Version 3.11.59UI: en Ajustes ya no se ve el valor de la funcion de adentro en la fila de afuera; ninguna funcion se pinta con sombra al presionar.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
     idioma:'es', hora:'24', letra:'sistema', tamano:'normal', altoContraste:false, brillo:100, mantenerPantalla:false,
@@ -8100,7 +8114,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       '<label class="set-row"><div><b>Unidad de longitud</b></div><select class="sel" id="pf-longitud"><option value="m">Metros</option><option value="ft">Pies</option></select></label>'+
     '</section>'+
     '<section class="set-sec"><h4>Tipo de letra y texto</h4>'+
-      '<label class="set-row"><div><b>Tipo de letra</b></div><select class="sel" id="pf-letra"><option value="sistema">Sistema (SF Pro / Segoe UI)</option><option value="inter">Inter</option><option value="sora">Moderna (Sora)</option><option value="roboto">Roboto</option><option value="clasica">Clásica</option><option value="mono">Monoespaciada</option></select></label>'+
+      '<label class="set-row"><div><b>Tipo de letra</b></div><select class="sel" id="pf-letra"><option value="sistema">Sistema</option><option value="inter">Inter</option><option value="sora">Moderna (Sora)</option><option value="roboto">Roboto</option><option value="clasica">Clásica</option><option value="mono">Monoespaciada</option></select></label>'+
       '<label class="set-row"><div><b>Tamaño del texto</b><small>Útil con sol o en el celular</small></div><select class="sel" id="pf-tamano"><option value="normal">Normal</option><option value="grande">Grande</option><option value="muy-grande">Muy grande</option></select></label>'+
       '<label class="set-row"><div><b>Alto contraste</b><small>Bordes y textos más marcados</small></div><input type="checkbox" id="pf-contraste"></label>'+
     '</section>'+
@@ -18502,25 +18516,88 @@ body:not(.dark):not(.alto-contraste) .dock-control input[type="range"]::-moz-ran
   border:1px solid #d9d9de!important}
 </style>
 <style id="vigia-59-perfil-sin-fondo">
-/* 3.11.59UI: en Ajustes y Perfil ninguna fila se pinta con fondo
-   claro al pasar el mouse, tocar o seleccionar. La fila queda
-   igual que las demas, solo se abre su funcion. */
+/* 3.11.59UI: ninguna funcion se pinta con sombra blanca o gris
+   al pasar el mouse, presionar, tocar o quedar seleccionada,
+   ni en tema claro ni en oscuro. La fila queda igual que las
+   demas, solo se abre su funcion. */
 body:not(.alto-contraste) #m-ajustes .ajustes-nav-btn,
-body:not(.alto-contraste) #m-ajustes .usuario-sub-btn{
+body:not(.alto-contraste) #m-ajustes .usuario-sub-btn,
+body:not(.alto-contraste) #m-ajustes .ajustes-perfil,
+body:not(.alto-contraste) #m-acc .acc,
+body:not(.alto-contraste) .menu-lista button,
+body:not(.alto-contraste) .busq-item,
+body:not(.alto-contraste) .gps-sugerencias button{
   -webkit-tap-highlight-color:transparent}
-body:not(.alto-contraste) #m-ajustes .ajustes-nav-btn:hover,
-body:not(.alto-contraste) #m-ajustes .ajustes-nav-btn:focus,
-body:not(.alto-contraste) #m-ajustes .ajustes-nav-btn:active,
-body:not(.alto-contraste) #m-ajustes .ajustes-item.abierto>.ajustes-nav-btn,
-body:not(.alto-contraste) #m-ajustes .usuario-sub-btn:hover,
-body:not(.alto-contraste) #m-ajustes .usuario-sub-btn:focus,
-body:not(.alto-contraste) #m-ajustes .usuario-sub-btn:active,
-body:not(.alto-contraste) #m-ajustes .usuario-sub.abierto>.usuario-sub-btn{
+body.dark:not(.alto-contraste) #m-ajustes .ajustes-nav-btn:hover,
+body:not(.dark):not(.alto-contraste) #m-ajustes .ajustes-nav-btn:hover,
+body.dark:not(.alto-contraste) #m-ajustes .ajustes-nav-btn:focus,
+body:not(.dark):not(.alto-contraste) #m-ajustes .ajustes-nav-btn:focus,
+body.dark:not(.alto-contraste) #m-ajustes .ajustes-nav-btn:focus-visible,
+body:not(.dark):not(.alto-contraste) #m-ajustes .ajustes-nav-btn:focus-visible,
+body.dark:not(.alto-contraste) #m-ajustes .ajustes-nav-btn:active,
+body:not(.dark):not(.alto-contraste) #m-ajustes .ajustes-nav-btn:active,
+body.dark:not(.alto-contraste) #m-ajustes .usuario-sub-btn:hover,
+body:not(.dark):not(.alto-contraste) #m-ajustes .usuario-sub-btn:hover,
+body.dark:not(.alto-contraste) #m-ajustes .usuario-sub-btn:focus,
+body:not(.dark):not(.alto-contraste) #m-ajustes .usuario-sub-btn:focus,
+body.dark:not(.alto-contraste) #m-ajustes .usuario-sub-btn:focus-visible,
+body:not(.dark):not(.alto-contraste) #m-ajustes .usuario-sub-btn:focus-visible,
+body.dark:not(.alto-contraste) #m-ajustes .usuario-sub-btn:active,
+body:not(.dark):not(.alto-contraste) #m-ajustes .usuario-sub-btn:active,
+body.dark:not(.alto-contraste) #m-ajustes .ajustes-perfil:hover,
+body:not(.dark):not(.alto-contraste) #m-ajustes .ajustes-perfil:hover,
+body.dark:not(.alto-contraste) #m-ajustes .ajustes-perfil:focus,
+body:not(.dark):not(.alto-contraste) #m-ajustes .ajustes-perfil:focus,
+body.dark:not(.alto-contraste) #m-ajustes .ajustes-perfil:focus-visible,
+body:not(.dark):not(.alto-contraste) #m-ajustes .ajustes-perfil:focus-visible,
+body.dark:not(.alto-contraste) #m-ajustes .ajustes-perfil:active,
+body:not(.dark):not(.alto-contraste) #m-ajustes .ajustes-perfil:active,
+body.dark:not(.alto-contraste) #m-acc .acc:hover,
+body:not(.dark):not(.alto-contraste) #m-acc .acc:hover,
+body.dark:not(.alto-contraste) #m-acc .acc:focus,
+body:not(.dark):not(.alto-contraste) #m-acc .acc:focus,
+body.dark:not(.alto-contraste) #m-acc .acc:focus-visible,
+body:not(.dark):not(.alto-contraste) #m-acc .acc:focus-visible,
+body.dark:not(.alto-contraste) #m-acc .acc:active,
+body:not(.dark):not(.alto-contraste) #m-acc .acc:active,
+body.dark:not(.alto-contraste) .menu-lista button:hover,
+body:not(.dark):not(.alto-contraste) .menu-lista button:hover,
+body.dark:not(.alto-contraste) .menu-lista button:focus,
+body:not(.dark):not(.alto-contraste) .menu-lista button:focus,
+body.dark:not(.alto-contraste) .menu-lista button:focus-visible,
+body:not(.dark):not(.alto-contraste) .menu-lista button:focus-visible,
+body.dark:not(.alto-contraste) .menu-lista button:active,
+body:not(.dark):not(.alto-contraste) .menu-lista button:active,
+body.dark:not(.alto-contraste) .busq-item:hover,
+body:not(.dark):not(.alto-contraste) .busq-item:hover,
+body.dark:not(.alto-contraste) .busq-item:focus,
+body:not(.dark):not(.alto-contraste) .busq-item:focus,
+body.dark:not(.alto-contraste) .busq-item:focus-visible,
+body:not(.dark):not(.alto-contraste) .busq-item:focus-visible,
+body.dark:not(.alto-contraste) .busq-item:active,
+body:not(.dark):not(.alto-contraste) .busq-item:active,
+body.dark:not(.alto-contraste) .gps-sugerencias button:hover,
+body:not(.dark):not(.alto-contraste) .gps-sugerencias button:hover,
+body.dark:not(.alto-contraste) .gps-sugerencias button:focus,
+body:not(.dark):not(.alto-contraste) .gps-sugerencias button:focus,
+body.dark:not(.alto-contraste) .gps-sugerencias button:focus-visible,
+body:not(.dark):not(.alto-contraste) .gps-sugerencias button:focus-visible,
+body.dark:not(.alto-contraste) .gps-sugerencias button:active,
+body:not(.dark):not(.alto-contraste) .gps-sugerencias button:active,
+body.dark:not(.alto-contraste) #m-ajustes .ajustes-item.abierto>.ajustes-nav-btn,
+body:not(.dark):not(.alto-contraste) #m-ajustes .ajustes-item.abierto>.ajustes-nav-btn,
+body.dark:not(.alto-contraste) #m-ajustes .usuario-sub.abierto>.usuario-sub-btn,
+body:not(.dark):not(.alto-contraste) #m-ajustes .usuario-sub.abierto>.usuario-sub-btn,
+body.dark:not(.alto-contraste) #m-ajustes .ajustes-perfil-item.abierto>.ajustes-perfil,
+body:not(.dark):not(.alto-contraste) #m-ajustes .ajustes-perfil-item.abierto>.ajustes-perfil{
+  background:transparent!important;
   background-color:transparent!important;
-  box-shadow:none!important}
-body:not(.alto-contraste) #m-ajustes .ajustes-nav-btn:focus-visible,
-body:not(.alto-contraste) #m-ajustes .usuario-sub-btn:focus-visible{
-  background-color:transparent!important;box-shadow:none!important}
+  background-image:none!important;
+  box-shadow:none!important;outline:none!important;
+  opacity:1!important;transform:none!important}
+/* La funcion de adentro no se ve en la fila de afuera:
+   ningun valor interno (Sistema, %, idioma) en Ajustes. */
+#m-ajustes .ajustes-nav-valor{display:none!important}
 </style>
 </body>
 </html>

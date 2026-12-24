@@ -38,5 +38,5 @@ assert.ok(privada.includes("roboto:'Roboto,"),'fuente Roboto');
 assert.ok(paquete.includes('prueba-563-tema-fuente.js'),'npm test 563');
 assert.ok(paquete.includes('prueba-572-optimizar-ia.js'),'npm test 572');
 assert.ok(paquete.includes('prueba-578-errores-pequenos.js'),'npm test 578');
-assert.ok(leer('02-Frontend/03-Compartido/service-worker.js').includes('v108'),'cache nueva');
+assert.ok(leer('02-Frontend/03-Compartido/service-worker.js').includes('v111'),'cache nueva');
 console.log('prueba-578-errores-pequenos: OK');

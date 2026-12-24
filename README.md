@@ -2,7 +2,6 @@
 
 - Temas actualizados en pública, admin y cliente: claro #f2f2f7 y blanco, oscuro negro y grises #1c1c1e y #2c2c2e, según el dispositivo y al instante, menús y Dock incluidos.
 - Dock y tamaño: quedan solo Tamaño y Aplicación, uno al lado del otro; fuera Ampliación. Aplicación con deslizador y botones Pequeño, Normal y Grande, zoom real guardado en el aparato.
-- Ajustes y Perfil: las filas ya no se pintan con fondo claro al pasar el mouse, tocar o seleccionar.
 - Cada usuario ve solo sus obras: el estado se guarda por usuario en el servidor y en el aparato, y el link del cliente abre solo su obra.
 - Aviso de actualización corregido: la comparación ya entiende el sufijo UI completo y el servidor lee la versión real del HTML público.
 - Tema claro/oscuro siempre según el dispositivo, sin selector en Ajustes (pública, admin y cliente).

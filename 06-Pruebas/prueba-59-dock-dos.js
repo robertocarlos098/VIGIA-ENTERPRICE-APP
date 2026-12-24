@@ -29,7 +29,7 @@ const contexto={document,console};vm.createContext(contexto);
 vm.runInContext(m[1],contexto);
 assert.ok(!controles[0].quitado&&controles[1].quitado&&!controles[2].quitado,'solo se quita Ampliacion');
 assert.ok(publica.includes('vigia-579-temas'),'temas siguen');
-assert.ok(sw.includes('v108'),'cache nueva v107');
+assert.ok(sw.includes('v111'),'cache nueva v107');
 assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI')&&cliente.includes('3.11.59UI')&&servidor.includes('3.11.59UI'),'version 59 en todo');
 assert.ok(!publica.includes('3.11.579UI'),'sin version vieja');
 console.log('prueba-59-dock-dos: OK');

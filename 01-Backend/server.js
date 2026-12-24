@@ -5311,8 +5311,10 @@ function crearServidor(opciones) {
       if (ruta === '/03-Compartido/icon-192.png' || ruta === '/03-Compartido/icon-512.png' ||
           ruta === '/03-Compartido/icon-maskable-512.png' ||
           ruta === '/03-Compartido/logo-vigia.png' ||
+          ruta === '/03-Compartido/og-vigia.png' ||
           ruta === '/favicon.ico' || ruta === '/apple-touch-icon.png') {
-        const icono = ruta.endsWith('icon-maskable-512.png') ? 'icon-maskable-512.png'
+        const icono = ruta.endsWith('og-vigia.png') ? 'og-vigia.png'
+          : ruta.endsWith('icon-maskable-512.png') ? 'icon-maskable-512.png'
           : ruta.endsWith('logo-vigia.png') ? 'logo-vigia.png'
           : ruta.endsWith('512.png') ? 'icon-512.png' : 'icon-192.png';
         return responder(res, 200,
