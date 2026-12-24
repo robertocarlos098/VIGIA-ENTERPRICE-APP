@@ -1,0 +1,12 @@
+'use strict';
+const fs=require('fs');const path=require('path');const assert=require('assert');
+const raiz=path.join(__dirname,'..');const leer=r=>fs.readFileSync(path.join(raiz,r),'utf8');
+const publica=leer('02-Frontend/01-Publica/index.html');
+assert.ok(publica.includes("['Pantalla','Tipo de letra','Mapa','Dock y tamaño','Idiomas']"),'Dock entre Mapa e Idiomas');
+assert.ok(publica.includes("tituloDe(s)!=='Apariencia'"),'Apariencia fuera tambien de Mas');
+assert.ok(publica.includes('id="vigia-dock-tamano"'),'seccion Dock y tamano');
+assert.ok(publica.includes('id="dock-tamano"')&&publica.includes('id="dock-ampliacion"'),'dos deslizadores del Dock');
+assert.ok(publica.includes('vigia-tamano-dock'),'tamano guardado');
+assert.ok(publica.includes("['Sistema',['Almacenamiento','Privacidad','Información']]"),'Sistema abajo');
+assert.ok(publica.includes('3.11.572UI'),'version 569');
+console.log('prueba-569-dock-tamano: OK');

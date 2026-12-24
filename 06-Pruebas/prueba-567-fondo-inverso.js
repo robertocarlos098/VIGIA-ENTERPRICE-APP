@@ -1,0 +1,12 @@
+'use strict';
+const fs=require('fs');const path=require('path');const assert=require('assert');
+const raiz=path.join(__dirname,'..');const leer=r=>fs.readFileSync(path.join(raiz,r),'utf8');
+const publica=leer('02-Frontend/01-Publica/index.html');
+assert.ok(publica.includes('vigia-567-fondo-inverso'),'capa inverso');
+assert.ok(publica.includes('.head{\n background:transparent'),'sin franja negra');
+assert.ok(publica.includes('background:#1c1c1e'),'panel gris oscuro encima');
+assert.ok(publica.includes('width:auto!important;height:auto!important'),'login sin salirse');
+assert.ok(publica.includes('box-sizing:border-box!important'),'login box sizing');
+assert.ok(publica.includes('vigia-565-menus-perfil'),'menus intactos');
+assert.ok(publica.includes('3.11.572UI'),'version 567');
+console.log('prueba-567-fondo-inverso: OK');

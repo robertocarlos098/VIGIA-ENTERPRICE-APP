@@ -1,0 +1,13 @@
+'use strict';
+const fs=require('fs');const path=require('path');const assert=require('assert');
+const raiz=path.join(__dirname,'..');const leer=r=>fs.readFileSync(path.join(raiz,r),'utf8');
+const publica=leer('02-Frontend/01-Publica/index.html');
+const privada=leer('02-Frontend/02-Privada/index.html');
+const cliente=leer('02-Frontend/04-Cliente/index.html');
+assert.ok(publica.includes('vigia-565-menus-perfil'),'menus publica');
+assert.ok(publica.includes('background-size:cover,cover'),'foto sesion cubre todo');
+assert.ok(publica.includes('--menu-hoja:#f2f2f7')&&publica.includes('--menu-hoja:#1c1c1e'),'claro y oscuro');
+assert.ok(privada.includes('vigia-565-menus-perfil-admin'),'menus admin');
+assert.ok(cliente.includes('vigia-565-menus-perfil-cliente'),'menus cliente');
+assert.ok(publica.includes('3.11.572UI'),'version 565');
+console.log('prueba-565-menus: OK');

@@ -36,7 +36,8 @@ const RUTA_PRIVADA = path.join(RAIZ, '02-Frontend', '02-Privada', 'index.html');
 const RUTA_CLIENTE = path.join(RAIZ, '02-Frontend', '04-Cliente', 'index.html');
 const LIMITE_CUERPO = 25 * 1024 * 1024;
 const COLECCIONES_SINGLETON = new Set([
-  'nexgile_settings', 'nexgile_profile', 'nexgile_payment_method', 'nexgile_notify_config'
+  'nexgile_settings', 'nexgile_profile', 'nexgile_payment_method', 'nexgile_notify_config',
+  'nexgile_actualizacion_software'
 ]);
 /* Colecciones internas: no se listan, editan ni borran desde el panel.
    nexgile_pruebas guarda el mes gratis de cada cliente para que borrar
@@ -44,7 +45,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '3.11.557UI';
+const VERSION = '3.11.572UI';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -428,7 +429,11 @@ async function extraerArchivoDeDocumento(almacen, env, registro) {
   });
   return almacen.upsertRecord('nexgile_documents', registro.id, limpio, registro.origen || 'privada');
 }
-function hoyISO() { return ahora().slice(0, 10); }
+function hoyISO() {
+  /* Fecha de Republica Dominicana (UTC-4, sin horario de verano),
+     no UTC: con UTC el anuncio vencia a las 8 de la noche local. */
+  return new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
+}
 /* Anuncios: el menu y el control viven solo en el admin. La app publica
    recibe unicamente los anuncios activos y vigentes, ya limpios. */
 function enlaceAnuncioValido(valor) {
@@ -472,6 +477,22 @@ function limpiarAnuncio(valor, id, previo) {
     fin,
     orden: Math.max(-999, Math.min(999, Math.round(numero(valor && valor.orden, 0)))),
     creadoEn: (previo && previo.value && previo.value.creadoEn) || ahora(),
+    actualizadoEn: ahora()
+  };
+}
+/* Terminos de Actualizar software que pone el admin: aviso,
+   obligatoria, version minima y novedades para el usuario. */
+function limpiarActualizacionSoftware(valor) {
+  const minima = texto(valor && valor.versionMinima, 20).trim();
+  if (minima && !/^\d+(\.\d+[a-z]?)*$/i.test(minima)) {
+    throw new ErrorHttp(400, 'La version minima debe verse como 3.11.572UI.');
+  }
+  return {
+    id: 'main',
+    avisoActivo: !(valor && (valor.avisoActivo === false || valor.avisoActivo === 'no' || valor.avisoActivo === 0)),
+    obligatoria: !!(valor && (valor.obligatoria === true || valor.obligatoria === 'si' || valor.obligatoria === 1)),
+    versionMinima: minima,
+    novedades: texto(valor && valor.novedades, 600).trim(),
     actualizadoEn: ahora()
   };
 }
@@ -3342,7 +3363,7 @@ function tokenDesdeSegmento(seg) {
   return s.includes('--') ? s.split('--').pop() : s;
 }
 function enlaceVigente(e) {
-  /* 3.11.557UI: el link del cliente NO vence por tiempo. Dura
+  /* 3.11.572UI: el link del cliente NO vence por tiempo. Dura
      mientras la obra avance; solo deja de abrir si el ingeniero lo
      revoca o archiva la obra. Los links ya creados con fecha corta
      (24 horas, 7 o 30 dias) vuelven a abrir sin reenviarlos. */
@@ -3615,6 +3636,7 @@ function diagnosticoComunicacion(d) {
 
 /* ---- Clima: la IA lo lee, lo interpreta y aclara que significa ---- */
 const cacheClimaIa = new Map();
+const cacheClimaIaEnCurso = new Map();
 const CONDICION_CLIMA = {
   0: 'despejado', 1: 'mayormente despejado', 2: 'parcialmente nublado',
   3: 'nublado', 45: 'niebla', 48: 'niebla', 51: 'llovizna ligera',
@@ -3717,6 +3739,8 @@ async function obtenerClimaIa(env, lat, lng) {
   const clave = la.toFixed(3) + ',' + ln.toFixed(3);
   const guardado = cacheClimaIa.get(clave);
   if (guardado && Date.now() - guardado.en < 15 * 60000) return guardado.clima;
+  /* Una sola llamada al clima por zona aunque pregunten varios a la vez. */
+  if (cacheClimaIaEnCurso.has(clave)) return cacheClimaIaEnCurso.get(clave);
   const base = texto(env && env.CLIMA_API_URL, 300) || 'https://api.open-meteo.com/v1/forecast';
   const url = base + '?latitude=' + la + '&longitude=' + ln + '&timezone=auto' +
     '&current=temperature_2m,apparent_temperature,precipitation,weather_code,' +
@@ -3724,14 +3748,23 @@ async function obtenerClimaIa(env, lat, lng) {
     '&hourly=precipitation_probability,precipitation' +
     '&daily=weather_code,temperature_2m_max,precipitation_sum,' +
     'precipitation_probability_max,wind_gusts_10m_max&forecast_days=3';
-  try {
-    const r = await pedirJson(url, { Accept: 'application/json' }, { timeout: 6000 });
-    const clima = r && r.status >= 200 && r.status < 300 ? interpretarClimaIa(r.datos) : null;
-    if (clima) cacheClimaIa.set(clave, { en: Date.now(), clima });
-    return clima;
-  } catch (e) {
-    return guardado ? guardado.clima : null;
-  }
+  const pedirClima = (async () => {
+    try {
+      const r = await pedirJson(url, { Accept: 'application/json' }, { timeout: 6000 });
+      const clima = r && r.status >= 200 && r.status < 300 ? interpretarClimaIa(r.datos) : null;
+      if (clima) {
+        cacheClimaIa.set(clave, { en: Date.now(), clima });
+        if (cacheClimaIa.size > 200) cacheClimaIa.delete(cacheClimaIa.keys().next().value);
+      }
+      return clima;
+    } catch (e) {
+      return guardado ? guardado.clima : null;
+    } finally {
+      cacheClimaIaEnCurso.delete(clave);
+    }
+  })();
+  cacheClimaIaEnCurso.set(clave, pedirClima);
+  return pedirClima;
 }
 
 /* ---- Analisis vivo de una obra: salud, alertas y aclaraciones ---- */
@@ -3741,9 +3774,10 @@ function diasEntre(a, b) {
   if (isNaN(da) || isNaN(db)) return null;
   return Math.round((db - da) / 86400000);
 }
-function analizarObraIa(estado, obra, clima) {
+function analizarObraIa(estado, obra, clima, portalListo) {
   const hoy = hoyISO();
-  const portal = datosPortalCliente(estado, obra, '', null, null);
+  /* Si el portal ya se armo, la IA lo reusa y no lo recalcula. */
+  const portal = portalListo || datosPortalCliente(estado, obra, '', null, null);
   const avance = portal.obra.avance;
   const entrega = portal.obra.fecha_entrega;
   const inicio = portal.obra.fecha_inicio;
@@ -3868,8 +3902,9 @@ function responderIaViva(pregunta, portal, analisis) {
   const q = normalizarPregunta(pregunta);
   const obra = portal.obra;
   const clima = analisis && analisis.clima;
-  const sugerencias = ['¿Cómo va mi obra?', '¿Va a llover?', '¿Cuándo es la entrega?',
-    '¿Qué hicieron último?', 'Aclárame los puntos importantes'];
+  const sugerencias = ['¿Cómo va mi obra?', 'Dame un resumen para el cliente',
+    '¿Va a llover?', '¿Cuándo es la entrega?', '¿Qué hicieron último?',
+    '¿Qué recomiendas?', 'Aclárame los puntos importantes'];
   const responder = (respuesta, extra) => Object.assign({
     respuesta, aclaraciones: (analisis && analisis.aclaraciones) || [],
     alertas: (analisis && analisis.alertas) || [], sugerencias
@@ -3929,6 +3964,33 @@ function responderIaViva(pregunta, portal, analisis) {
         (etapa.fin ? ' con fecha ' + etapa.fin.slice(0, 10) : '') + '. '
       : 'No hay etapas pendientes en el cronograma compartido. ') +
       'Próximo paso según la IA: ' + analisis.proximosPasos[0]);
+  }
+  if (/resumen|informe|reporte|ejecutivo|presentar|compartir/.test(q)) {
+    return responder('Resumen para el cliente de ' + obra.nombre + ': ' + analisis.resumen +
+      ' Última actividad: ' + (portal.bitacora[0]
+        ? portal.bitacora[0].titulo + (portal.bitacora[0].fecha
+          ? ' (' + portal.bitacora[0].fecha.slice(0, 10) + ')' : '')
+        : 'sin bitácora todavía') +
+      '. Evidencia visible: ' + analisis.datos.fotos + ' foto(s), ' +
+      analisis.datos.bitacora + ' registro(s) y ' + analisis.datos.documentos +
+      ' documento(s). ' + (analisis.alertas.length
+        ? 'Punto a cuidar: ' + analisis.alertas[0].titulo + '.'
+        : 'Sin alertas en este momento.') +
+      ' Próximo paso: ' + analisis.proximosPasos[0]);
+  }
+  if (/recomiend|consejo|que (debo|hago|hacemos)|prioridad|atender primero/.test(q)) {
+    return responder('Mi recomendación para ' + obra.nombre + ': ' +
+      analisis.proximosPasos.slice(0, 3).join(' ') +
+      (clima && clima.riesgo !== 'bajo' ? ' Y por el clima: ' + clima.recomendaciones[0] : ''));
+  }
+  if (/seguridad|incidencia|ensayo|calidad|prueba de/.test(q)) {
+    const puntos = analisis.alertas.filter((a) =>
+      /incidencia|ensayo|crítico/i.test(a.titulo));
+    return responder(puntos.length
+      ? 'En seguridad y calidad veo: ' + puntos.map((a) => a.titulo + ' (' + a.detalle + ')').join('; ') +
+        '. ' + puntos[0].accion
+      : 'No veo incidencias abiertas ni ensayos sin cumplir en ' + obra.nombre +
+        '. La salud según la IA va en ' + analisis.salud + '/100.');
   }
   if (/riesgo|problema|alerta|atraso|retraso|mal|critic/.test(q)) {
     return responder(analisis.alertas.length
@@ -4031,7 +4093,7 @@ async function contextoPortalCliente(almacen, env, segmento, obraPedida) {
     ? await obtenerClimaIa(env, coords.lat, coords.lng) : null;
   const ayuda = await leerConfigAyuda(almacen);
   const portal = datosPortalCliente(estado, obra, token, enlace, guardado, ayuda);
-  const analisis = analizarObraIa(estado, obra, clima);
+  const analisis = analizarObraIa(estado, obra, clima, portal);
   portal.obras = (esTodas ? permitidas : [obra]).map((o) => ({
     id: texto(o.id, 120), nombre: texto(o.name, 200),
     avance: avanceDeObra(o),
@@ -4160,7 +4222,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow">' +
-    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.11.557UI">' +
+    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=3.11.572UI">' +
     '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
     '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
     'background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#111827;line-height:1.5}' +
@@ -4187,7 +4249,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
     '.mov{display:grid;grid-template-columns:118px 1fr;gap:10px}.mov time{color:#64748b;font-size:12px;font-weight:700}' +
     '@media(max-width:560px){.caja{padding:18px 12px 42px}h1{font-size:25px}.fotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mov{grid-template-columns:1fr;gap:2px}.adj img{max-width:180px;max-height:140px}}' +
     'footer{color:#94a3b8;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.11.557UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.11.572UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
     '<span class="solo">SOLO LECTURA PARA EL CLIENTE</span>' +
     (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
     '<h1>' + escaparHtml(obra.name) + '</h1>' +
@@ -4294,7 +4356,7 @@ function paginaClienteTodas(obras, expiraEn, token) {
     '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
     '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
     'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.11.557UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=3.11.572UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
     '<h1>Sus obras</h1>' +
     '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
     (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
@@ -4648,6 +4710,7 @@ function crearServidor(opciones) {
       valor = Object.assign({}, valor, { id });
       const previo = await almacen.getRecord(coleccion, id);
       if (coleccion === 'nexgile_anuncios') valor = limpiarAnuncio(valor, id, previo);
+      if (coleccion === 'nexgile_actualizacion_software') valor = limpiarActualizacionSoftware(valor);
       let registro;
       if (coleccion === 'nexgile_documents' && esArchivoEnEstado(valor.src)) {
         if (!(valor.vigia && valor.vigia.usuarioId) && valor.project) {
@@ -4766,8 +4829,16 @@ function crearServidor(opciones) {
            al volver a la app y cada pocos minutos. Al subir una version
            nueva a Render, aparece el aviso para actualizar sin borrar
            sesion ni datos. */
+        const registroAct = await almacen.getRecord('nexgile_actualizacion_software', 'main')
+          .catch(() => null);
+        const actSoft = registroAct && esObjeto(registroAct.value) ? registroAct.value : {};
         return responder(res, 200, {
-          ok: true, version: versionAppServida(), novedades: novedadesAppServida(), backend: VERSION,
+          ok: true, version: versionAppServida(),
+          novedades: texto(actSoft.novedades, 600).trim() || novedadesAppServida(),
+          avisoActivo: actSoft.avisoActivo !== false,
+          obligatoria: !!actSoft.obligatoria,
+          versionMinima: texto(actSoft.versionMinima, 20),
+          backend: VERSION,
           actualizacion: 'automatica', hora: ahora()
         }, { 'Cache-Control': 'no-store' });
       }
@@ -5689,7 +5760,7 @@ function crearServidor(opciones) {
             String(b.actualizadoEn).localeCompare(String(a.actualizadoEn)))
           .slice(0, 10);
         return responder(res, 200, { ok: true, anuncios },
-          { 'Cache-Control': 'public, max-age=30' });
+          { 'Cache-Control': 'no-store' });
       }
       if (ruta === '/api/enlaces' && req.method === 'POST') {
         const usuario = await usuarioPublico(req);
@@ -5868,9 +5939,11 @@ function crearServidor(opciones) {
         const guardado = await almacen.getEstado(usuario.id).catch(() => null);
         const estado = guardado && guardado.estado ? guardado.estado : {};
         const perfil = perfilDueno(estado);
-        const presencias = almacen.listPresencias
-          ? await almacen.listPresencias({ usuarioId: usuario.id }).catch(() => []) : [];
-        const enlaces = await almacen.listEnlaces(usuario.id, null).catch(() => []);
+        const [presencias, enlaces] = await Promise.all([
+          almacen.listPresencias
+            ? almacen.listPresencias({ usuarioId: usuario.id }).catch(() => []) : [],
+          almacen.listEnlaces(usuario.id, null).catch(() => [])
+        ]);
         const ecosistema = analizarEcosistemaIa(estado, presencias, enlaces);
         let clima = null;
         if (perfil.tipoIa === 'completa' || perfil.tipoIa === 'clima') {
@@ -5897,9 +5970,11 @@ function crearServidor(opciones) {
         const pregunta = texto(cuerpo && cuerpo.pregunta, 500);
         const q = normalizarPregunta(pregunta);
         if (/cliente|viendo|portal|enlace|ecosistema|conectad/.test(q)) {
-          const presencias = almacen.listPresencias
-            ? await almacen.listPresencias({ usuarioId: usuario.id }).catch(() => []) : [];
-          const enlaces = await almacen.listEnlaces(usuario.id, null).catch(() => []);
+          const [presencias, enlaces] = await Promise.all([
+            almacen.listPresencias
+              ? almacen.listPresencias({ usuarioId: usuario.id }).catch(() => []) : [],
+            almacen.listEnlaces(usuario.id, null).catch(() => [])
+          ]);
           const ecosistema = analizarEcosistemaIa(estado, presencias, enlaces);
           return responder(res, 200, { ok: true, ia: {
             respuesta: ecosistema.resumen, aclaraciones: [
@@ -5914,10 +5989,11 @@ function crearServidor(opciones) {
             respuesta: 'Todavia no tienes obras activas. Crea la primera y empiezo a leer su avance, bitacora, fotos y clima.',
             aclaraciones: [], alertas: [], sugerencias: [] } });
         }
+        /* La salud de cada obra se calcula una sola vez, no en cada
+           comparacion del ordenamiento. */
         const obra = obraDesdeSegmento(obras, texto(cuerpo && cuerpo.obraId, 180)) ||
-          obras.slice().sort((a, b) =>
-            analizarObraIa(estado, a, null).salud -
-            analizarObraIa(estado, b, null).salud)[0];
+          obras.map((o) => ({ o, salud: analizarObraIa(estado, o, null).salud }))
+            .sort((a, b) => a.salud - b.salud)[0].o;
         const coords = parseCoords(obra);
         const clima = (perfil.tipoIa === 'completa' || perfil.tipoIa === 'clima') && coords
           ? await obtenerClimaIa(env, coords.lat, coords.lng) : null;

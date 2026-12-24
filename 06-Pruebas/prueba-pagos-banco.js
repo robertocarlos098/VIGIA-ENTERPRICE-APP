@@ -159,7 +159,7 @@ async function main() {
       publica.includes('background:#2563eb;color:#ffffff') &&
       publica.includes('body.dark #usuario-desplegar{background:#2563eb;color:#ffffff'),
       'boton Mis datos azul pequeno con letras definidas en claro y oscuro');
-    assert.ok(publica.includes("boton:'Tema y fondo'") && publica.includes("boton:'Mapa y GPS'") &&
+    assert.ok(publica.includes("boton:'Fondo ejecutivo'") && publica.includes("boton:'Mapa y GPS'") &&
       publica.includes("boton:'Tipo de IA'") && publica.includes("boton:'Fotos y respaldo'"),
       'modulos de Ajustes con botones segun lo que busca el usuario');
     assert.ok(publica.includes('.modulo-boton{align-self:center;width:auto') &&

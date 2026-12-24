@@ -1,0 +1,13 @@
+'use strict';
+const fs=require('fs');const path=require('path');const assert=require('assert');
+const raiz=path.join(__dirname,'..');const leer=r=>fs.readFileSync(path.join(raiz,r),'utf8');
+const publica=leer('02-Frontend/01-Publica/index.html');
+const privada=leer('02-Frontend/02-Privada/index.html');
+assert.ok(privada.includes('actualizarNodosAdmin'),'admin actualiza en sitio');
+assert.ok(privada.includes('tabular-nums'),'numeros ancho fijo');
+assert.ok(!privada.includes("getElementById('tema-admin')"),'admin sin boton tema roto');
+assert.ok(privada.includes('function tarjetaActualizacionAdmin'),'tarjeta actualizacion definida');
+assert.ok(publica.includes("fondo==='ecosistema'?'oscuro'"),'ecosistema siempre oscuro');
+assert.ok(publica.includes('vigia-564-ecosistema-captura'),'ecosistema como captura');
+assert.ok(publica.includes('3.11.572UI')&&privada.includes('3.11.572UI'),'version 564');
+console.log('prueba-564-quieto-ecosistema: OK');

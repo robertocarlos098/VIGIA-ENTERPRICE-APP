@@ -4,8 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VIGIA · Área Administrativa</title>
-<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=3.11.557UI">
-<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=3.11.557UI">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=3.11.572UI">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=3.11.572UI">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -394,7 +397,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <section id="login">
   <form class="login-caja" id="form-login">
     <div class="login-top">
-      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=3.11.557UI" alt="VIGIA · Control Legal de Obra">
+      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=3.11.572UI" alt="VIGIA · Control Legal de Obra">
       <h1>ADMINISTRACIÓN <span>DE VIGIA</span></h1>
       <p>Panel de Administración</p>
     </div>
@@ -426,7 +429,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <section id="panel">
   <aside>
     <div class="marca">
-      <img class="logo-vigia-admin" src="../03-Compartido/logo-vigia.png?v=3.11.557UI" alt="Logo de VIGIA">
+      <img class="logo-vigia-admin" src="../03-Compartido/logo-vigia.png?v=3.11.572UI" alt="Logo de VIGIA">
       <h1>VIGIA</h1><p>Ingeniería en Control</p>
     </div>
     <nav id="menu"></nav>
@@ -448,7 +451,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
         <select id="idioma-admin" title="Idioma" aria-label="Idioma">
           <option value="es">ES</option><option value="en">EN</option>
         </select>
-        <button class="herr-btn" id="tema-admin" type="button" title="Tema claro u oscuro" aria-label="Tema claro u oscuro">☾</button>
+        <!-- 3.11.572UI: sin boton de tema; sigue el dispositivo -->
         <div class="desplegable">
           <input type="search" id="buscador-admin" placeholder="Buscar…" autocomplete="off" aria-label="Buscar">
           <div class="menu-flotante" id="resultados-busqueda"></div>
@@ -487,7 +490,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '3.11.557UI';
+var VERSION_ADMIN = '3.11.572UI';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],cobro:null,ayudaCliente:null};
 var vista = 'dashboard';
@@ -814,14 +817,8 @@ function aplicarPreferenciasAdmin(){
  document.body.classList.toggle('tema-oscuro',temaAdmin==='oscuro');
  document.documentElement.style.colorScheme=temaAdmin==='oscuro'?'dark':'light';
  document.documentElement.style.setProperty('--escala-admin',escalaAdmin);
- var tema=document.getElementById('tema-admin');
- if(tema)tema.textContent=temaAdmin==='oscuro'?'☀':'☾';
  var idioma=document.getElementById('idioma-admin');
  if(idioma)idioma.value=idiomaAdmin;
- document.querySelectorAll('[data-fondo-admin]').forEach(function(b){
-  var activo=b.dataset.fondoAdmin===temaAdmin;
-  b.classList.toggle('activo',activo);b.setAttribute('aria-pressed',activo?'true':'false');
- });
 }
 function cerrarBuscadorAdmin(){
  var r=document.getElementById('resultados-busqueda');
@@ -893,9 +890,9 @@ function iniciarBarraAdmin(){
   idiomaAdmin=this.value==='en'?'en':'es';
   try{localStorage.setItem('vigia_admin_idioma',idiomaAdmin)}catch(e){}
   firmaUsuarioPintada='';versionNotificacionesPintadas=-1;aplicarPreferenciasAdmin();pintar();traducirAdmin(document.body);};
- document.getElementById('tema-admin').onclick=function(){
-  temaAdmin=temaAdmin==='oscuro'?'claro':'oscuro';
-  try{localStorage.setItem('vigia_admin_tema',temaAdmin)}catch(e){}aplicarPreferenciasAdmin();};
+ if(window.matchMedia&&!window.__mqTemaAdmin){window.__mqTemaAdmin=matchMedia('(prefers-color-scheme: dark)');
+  if(window.__mqTemaAdmin.addEventListener)window.__mqTemaAdmin.addEventListener('change',aplicarPreferenciasAdmin);
+  else if(window.__mqTemaAdmin.addListener)window.__mqTemaAdmin.addListener(aplicarPreferenciasAdmin);}
  document.getElementById('pantalla-completa').onclick=function(){
   try{
    if(document.fullscreenElement)document.exitFullscreen();
@@ -1112,11 +1109,13 @@ async function cargar(){
     listar('nexgile_payments',500),listar('nexgile_payment_method',5),listar('nexgile_anuncios',500),
     sistemaReciente?Promise.resolve(salud):pedir('/api/admin/salud').catch(function(){return null}),
     sistemaReciente?Promise.resolve(comunicacion):pedir('/api/admin/estado-comunicacion').catch(function(){return null}),
-    listar('nexgile_ayuda_cliente',5).catch(function(){return []})
+    listar('nexgile_ayuda_cliente',5).catch(function(){return []}),
+     listar('nexgile_actualizacion_software',5).catch(function(){return []})
    ]);
    datos={proyectos:r[0],documentos:r[1],tareas:r[2],clientes:r[3],gps:r[4],auditoria:r[5],
     pagos:r[6],cobro:(r[7][0]&&r[7][0].value)||null,anuncios:r[8],
-    ayudaCliente:(r[11]&&r[11][0]&&r[11][0].value)||null};
+    ayudaCliente:(r[11]&&r[11][0]&&r[11][0].value)||null,
+     actualizacionSoftware:(r[12]&&r[12][0]&&r[12][0].value)||null};
    salud=r[9];comunicacion=r[10];ultimaCarga=new Date();
    if(!sistemaReciente)ultimaSistema=Date.now();
    if(salud&&salud.hora)desfaseServidor=Date.parse(salud.hora)-Date.now();
@@ -1339,11 +1338,56 @@ function pintarMenu(){
  var n=notificacionesSinVer(),c=document.getElementById('campana-num');
  c.textContent=n;c.style.display=n?'flex':'none';
 }
+var vistaPintadaAdmin='', proyectoPintadoAdmin=null;
+function nodosCompatiblesAdmin(x,y){
+ if(x.nodeType!==y.nodeType)return false;
+ if(x.nodeType===1&&(x.tagName!==y.tagName||x.id!==y.id))return false;
+ if(x.childNodes.length!==y.childNodes.length)return false;
+ for(var i=0;i<x.childNodes.length;i++)if(!nodosCompatiblesAdmin(x.childNodes[i],y.childNodes[i]))return false;
+ return true;
+}
+function actualizarNodosAdmin(x,y){
+ if(x.nodeType===3){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;return;}
+ if(x.nodeType!==1)return;
+ var esCampo=/INPUT|SELECT|TEXTAREA/.test(x.tagName);
+ if(!esCampo){
+  var attrs=y.attributes;
+  for(var i=0;i<attrs.length;i++){
+   if(attrs[i].name==='style'&&x.id==='hora-servidor')continue;
+   if(x.getAttribute(attrs[i].name)!==attrs[i].value)x.setAttribute(attrs[i].name,attrs[i].value);
+  }
+  for(var j=x.attributes.length-1;j>=0;j--){
+   if(!y.hasAttribute(x.attributes[j].name))x.removeAttribute(x.attributes[j].name);
+  }
+ }
+ for(var k=0;k<x.childNodes.length;k++)actualizarNodosAdmin(x.childNodes[k],y.childNodes[k]);
+}
 function pintar(){
  pintarMenu();pintarNotificaciones();pintarMenuUsuario();
  var v={dashboard:vDashboard,proyectos:vProyectos,bitacora:vBitacora,inventario:vInventario,
         equipos:vEquipos,personal:vPersonal,reportes:vReportes,anuncios:vAnuncios,cobros:vCobrosAuditorias,clima:vClimaAdmin,configuracion:vConfiguracion}[vista];
- document.getElementById('contenido').innerHTML=v();
+ var contenido=document.getElementById('contenido');
+ var html=v();
+ /* 3.11.572UI: si es la misma vista y la estructura no cambio,
+    se actualizan solo los textos que cambiaron (hora, latidos,
+    conteos) en el sitio. Nada de innerHTML completo: eso hacia
+    temblar la app cada vez que cambiaba un numero. */
+ var mismaVista=vistaPintadaAdmin===vista&&proyectoPintadoAdmin===proyectoAbierto&&contenido.childNodes.length;
+ var aplicado=false;
+ if(mismaVista){
+  var plantilla=document.createElement('template');
+  plantilla.innerHTML=html;
+  if(nodosCompatiblesAdmin(contenido,plantilla.content)){
+   actualizarNodosAdmin(contenido,plantilla.content);
+   aplicado=true;
+  }
+ }
+ if(!aplicado){
+  var scrollY=window.scrollY||0, scrollCont=contenido.scrollTop||0;
+  contenido.innerHTML=html;
+  if(mismaVista){contenido.scrollTop=scrollCont;window.scrollTo(0,scrollY);}
+ }
+ vistaPintadaAdmin=vista;proyectoPintadoAdmin=proyectoAbierto;
  enlazar();
  traducirAdmin(document.body);
 }
@@ -1904,7 +1948,7 @@ function tarjetaFuentesAdmin(){
  '<div class="actividad"><div><b>Tipo de letra del panel</b><span>Se aplica al momento en todo el admin y se guarda en este equipo.</span></div></div>'+
  '<div class="formulario">'+
  '<label>Fuente<select id="fuente-admin">'+
-  op('sistema','Sistema (recomendada)',fuente)+op('arial','Arial',fuente)+
+  op('sistema','Sistema (SF Pro / Segoe UI)',fuente)+op('inter','Inter',fuente)+op('sora','Moderna (Sora)',fuente)+op('roboto','Roboto',fuente)+op('arial','Arial',fuente)+
   op('verdana','Verdana',fuente)+op('tahoma','Tahoma',fuente)+
   op('trebuchet','Trebuchet MS',fuente)+op('georgia','Georgia (serif)',fuente)+
   op('times','Times New Roman (serif)',fuente)+op('courier','Courier New (mono)',fuente)+
@@ -1916,6 +1960,24 @@ function tarjetaFuentesAdmin(){
  '<label>Vista previa<input id="fuente-previa" type="text" readonly value="VIGIA · Cobros y auditorías 123"></label>'+
  '</div>'+
  '<p class="mini">Solo cambia la letra de este panel admin. No toca datos, cobros ni funciones.</p></div>';
+}
+function tarjetaActualizacionAdmin(){
+ var act=datos.actualizacionSoftware||{};
+ var aviso=act.avisoActivo===false?'no':'si';
+ var obligatoria=act.obligatoria?'si':'no';
+ function opAct(v,nombre,actual){return '<option value="'+v+'"'+(actual===v?' selected':'')+'>'+nombre+'</option>'}
+ return '<div class="caja"><h3>Actualizar software</h3>'+
+ '<div class="actividad"><div><b>Versión instalada</b><span>VIGIA '+VERSION_ADMIN+' · La versión nueva sale cuando se sube a Render; aquí mandas en el aviso que ven los usuarios.</span></div></div>'+
+ '<div class="formulario">'+
+ '<label>Aviso a los usuarios<select id="act-soft-aviso">'+opAct('si','Mostrar aviso',aviso)+opAct('no','Sin aviso automático',aviso)+'</select></label>'+
+ '<label>Actualización obligatoria<select id="act-soft-obligatoria">'+opAct('no','No, el usuario decide',obligatoria)+opAct('si','Sí, obligatoria',obligatoria)+'</select></label>'+
+ '<label>Versión mínima permitida<input id="act-soft-minima" type="text" placeholder="'+VERSION_ADMIN+'" value="'+esc(act.versionMinima||'')+'"></label>'+
+ '<label>Novedades para el usuario<input id="act-soft-novedades" type="text" placeholder="Qué se actualizó en esta versión" value="'+esc(act.novedades||'')+'"></label>'+
+ '<button class="btn primario" id="guardar-actualizacion-software" type="button">Guardar y publicar</button></div>'+
+ '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px">'+
+ '<button class="btn" id="btn-buscar-actualizacion-admin" type="button">Buscar actualización</button>'+
+ '<span class="mini" id="actualizacion-admin-estado" role="status" aria-live="polite">Sin buscar todavía en esta visita.</span></div>'+
+ '<p class="mini">Esto manda en Información del software de la app pública: las novedades, si sale el aviso y si la actualización es obligatoria. Si la versión de un usuario queda por debajo de la mínima, el aviso sale como obligatoria.</p></div>';
 }
 function vConfiguracion(){
  var enLinea=!!(salud&&salud.ok);
@@ -2011,12 +2073,8 @@ function vConfiguracion(){
   (fotoAdmin?'Cambiar foto':'Agregar foto')+'</button>'+
   (fotoAdmin?'<button class="btn" id="adm-foto-quitar" type="button">Quitar foto</button>':'')+
   '<input type="file" id="adm-foto-input" accept="image/*" hidden>'+
-  '</div></div>'+
-  '<div class="adm-fondo"><b>Fondo</b>'+
-  '<button class="fondo-btn'+(temaAdmin!=='oscuro'?' activo':'')+'" type="button" data-fondo-admin="claro" aria-pressed="'+(temaAdmin!=='oscuro')+'"><span class="muestra claro"></span>Claro</button>'+
-  '<button class="fondo-btn'+(temaAdmin==='oscuro'?' activo':'')+'" type="button" data-fondo-admin="oscuro" aria-pressed="'+(temaAdmin==='oscuro')+'"><span class="muestra negro"></span>Negro</button>'+
-  '<span class="mini">Fondo claro con letras oscuras · Fondo negro con letras claras</span></div></div>';
- return encabezado('Perfil','Ajustes del administrador · VIGIA '+VERSION_ADMIN+' · Perfil, fondo, conexión, llaves de API y respaldo')+tarjetaPerfil+tarjetaFuentesAdmin()+tarjetaAyudaClienteAdmin()+tarjetaSistema+
+  '</div></div>';
+ return encabezado('Perfil','Ajustes del administrador · VIGIA '+VERSION_ADMIN+' · Perfil, conexión, llaves de API y respaldo')+tarjetaPerfil+tarjetaActualizacionAdmin()+tarjetaFuentesAdmin()+tarjetaAyudaClienteAdmin()+tarjetaSistema+
  '<div class="columnas"><div class="caja"><h3>Conexión Área Pública</h3>'+
  '<div class="actividad"><div><b>Servidor</b><span>'+(enLinea?'En línea':'Sin conexión')+'</span></div>'+
  '<div style="margin-left:auto">'+badgeEstado(enLinea?'Activo':'Incidencia')+'</div></div>'+
@@ -2041,13 +2099,6 @@ function enlazar(){
   fotoInput.value='';
  };
  if(fotoQuitar)fotoQuitar.onclick=function(){guardarFotoAdmin('')};
- document.querySelectorAll('[data-fondo-admin]').forEach(function(b){
-  b.onclick=function(){
-   temaAdmin=b.dataset.fondoAdmin==='oscuro'?'oscuro':'claro';
-   try{localStorage.setItem('vigia_admin_tema',temaAdmin)}catch(e){}
-   aplicarPreferenciasAdmin();
-  };
- });
  if(relojServidor)clearInterval(relojServidor);
  var hs=document.getElementById('hora-servidor');
  if(hs){var tick=function(){hs.textContent=horaServidorTexto()};tick();relojServidor=setInterval(tick,1000)}
@@ -2874,7 +2925,7 @@ body.tema-oscuro .tarjeta,body.tema-oscuro .barra{
 </style>
 
 <style id="vigia-admin-filas-k">
-/* 3.11.557UI: codigo nuevo unico, variables nuevas. La fila no
+/* 3.11.572UI: codigo nuevo unico, variables nuevas. La fila no
    cambia con el cursor y el boton conserva su fondo. */
 body{--vigia-admin-fila:transparent;--vigia-admin-boton:var(--superficie)}
 body nav button,body .menu-flotante button,body .notificacion{
@@ -2894,7 +2945,7 @@ body button:hover{box-shadow:none!important}
 </style>
 
 <style id="vigia-menus-perfil-s">
-/* 3.11.557UI: menu del admin con el formato de Perfil. Solo estilo. */
+/* 3.11.572UI: menu del admin con el formato de Perfil. Solo estilo. */
 .menu-flotante{border-radius:18px!important;z-index:80!important;
   box-shadow:0 18px 44px rgba(0,0,0,.28)!important}
 #menu-usuario button{min-height:50px;padding:10px 16px!important;
@@ -2909,7 +2960,7 @@ body button:hover{box-shadow:none!important}
 </style>
 
 <style id="vigia-admin-z">
-/* 3.11.557UI: iconos mas pequenos, diagnostico y tema oscuro coherente. */
+/* 3.11.572UI: iconos mas pequenos, diagnostico y tema oscuro coherente. */
 nav button svg{width:16px;height:16px}
 .tarjeta .icono{font-size:22px}
 .tarjeta .icono svg{width:24px;height:24px}
@@ -2968,7 +3019,7 @@ body.tema-oscuro .dato span,body.tema-oscuro .diag-fila span{color:#c9c9c9}
 </script>
 
 <style id="vigia-admin-movil-31159ui">
-/* 3.11.557UI admin movil: menu de iconos, paneles y tablas sin desbordes. */
+/* 3.11.572UI admin movil: menu de iconos, paneles y tablas sin desbordes. */
 @media(max-width:760px){
   html,body{overflow-x:hidden}
   aside{width:60px}
@@ -3049,7 +3100,7 @@ body.tema-oscuro .dato span,body.tema-oscuro .diag-fila span{color:#cbd5e1}
 </style>
 
 <style id="vigia-311510ui-admin">
-/* 3.11.557UI admin: compacto, fluido, sin parpadeos, letras negras
+/* 3.11.572UI admin: compacto, fluido, sin parpadeos, letras negras
    en claro y claras en oscuro, logo coherente. */
 html{-webkit-tap-highlight-color:transparent}
 .btn{min-height:38px;padding:8px 13px;border-radius:10px;
@@ -3300,7 +3351,7 @@ body.tema-oscuro #vigia-ia-panel{background:#1e1e20;color:#f5f5f5;border-color:#
 </script>
 
 <style id="vigia-311511ui-admin">
-/* 3.11.557UI admin: tableros interactivos y pequenos, oscuro sin
+/* 3.11.572UI admin: tableros interactivos y pequenos, oscuro sin
    blancos, letras dentro de los botones, iconos sin alargarse al
    minimizar o mover la ventana. Interfaz establecida intacta. */
 *{box-sizing:border-box}
@@ -3450,7 +3501,7 @@ body.tema-oscuro input,body.tema-oscuro select,body.tema-oscuro textarea{
 </script>
 
 <style id="vigia-311512ui-admin">
-/* 3.11.557UI: revision de letras, botones e iconos en todo el admin,
+/* 3.11.572UI: revision de letras, botones e iconos en todo el admin,
    incluido Pagos. Nada corrido, nada gigante, colores con letras
    claras. Interfaz establecida intacta. */
 #panel{zoom:1!important}
@@ -3504,7 +3555,7 @@ table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:to
 </style>
 
 <style id="vigia-311513ui-azul">
-/* 3.11.557UI admin: colores azules con letras blancas legibles y
+/* 3.11.572UI admin: colores azules con letras blancas legibles y
    ancho sin corte por la izquierda. Interfaz establecida intacta. */
 :root{--rojo:#1d4ed8}
 html,body{overflow-x:clip!important;max-width:100vw}
@@ -3573,7 +3624,7 @@ input[type="file"]::file-selector-button{font:inherit;font-size:12px;font-weight
 </style>
 
 <style id="vigia-311523ui-admin">
-/* 3.11.557UI: SOLO Cobros y auditorias letras legibles + fuente elegida
+/* 3.11.572UI: SOLO Cobros y auditorias letras legibles + fuente elegida
    en Ajustes. Sin tocar logica ni funciones. */
 .vista-cobros .caja h3{font-size:19px!important;line-height:1.25}
 .vista-cobros .actividad b{font-size:16px!important;line-height:1.35}
@@ -3634,7 +3685,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important}
 </script>
 
 <style id="vigia-311526ui-admin">
-/* 3.11.557UI: botones del admin pequenos y coherentes, sin exagerar
+/* 3.11.572UI: botones del admin pequenos y coherentes, sin exagerar
    y sin alterar lo que existe. El de Cobros ya no ocupa todo el ancho
    ni deja salir las letras de su marco. */
 #panel .btn{font-size:13px!important;padding:8px 13px!important;
@@ -3660,7 +3711,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important}
 </style>
 
 <style id="vigia-311526ui-movil">
-/* 3.11.557UI: experiencia movil del admin. Botones pequenos pero
+/* 3.11.572UI: experiencia movil del admin. Botones pequenos pero
    tocables, sin zoom en campos y avisos dentro de la pantalla. */
 
 @media(max-width:760px){
@@ -3694,7 +3745,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important}
 </style>
 
 <style id="vigia-311530ui-admin-login">
-/* 3.11.557UI: el login del admin es claro siempre. Con el tema oscuro
+/* 3.11.572UI: el login del admin es claro siempre. Con el tema oscuro
    guardado, las letras blancas del tema quedaban sobre la tarjeta
    blanca y no se leia nada. Solo el login, el panel no se toca. */
 #login .login-caja{background:rgba(255,255,255,.98)!important;color:#111827!important}
@@ -3715,7 +3766,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important}
 </style>
 
 <style id="vigia-311530ui-admin-barra">
-/* 3.11.557UI admin movil: la barra superior se ordena en filas y
+/* 3.11.572UI admin movil: la barra superior se ordena en filas y
    la fecha ya no se corta por la derecha. */
 @media(max-width:760px){
  .barra{flex-wrap:wrap!important;height:auto!important;row-gap:8px;
@@ -3732,7 +3783,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important}
 .marca .logo-vigia-admin{width:46px;height:46px;object-fit:contain;flex:0 0 46px}
 </style>
 <style id="vigia-551-admin-iconos">
-/* 3.11.557UI: iconos del admin con el mismo chip en claro y negro. */
+/* 3.11.572UI: iconos del admin con el mismo chip en claro y negro. */
 .tarjeta .icono{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;border-radius:12px;background:#e5e7eb;color:#374151}
 .accion .icono{width:46px;height:46px;margin:0 auto 7px;display:grid;place-items:center;border-radius:12px;background:#e5e7eb;color:#374151}
 body.tema-oscuro .tarjeta .icono,body.tema-oscuro .accion .icono{background:#3b3b42;color:#ffffff}
@@ -3940,6 +3991,160 @@ function programar(){
 }
 if(window.MutationObserver)new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
 montarPU();
+})();
+</script>
+
+<style id="vigia-menus-tema-562">
+/* 3.11.572UI: tema aplicado tambien a los menus del admin. Solo
+   colores y letra de menu: no se quita ni se mueve ningun menu,
+   no se toca ninguna funcion y los iconos quedan tal cual. La
+   letra respeta la fuente elegida en el panel. */
+body:not(.tema-oscuro){
+  --menu-hoja:#f4f5f7;--menu-grupo:#ffffff;--menu-sep:#e9e9ec;
+  --menu-letra:#171717;--menu-valor:#737373;
+  --menu-hover:rgba(0,0,0,.04);--menu-activo:rgba(0,0,0,.07)}
+body.tema-oscuro{
+  --menu-hoja:#1e1e20;--menu-grupo:#26262a;--menu-sep:#36363b;
+  --menu-letra:#ffffff;--menu-valor:#d4d4d8;
+  --menu-hover:rgba(255,255,255,.05);--menu-activo:rgba(255,255,255,.09)}
+body:not(.tema-oscuro) aside{
+  background:var(--menu-grupo)!important;color:var(--menu-letra)!important;
+  border-right:1px solid var(--menu-sep)!important}
+body.tema-oscuro aside{
+  background:linear-gradient(180deg,var(--menu-grupo),#161618)!important;
+  color:var(--menu-letra)!important;
+  border-right:1px solid var(--menu-sep)!important}
+body:not(.tema-oscuro) .menu-flotante,
+body.tema-oscuro .menu-flotante{
+  background:var(--menu-grupo)!important;color:var(--menu-letra)!important;
+  border-color:var(--menu-sep)!important;font-family:inherit}
+body:not(.tema-oscuro) nav button,
+body.tema-oscuro nav button,
+body:not(.tema-oscuro) .menu-flotante button,
+body.tema-oscuro .menu-flotante button,
+body:not(.tema-oscuro) .notificacion b,
+body.tema-oscuro .notificacion b{
+  font-family:inherit;font-size:14.5px!important;font-weight:600!important;
+  line-height:1.3!important}
+body:not(.tema-oscuro) nav button:not(.activo):not(#btn-salir),
+body.tema-oscuro nav button:not(.activo):not(#btn-salir),
+body:not(.tema-oscuro) .menu-flotante button:not(.btn),
+body.tema-oscuro .menu-flotante button:not(.btn){
+  color:var(--menu-letra)!important}
+body:not(.tema-oscuro) #menu-usuario .cab,
+body.tema-oscuro #menu-usuario .cab,
+body:not(.tema-oscuro) #panel-notificaciones .cab,
+body.tema-oscuro #panel-notificaciones .cab,
+body:not(.tema-oscuro) .notificacion,
+body.tema-oscuro .notificacion,
+body:not(.tema-oscuro) #resultados-busqueda button,
+body.tema-oscuro #resultados-busqueda button{border-color:var(--menu-sep)!important}
+body:not(.tema-oscuro) #menu-usuario .cab b,
+body.tema-oscuro #menu-usuario .cab b,
+body:not(.tema-oscuro) #panel-notificaciones .cab b,
+body.tema-oscuro #panel-notificaciones .cab b{
+  font-family:inherit;font-size:17px!important;font-weight:650!important;
+  line-height:1.25!important;color:var(--menu-letra)!important}
+body:not(.tema-oscuro) #menu-usuario .cab span,
+body.tema-oscuro #menu-usuario .cab span,
+body:not(.tema-oscuro) #panel-notificaciones .cab span,
+body.tema-oscuro #panel-notificaciones .cab span{
+  font-family:inherit;font-size:13px!important;font-weight:400!important;
+  line-height:1.4!important;color:var(--menu-valor)!important}
+body:not(.tema-oscuro) .notificacion span,
+body.tema-oscuro .notificacion span,
+body:not(.tema-oscuro) #resultados-busqueda button small,
+body.tema-oscuro #resultados-busqueda button small{
+  font-family:inherit;font-size:12.5px!important;font-weight:400!important;
+  line-height:1.4!important;color:var(--menu-valor)!important}
+body:not(.tema-oscuro) .notificacion time,
+body.tema-oscuro .notificacion time{
+  font-family:inherit;font-size:12.5px!important;font-weight:400!important;
+  color:var(--menu-valor)!important}
+body:not(.tema-oscuro) .sistema-grupo,
+body.tema-oscuro .sistema-grupo{
+  font-family:inherit;font-size:14px!important;font-weight:650!important;
+  line-height:1.3!important;color:var(--menu-letra)!important}
+</style>
+
+<style id="vigia-563-fuente-admin">
+/* 3.11.572UI: la fuente elegida manda en panel, menus y controles. */
+:root{--vigia-fuente:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+body,button,input,select,textarea{font-family:var(--vigia-fuente)!important}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+code,pre,kbd{font-family:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace!important}
+</style>
+<script id="vigia-563-actualizacion-admin">
+(function(){
+ 'use strict';
+ document.addEventListener('click',function(e){
+  if(!e.target||e.target.id!=='btn-buscar-actualizacion-admin')return;
+  var estado=document.getElementById('actualizacion-admin-estado');
+  if(estado)estado.textContent='Buscando actualización…';
+  fetch('/api/version?actual='+Date.now(),{cache:'no-store',credentials:'same-origin'})
+   .then(function(r){return r.ok?r.json():Promise.reject(new Error(r.status));})
+   .then(function(j){
+    var nueva=j&&String(j.version||'');
+    if(nueva&&typeof versionAdminMayor==='function'&&versionAdminMayor(nueva)){
+      if(estado)estado.textContent='Hay una actualización: '+nueva;
+      if(typeof mostrarActualizacionAdmin==='function')mostrarActualizacionAdmin(nueva);
+    }else if(estado)estado.textContent='Ya tienes la última versión ('+(typeof VERSION_ADMIN!=='undefined'?VERSION_ADMIN:'')+').';
+   })
+   .catch(function(){if(estado)estado.textContent='No se pudo buscar ahora. Revisa la conexión e inténtalo otra vez.';});
+ });
+})();
+</script>
+
+<style id="vigia-564-admin-quieto">
+/* 3.11.572UI: numeros de ancho fijo; la hora y los conteos no
+   empujan el diseno al cambiar. */
+body{font-variant-numeric:tabular-nums}
+#hora-servidor{display:inline-block;min-width:21ch;font-variant-numeric:tabular-nums}
+.dato b,.actividad span,.kpi b{font-variant-numeric:tabular-nums}
+#contenido{overflow-anchor:none}
+</style>
+
+<style id="vigia-565-menus-perfil-admin">
+/* 3.11.572UI: menus del admin como Perfil, claro y oscuro */
+body:not(.tema-oscuro){--menu-hoja:#f2f2f7;--menu-grupo:#ffffff;--menu-sep:#e5e5ea;--menu-letra:#111111}
+body.tema-oscuro{--menu-hoja:#1c1c1e;--menu-grupo:#2c2c2e;--menu-sep:#38383a;--menu-letra:#ffffff}
+.menu-flotante,#panel-notificaciones,.modal .caja{
+ background:var(--menu-grupo)!important;color:var(--menu-letra)!important;
+ border:0!important;border-radius:20px!important;overflow:hidden;
+ box-shadow:0 18px 44px rgba(0,0,0,.22)!important}
+.menu-flotante button,#panel-notificaciones button{
+ background-color:transparent!important;color:var(--menu-letra)!important;
+ background-image:linear-gradient(var(--menu-sep),var(--menu-sep))!important;
+ background-size:calc(100% - 32px) 1px!important;background-position:16px 100%!important;
+ background-repeat:no-repeat!important;border:0!important;border-radius:0!important;min-height:50px}
+.menu-flotante button:last-child{background-image:none!important}
+.caja{background:var(--menu-grupo)!important;border:0!important;border-radius:20px!important;box-shadow:none!important}
+</style>
+
+<script id="vigia-571-actualizar-software-admin">
+/* 3.11.572UI: guardar los terminos de Actualizar software.
+   Quedan en el servidor y /api/version se los pasa a la publica. */
+(function(){
+ 'use strict';
+ document.addEventListener('click',function(e){
+  if(!e.target||e.target.id!=='guardar-actualizacion-software')return;
+  var minima=document.getElementById('act-soft-minima').value.trim();
+  if(minima&&!/^\d+(\.\d+[a-z]?)*$/i.test(minima)){
+   if(typeof aviso==='function')aviso('La versión mínima debe verse como 3.11.572UI.');
+   return;
+  }
+  var valor={id:'main',
+   avisoActivo:document.getElementById('act-soft-aviso').value==='si',
+   obligatoria:document.getElementById('act-soft-obligatoria').value==='si',
+   versionMinima:minima,
+   novedades:document.getElementById('act-soft-novedades').value.trim(),
+   actualizadoEn:new Date().toISOString()};
+  if(typeof ejecutar==='function'&&typeof guardar==='function'){
+   ejecutar(e.target,'Guardando…',function(){
+    return guardar('nexgile_actualizacion_software','main',valor);
+   },'Actualizar software guardado. Ya manda en el aviso de los usuarios.');
+  }
+ });
 })();
 </script>
 </body>

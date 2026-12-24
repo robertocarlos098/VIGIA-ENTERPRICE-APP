@@ -106,7 +106,7 @@ async function main() {
   assert.ok(publica.includes('Privacidad y seguridad'), 'Privacidad y seguridad');
   assert.ok(publica.includes('Información del software'), 'Informacion del software');
   assert.ok(publica.includes('id="pf-version-app"'), 'version dentro de Informacion');
-  assert.ok(publica.includes("['Preferencias',['Apariencia','Pantalla','Tipo de letra','Idiomas','Mapa']]"), 'Pantalla en Preferencias');
+  assert.ok(publica.includes("['Preferencias',['Pantalla','Tipo de letra','Mapa','Dock y tamaño','Idiomas']]"), 'Pantalla en Preferencias');
   assert.ok(publica.includes("['Sistema',['Almacenamiento','Privacidad','Información']]"), 'Sistema cierra en orden');
   assert.ok(publica.includes("['Cuenta',['IA de VIGIA','Notificaciones','Link de mi cliente']]"), 'Link de mi cliente en Cuenta');
 

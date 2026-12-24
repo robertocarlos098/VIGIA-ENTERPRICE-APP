@@ -1,0 +1,15 @@
+'use strict';
+const fs=require('fs');const path=require('path');const assert=require('assert');
+const raiz=path.join(__dirname,'..');const leer=r=>fs.readFileSync(path.join(raiz,r),'utf8');
+const publica=leer('02-Frontend/01-Publica/index.html');
+const servidor=leer('01-Backend/server.js');
+assert.ok(!publica.includes("['Preferencias',['Apariencia'"),'Apariencia fuera del menu');
+assert.ok(publica.includes('vigia-568-link-apariencia'),'capa 568');
+assert.ok(publica.includes('Como se hace:'),'guia link cliente');
+assert.ok(publica.includes('No se pudo generar: '),'error real del link');
+assert.ok(publica.includes("cache:'no-store'"),'anuncios sin cache en app');
+assert.ok(publica.includes('cargarAnuncios();}},30000)'),'sondeo anuncios 30s');
+assert.ok(servidor.includes("'Cache-Control': 'no-store'"),'anuncios sin cache servidor');
+assert.ok(servidor.includes('UTC-4'),'fecha RD anuncios');
+assert.ok(publica.includes('3.11.572UI'),'version 568');
+console.log('prueba-568-link-notificaciones: OK');

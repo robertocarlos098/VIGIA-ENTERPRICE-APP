@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#f5f6f8" />
-  <script>(function(){try{if(!localStorage.getItem('vigia_cliente_tema_dispositivo')){localStorage.removeItem('vigia_cliente_tema');localStorage.setItem('vigia_cliente_tema_dispositivo','1');}var t=localStorage.getItem('vigia_cliente_tema');if(t!=='oscuro'&&t!=='claro')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'oscuro':'claro';document.documentElement.setAttribute('data-tema',t);}catch(e){}})();</script>
+  <script>(function(){try{localStorage.removeItem('vigia_cliente_tema');var t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'oscuro':'claro';document.documentElement.setAttribute('data-tema',t);document.documentElement.style.colorScheme=t==='oscuro'?'dark':'light';}catch(e){}})();</script>
   <meta name="robots" content="noindex,nofollow" />
   <meta name="referrer" content="no-referrer" />
   <title>VIGIA | Portal del cliente</title>
   <style>
     :root{--ink:#18212b;--muted:#75808c;--line:#e8ebef;--paper:#fff;--bg:#f5f6f8;--accent:#1d4ed8;--accent-soft:#e8eef7;--green:#23845d;--shadow:0 12px 34px rgba(22,34,48,.06)}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button{font:inherit;cursor:pointer}.app{min-height:100vh}.topbar{height:72px;background:rgba(255,255,255,.92);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,5vw,72px);position:sticky;top:0;z-index:5;backdrop-filter:blur(14px)}.brand{display:flex;align-items:center;gap:11px;font-weight:800;letter-spacing:.13em}.brand-mark{width:34px;height:34px;border-radius:11px;background:var(--accent);display:grid;place-items:center;color:white;font-size:17px;box-shadow:0 5px 12px #bd303833}.brand small{display:block;font-size:9px;letter-spacing:.2em;color:var(--muted);font-weight:700;margin-top:-3px}.top-right{display:flex;align-items:center;gap:18px;color:var(--muted);font-size:13px}.secure{display:flex;align-items:center;gap:7px}.avatar{width:34px;height:34px;border-radius:50%;background:#e9edf1;color:#394653;display:grid;place-items:center;font-weight:700}.wrap{max-width:1160px;margin:auto;padding:38px 24px 64px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}h1{font-size:clamp(27px,4vw,38px);line-height:1.15;letter-spacing:-.04em;margin:7px 0 8px}.sub{color:var(--muted);margin:0}.welcome{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:26px}.project-code{font-size:12px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:99px;padding:9px 13px;white-space:nowrap}.hero{position:relative;min-height:290px;border-radius:22px;overflow:hidden;background-color:#65717b;background-image:linear-gradient(90deg,rgba(14,24,33,.84),rgba(14,24,33,.23));background-position:center;background-size:cover;color:#fff;display:flex;align-items:flex-end;padding:30px}.hero-content{max-width:580px}.hero .eyebrow{color:#ffd6d8}.hero h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.035em;margin:5px 0}.hero p{color:#e0e5e9;margin:0}.hero-meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:17px;color:#f0f2f4;font-size:13px}.hero-meta span{display:flex;align-items:center;gap:7px}.status{position:absolute;right:24px;top:24px;background:#ffffffeb;color:#216e50;padding:8px 12px;border-radius:99px;font-size:12px;font-weight:700}.dot{width:7px;height:7px;border-radius:50%;background:#32a875;display:inline-block}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0 28px}.stat,.panel{background:var(--paper);border:1px solid var(--line);border-radius:17px;box-shadow:var(--shadow)}.stat{padding:19px 20px}.stat-label{font-size:12px;color:var(--muted)}.stat-value{font-size:21px;font-weight:750;letter-spacing:-.03em;margin-top:5px}.stat-note{font-size:11px;color:var(--muted);margin-top:2px}.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,.8fr);gap:18px;align-items:start}.panel{padding:22px;margin-bottom:18px}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:17px}.panel h3{font-size:16px;margin:0;letter-spacing:-.02em}.muted{color:var(--muted);font-size:12px}.text-link{border:0;background:none;color:var(--accent);font-size:12px;font-weight:700;padding:5px}.tabs{display:flex;gap:6px;overflow:auto;border-bottom:1px solid var(--line);margin:-2px 0 18px}.tab{border:0;background:none;padding:10px 13px;color:var(--muted);font-size:13px;white-space:nowrap;border-bottom:2px solid transparent}.tab.active{color:var(--accent);border-color:var(--accent);font-weight:700}.gallery{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:9px}.photo{height:126px;border-radius:11px;overflow:hidden;position:relative;background:#d9dee2;cursor:pointer}.photo:first-child{height:261px;grid-row:span 2}.photo img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}.photo:hover img{transform:scale(1.04)}.photo span{position:absolute;left:9px;bottom:8px;background:#111a;color:white;border-radius:6px;padding:4px 7px;font-size:10px}.activity{display:flex;gap:13px;padding:13px 0;border-bottom:1px solid var(--line)}.activity:last-child{border:0;padding-bottom:0}.activity-icon{width:34px;height:34px;border-radius:10px;background:#f3f5f7;display:grid;place-items:center;flex:none}.activity strong{display:block;font-size:13px}.activity p{margin:2px 0;color:var(--muted);font-size:12px}.activity time{font-size:10px;color:#9aa3ac}.map{height:180px;border-radius:12px;overflow:hidden;position:relative;background-color:#e7ece8;background-image:linear-gradient(35deg,transparent 47%,#fff 48%,#fff 51%,transparent 52%),linear-gradient(120deg,transparent 45%,#fff 46%,#fff 49%,transparent 50%),linear-gradient(8deg,transparent 65%,#d3ddd3 66%,#d3ddd3 68%,transparent 69%);background-size:130px 100px,170px 120px,100% 100%}.map-label{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);background:#fff;padding:8px 11px;border-radius:9px;box-shadow:0 4px 14px #26352222;font-size:11px;font-weight:700;white-space:nowrap}.pin{display:inline-block;width:9px;height:9px;background:var(--accent);border:2px solid white;border-radius:50%;box-shadow:0 0 0 5px #bd303826;margin-right:6px}.map-foot{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:11px;color:var(--muted)}.document{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.document:last-child{border:0}.doc-icon{width:34px;height:38px;border-radius:8px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:10px;font-weight:800}.document strong{font-size:12px;display:block}.document small{color:var(--muted);font-size:10px}.download{margin-left:auto;border:1px solid var(--line);background:white;border-radius:8px;padding:6px 9px;color:#485460;font-size:11px}.footer{text-align:center;color:#9aa3ac;font-size:11px;padding:20px 0}.empty{padding:24px;text-align:center;color:var(--muted);font-size:13px;background:#fafbfc;border:1px dashed var(--line);border-radius:12px}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1d2934;color:white;padding:11px 16px;border-radius:10px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}.toast.show{opacity:1}.modal{display:none;position:fixed;inset:0;background:#101820dd;z-index:30;align-items:center;justify-content:center;padding:20px}.modal.open{display:flex}.modal img{max-width:min(100%,1000px);max-height:85vh;border-radius:12px}.modal button{position:absolute;right:22px;top:18px;background:#ffffff22;color:white;border:1px solid #ffffff55;border-radius:50%;width:40px;height:40px;font-size:22px}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}button{font:inherit;cursor:pointer}.app{min-height:100vh}.topbar{height:72px;background:rgba(255,255,255,.92);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,5vw,72px);position:sticky;top:0;z-index:5;backdrop-filter:blur(14px)}.brand{display:flex;align-items:center;gap:11px;font-weight:800;letter-spacing:.13em}.brand-mark{width:34px;height:34px;border-radius:11px;background:var(--accent);display:grid;place-items:center;color:white;font-size:17px;box-shadow:0 5px 12px #bd303833}.brand small{display:block;font-size:9px;letter-spacing:.2em;color:var(--muted);font-weight:700;margin-top:-3px}.top-right{display:flex;align-items:center;gap:18px;color:var(--muted);font-size:13px}.secure{display:flex;align-items:center;gap:7px}.avatar{width:34px;height:34px;border-radius:50%;background:#e9edf1;color:#394653;display:grid;place-items:center;font-weight:700}.wrap{max-width:1160px;margin:auto;padding:38px 24px 64px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}h1{font-size:clamp(27px,4vw,38px);line-height:1.15;letter-spacing:-.04em;margin:7px 0 8px}.sub{color:var(--muted);margin:0}.welcome{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:26px}.project-code{font-size:12px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:99px;padding:9px 13px;white-space:nowrap}.hero{position:relative;min-height:290px;border-radius:22px;overflow:hidden;background-color:#65717b;background-image:linear-gradient(90deg,rgba(14,24,33,.84),rgba(14,24,33,.23));background-position:center;background-size:cover;color:#fff;display:flex;align-items:flex-end;padding:30px}.hero-content{max-width:580px}.hero .eyebrow{color:#ffd6d8}.hero h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.035em;margin:5px 0}.hero p{color:#e0e5e9;margin:0}.hero-meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:17px;color:#f0f2f4;font-size:13px}.hero-meta span{display:flex;align-items:center;gap:7px}.status{position:absolute;right:24px;top:24px;background:#ffffffeb;color:#216e50;padding:8px 12px;border-radius:99px;font-size:12px;font-weight:700}.dot{width:7px;height:7px;border-radius:50%;background:#32a875;display:inline-block}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0 28px}.stat,.panel{background:var(--paper);border:1px solid var(--line);border-radius:17px;box-shadow:var(--shadow)}.stat{padding:19px 20px}.stat-label{font-size:12px;color:var(--muted)}.stat-value{font-size:21px;font-weight:750;letter-spacing:-.03em;margin-top:5px}.stat-note{font-size:11px;color:var(--muted);margin-top:2px}.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,.8fr);gap:18px;align-items:start}.panel{padding:22px;margin-bottom:18px}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:17px}.panel h3{font-size:16px;margin:0;letter-spacing:-.02em}.muted{color:var(--muted);font-size:12px}.text-link{border:0;background:none;color:var(--accent);font-size:12px;font-weight:700;padding:5px}.tabs{display:flex;gap:6px;overflow:auto;border-bottom:1px solid var(--line);margin:-2px 0 18px}.tab{border:0;background:none;padding:10px 13px;color:var(--muted);font-size:13px;white-space:nowrap;border-bottom:2px solid transparent}.tab.active{color:var(--accent);border-color:var(--accent);font-weight:700}.gallery{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:9px}.photo{height:126px;border-radius:11px;overflow:hidden;position:relative;background:#d9dee2;cursor:pointer}.photo:first-child{height:261px;grid-row:span 2}.photo img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}.photo:hover img{transform:scale(1.04)}.photo span{position:absolute;left:9px;bottom:8px;background:#111a;color:white;border-radius:6px;padding:4px 7px;font-size:10px}.activity{display:flex;gap:13px;padding:13px 0;border-bottom:1px solid var(--line)}.activity:last-child{border:0;padding-bottom:0}.activity-icon{width:34px;height:34px;border-radius:10px;background:#f3f5f7;display:grid;place-items:center;flex:none}.activity strong{display:block;font-size:13px}.activity p{margin:2px 0;color:var(--muted);font-size:12px}.activity time{font-size:10px;color:#9aa3ac}.map{height:180px;border-radius:12px;overflow:hidden;position:relative;background-color:#e7ece8;background-image:linear-gradient(35deg,transparent 47%,#fff 48%,#fff 51%,transparent 52%),linear-gradient(120deg,transparent 45%,#fff 46%,#fff 49%,transparent 50%),linear-gradient(8deg,transparent 65%,#d3ddd3 66%,#d3ddd3 68%,transparent 69%);background-size:130px 100px,170px 120px,100% 100%}.map-label{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);background:#fff;padding:8px 11px;border-radius:9px;box-shadow:0 4px 14px #26352222;font-size:11px;font-weight:700;white-space:nowrap}.pin{display:inline-block;width:9px;height:9px;background:var(--accent);border:2px solid white;border-radius:50%;box-shadow:0 0 0 5px #bd303826;margin-right:6px}.map-foot{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:11px;color:var(--muted)}.document{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.document:last-child{border:0}.doc-icon{width:34px;height:38px;border-radius:8px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:10px;font-weight:800}.document strong{font-size:12px;display:block}.document small{color:var(--muted);font-size:10px}.download{margin-left:auto;border:1px solid var(--line);background:white;border-radius:8px;padding:6px 9px;color:#485460;font-size:11px}.footer{text-align:center;color:#9aa3ac;font-size:11px;padding:20px 0}.empty{padding:24px;text-align:center;color:var(--muted);font-size:13px;background:#fafbfc;border:1px dashed var(--line);border-radius:12px}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1d2934;color:white;padding:11px 16px;border-radius:10px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}.toast.show{opacity:1}.modal{display:none;position:fixed;inset:0;background:#101820dd;z-index:30;align-items:center;justify-content:center;padding:20px}.modal.open{display:flex}.modal img{max-width:min(100%,1000px);max-height:85vh;border-radius:12px}.modal button{position:absolute;right:22px;top:18px;background:#ffffff22;color:white;border:1px solid #ffffff55;border-radius:50%;width:40px;height:40px;font-size:22px}
     @media(max-width:760px){.topbar{height:64px;padding:0 17px}.top-right .secure{display:none}.wrap{padding:27px 15px 40px}.welcome{align-items:flex-start;flex-direction:column}.project-code{font-size:11px}.hero{min-height:270px;padding:22px}.status{right:14px;top:14px}.stats{gap:8px}.stat{padding:14px 12px}.stat-value{font-size:17px}.stat-label{font-size:10px}.layout{grid-template-columns:1fr}.panel{padding:17px}.gallery{grid-template-columns:1fr 1fr}.photo{height:120px}.photo:first-child{height:249px}.top-right{gap:10px}.brand{font-size:13px}}
     @media(max-width:390px){.stats{grid-template-columns:1fr}.stat{display:flex;justify-content:space-between;align-items:center}.stat-value{margin:0}.gallery{gap:6px}.photo{height:100px}.photo:first-child{height:206px}}
   a.download{text-decoration:none;display:inline-block}.download:disabled,.text-link:disabled{opacity:.45;cursor:not-allowed}.photo img{background:#d9dee2}
@@ -70,7 +70,7 @@
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand"><img class="brand-logo" src="../03-Compartido/logo-vigia.png?v=3.11.553UI" alt="Logo de VIGIA"><div>VIGÍA<small>CLIENT PORTAL</small></div></div>
+    <div class="brand"><img class="brand-logo" src="../03-Compartido/logo-vigia.png?v=3.11.572UI" alt="Logo de VIGIA"><div>VIGÍA<small>CLIENT PORTAL</small></div></div>
     <div class="top-right"><span class="secure">♧ &nbsp; Acceso privado y seguro</span><span>Vista de cliente</span><div class="avatar" id="clientAvatar">V</div></div>
   </header>
   <main class="wrap">
@@ -639,7 +639,7 @@
     $('iaAlertas').innerHTML=asArray(ia.alertas).slice(0,4).map(a=>
       `<div class="ia-alerta ${esc(a.nivel||'')}"><strong>${esc(a.titulo||'Punto a cuidar')}</strong><span>${esc(a.detalle||'')}</span></div>`).join('');
     $('iaAclaraciones').innerHTML=asArray(ia.aclaraciones).slice(0,5).map(a=>`<li>${esc(a)}</li>`).join('');
-    const sugerencias=['¿Cómo va mi obra?','¿Va a llover?','¿Cuándo es la entrega?','¿Qué hicieron último?','Aclárame los puntos importantes'];
+    const sugerencias=['¿Cómo va mi obra?','Dame un resumen para el cliente','¿Va a llover?','¿Cuándo es la entrega?','¿Qué hicieron último?','¿Qué recomiendas?','Aclárame los puntos importantes'];
     $('iaChips').innerHTML=sugerencias.map(p=>`<button class="ia-chip" type="button" data-ia-pregunta="${esc(p)}">${esc(p)}</button>`).join('');
     if(ultimaRespuestaIa){$('iaRespuesta').hidden=false;$('iaRespuesta').textContent=ultimaRespuestaIa}
   }
@@ -949,7 +949,7 @@ button:hover{box-shadow:none}
 </style>
 
 <style id="vigia-menus-perfil-s">
-/* 3.11.553UI: pestañas del cliente como grupo de menu. Solo estilo. */
+/* 3.11.572UI: pestañas del cliente como grupo de menu. Solo estilo. */
 .tabs{gap:4px!important;border:1px solid var(--line)!important;border-radius:16px;
   padding:5px;background:rgba(127,127,127,.06)}
 .tab{min-height:44px;border-radius:12px!important;border-bottom:0!important;
@@ -1100,7 +1100,7 @@ button:hover{box-shadow:none}
 </script>
 
 <style id="vigia-cliente-tema-y">
-/* 3.11.553UI: tema claro/oscuro con botones y componentes legibles.
+/* 3.11.572UI: tema claro/oscuro con botones y componentes legibles.
    Antes el selector de obra, el aviso de entrega y la caja de la IA
    quedaban blancos con letra blanca en oscuro. */
 :root[data-tema="claro"]{--ink:#171717;--muted:#525252;--line:#e0e0e0;--paper:#ffffff;
@@ -1162,7 +1162,7 @@ select option{color:#171717;background:#ffffff}
   }
   function fijarTema(t,guardar){
     document.documentElement.setAttribute('data-tema',t);
-    if(guardar!==false){ try{ localStorage.setItem('vigia_cliente_tema',t); }catch(e){} }
+    try{ localStorage.removeItem('vigia_cliente_tema'); }catch(e){}
     document.querySelectorAll('[data-tema-btn]').forEach(function(b){
       var activo=b.dataset.temaBtn===t;
       b.classList.toggle('activo',activo);
@@ -1171,22 +1171,7 @@ select option{color:#171717;background:#ffffff}
     var meta=document.querySelector('meta[name="theme-color"]');
     if(meta) meta.setAttribute('content',t==='oscuro'?'#111113':'#f5f6f8');
   }
-  function montarBotones(){
-    var derecha=document.querySelector('.top-right');
-    if(!derecha||document.querySelector('[data-tema-btn]')) return;
-    var grupo=document.createElement('span');
-    grupo.className='vigia-tema-botones';
-    grupo.setAttribute('role','group');
-    grupo.setAttribute('aria-label','Tema');
-    grupo.innerHTML='<button type="button" class="vigia-tema-btn" data-tema-btn="claro">Claro</button>'
-      +'<button type="button" class="vigia-tema-btn" data-tema-btn="oscuro">Oscuro</button>';
-    derecha.insertBefore(grupo,derecha.firstChild);
-    grupo.addEventListener('click',function(e){
-      var b=e.target.closest('[data-tema-btn]');
-      if(b) fijarTema(b.dataset.temaBtn);
-    });
-    fijarTema(temaActual(),false);
-  }
+  function montarBotones(){ /* 3.11.572UI: sin botones Claro/Oscuro; sigue el dispositivo. */ fijarTema(temaActual(),false); }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function cargarAvisos(){
@@ -1240,7 +1225,7 @@ select option{color:#171717;background:#ffffff}
 </script>
 
 <style id="vigia-cliente-notif-z">
-/* 3.11.553UI: campana del cliente con mensajes del admin y clima. */
+/* 3.11.572UI: campana del cliente con mensajes del admin y clima. */
 .vigia-campana{position:relative;width:38px;height:38px;border-radius:50%;
   border:1px solid var(--line);background:var(--paper);color:var(--ink);
   display:grid;place-items:center;cursor:pointer;flex:none}
@@ -1405,7 +1390,7 @@ select option{color:#171717;background:#ffffff}
 </script>
 
 <style id="vigia-cliente-movil-31159ui">
-/* 3.11.553UI cliente movil: barra superior, campana y paneles sin desbordes. */
+/* 3.11.572UI cliente movil: barra superior, campana y paneles sin desbordes. */
 @media(max-width:640px){
   html,body{overflow-x:hidden}
   .topbar{height:auto;min-height:64px;padding:10px 14px;gap:10px;flex-wrap:wrap}
@@ -1434,7 +1419,7 @@ body{color:#111827}
 </style>
 
 <style id="vigia-311510ui-cliente">
-/* 3.11.553UI cliente: temas e idioma coherentes, compacto y suave. */
+/* 3.11.572UI cliente: temas e idioma coherentes, compacto y suave. */
 html{-webkit-tap-highlight-color:transparent}
 :root[data-tema="claro"] body{color:#111827}
 :root[data-tema="claro"] :where(h1,h2,h3,h4,p,span,div,b,strong,small,label,td,th,li){color:#111827}
@@ -1574,7 +1559,7 @@ button:active{transform:scale(.98)}
 </script>
 
 <style id="vigia-311511ui-cliente">
-/* 3.11.553UI cliente: temas completos, iconos iguales en todas las
+/* 3.11.572UI cliente: temas completos, iconos iguales en todas las
    plataformas, letras y numeros ordenados, actividad coherente en
    movil con scroll lateral. Sin cambiar la interfaz establecida. */
 *{box-sizing:border-box}
@@ -1659,7 +1644,7 @@ button,.tab,.download,.text-link{max-width:100%;overflow-wrap:anywhere;
 </style>
 
 <style id="vigia-311512ui-cliente2">
-/* 3.11.553UI cliente: colores con letras claras y tamanos revisados. */
+/* 3.11.572UI cliente: colores con letras claras y tamanos revisados. */
 .chip,.badge,.etiqueta{color:#ffffff!important;font-weight:800!important}
 .chip{background:#374151!important}
 .tab.active{background:#d90429!important;color:#ffffff!important}
@@ -1672,7 +1657,7 @@ button,.tab,.download,.text-link{max-width:100%;overflow-wrap:anywhere;
 </style>
 
 <style id="vigia-311514ui-cliente">
-/* 3.11.553UI cliente: botones coherentes sin rojo saturado, iconos
+/* 3.11.572UI cliente: botones coherentes sin rojo saturado, iconos
    por funcion y letras legibles. Sin quitar funciones. */
 :root{--accent:#1d4ed8;--accent-soft:#e8eef7}
 .tab.active{background:transparent!important;color:#1d4ed8!important;
@@ -1967,7 +1952,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 </style>
 
 <style id="vigia-311524ui-cliente">
-/* 3.11.553UI: SOLO el selector Tus obras del area cliente.
+/* 3.11.572UI: SOLO el selector Tus obras del area cliente.
    Ancho real, alto fijo y nombre de la obra visible en claro y oscuro. */
 .obras-selector{display:flex!important;align-items:center!important;
  gap:12px!important;flex-wrap:wrap!important;width:100%!important;
@@ -1996,7 +1981,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 </style>
 
 <style id="vigia-311526ui-movil">
-/* 3.11.553UI: experiencia movil del portal cliente. */
+/* 3.11.572UI: experiencia movil del portal cliente. */
 
 @media(max-width:760px){
  html{-webkit-text-size-adjust:100%}
@@ -2026,7 +2011,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 </style>
 
 <style id="vigia-311530ui-cliente">
-/* 3.11.553UI cliente: la barra superior y las tarjetas ya no se salen
+/* 3.11.572UI cliente: la barra superior y las tarjetas ya no se salen
    por la derecha en movil, y el texto del hero vuelve a ser blanco
    sobre el fondo oscuro. Sin quitar ninguna funcion. */
 .hero .hero-content,.hero .hero-content h2,.hero .hero-content p,
@@ -2051,7 +2036,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 </style>
 
 <style id="vigia-311530ui-cliente-layout">
-/* 3.11.553UI cliente movil: la rejilla principal no empuja el ancho
+/* 3.11.572UI cliente movil: la rejilla principal no empuja el ancho
    y la barra superior se ordena sin cortar campana, tema, idioma
    ni avatar. */
 @media(max-width:760px){
@@ -2071,7 +2056,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 </style>
 
 <style id="vigia-cliente-ribbon-temas-548">
-/* 3.11.553UI cliente: el tema elegido manda sobre el tema del equipo.
+/* 3.11.572UI cliente: el tema elegido manda sobre el tema del equipo.
    En claro la barra es blanca con letras oscuras; en oscuro, negra
    con letras claras. Antes, con el equipo en oscuro y Claro elegido,
    la barra quedaba negra y las letras no se veian. */
@@ -2118,7 +2103,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
  background:#1e1e20!important;color:#e8e8ec!important;border-color:#3a3a3e!important}
 </style>
 <style id="vigia-550-cliente-tema">
-/* 3.11.553UI: tema del cliente. En oscuro el azul del titulo se
+/* 3.11.572UI: tema del cliente. En oscuro el azul del titulo se
    perdia sobre el fondo y la cabecera cortaba el avatar en movil. */
 :root[data-tema="oscuro"]{--accent:#93c5fd}
 :root[data-tema="oscuro"] .eyebrow{color:#93c5fd}
@@ -2134,7 +2119,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 }
 </style>
 <style id="vigia-551-cliente-iconos">
-/* 3.11.553UI: iconos del portal con el mismo chip en claro y negro. */
+/* 3.11.572UI: iconos del portal con el mismo chip en claro y negro. */
 .activity:nth-child(1) .activity-icon,.document:nth-child(1) .doc-icon{background:rgba(239,68,68,.29)!important;color:#b91c1c!important}
 :root[data-tema="oscuro"] .activity:nth-child(1) .activity-icon,:root[data-tema="oscuro"] .document:nth-child(1) .doc-icon{background:rgba(239,68,68,.29)!important;color:#fecaca!important}
 .activity:nth-child(2) .activity-icon,.document:nth-child(2) .doc-icon{background:rgba(59,130,246,.29)!important;color:#1d4ed8!important}
@@ -2198,5 +2183,108 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
  pintar();
 })();
 </script>
+
+<style id="vigia-menus-tema-562">
+/* 3.11.572UI: tema aplicado tambien a los menus del cliente.
+   Solo colores y letra de menu: no se quita ni se mueve ningun
+   menu, no se toca ninguna funcion y los iconos quedan tal cual. */
+:root:not([data-tema="oscuro"]){
+  --menu-hoja:#f4f5f7;--menu-grupo:#ffffff;--menu-sep:#e9e9ec;
+  --menu-letra:#171717;--menu-valor:#737373;
+  --menu-hover:rgba(0,0,0,.04);--menu-activo:rgba(0,0,0,.07)}
+:root[data-tema="oscuro"]{
+  --menu-hoja:#1e1e20;--menu-grupo:#26262a;--menu-sep:#36363b;
+  --menu-letra:#ffffff;--menu-valor:#d4d4d8;
+  --menu-hover:rgba(255,255,255,.05);--menu-activo:rgba(255,255,255,.09)}
+:root:not([data-tema="oscuro"]) .tabs,
+:root[data-tema="oscuro"] .tabs{
+  background:var(--menu-hoja)!important;border-color:var(--menu-sep)!important;
+  font-family:inherit}
+:root:not([data-tema="oscuro"]) .tab,
+:root[data-tema="oscuro"] .tab{
+  font-family:inherit;font-size:14.5px!important;font-weight:600!important;
+  line-height:1.3!important}
+:root:not([data-tema="oscuro"]) .tab:not(.active),
+:root[data-tema="oscuro"] .tab:not(.active){
+  background:var(--menu-grupo)!important;color:var(--menu-letra)!important;
+  border-color:var(--menu-sep)!important}
+:root:not([data-tema="oscuro"]) #vigia-notif-panel,
+:root[data-tema="oscuro"] #vigia-notif-panel{
+  background:var(--menu-hoja)!important;color:var(--menu-letra)!important;
+  border-color:var(--menu-sep)!important;font-family:inherit}
+:root:not([data-tema="oscuro"]) #vigia-notif-panel h3,
+:root[data-tema="oscuro"] #vigia-notif-panel h3{
+  font-family:inherit;font-size:17px!important;font-weight:650!important;
+  line-height:1.25!important;color:var(--menu-letra)!important}
+:root:not([data-tema="oscuro"]) #vigia-notif-panel .notif-grupo,
+:root[data-tema="oscuro"] #vigia-notif-panel .notif-grupo{
+  font-family:inherit;font-size:14px!important;font-weight:650!important;
+  line-height:1.3!important;letter-spacing:0!important;
+  text-transform:none!important;color:var(--menu-letra)!important}
+:root:not([data-tema="oscuro"]) #vigia-notif-panel .notif-item,
+:root[data-tema="oscuro"] #vigia-notif-panel .notif-item{
+  background:var(--menu-grupo)!important;color:var(--menu-letra)!important;
+  border-color:var(--menu-sep)!important}
+:root:not([data-tema="oscuro"]) #vigia-notif-panel .notif-item b,
+:root[data-tema="oscuro"] #vigia-notif-panel .notif-item b{
+  font-family:inherit;font-size:14.5px!important;font-weight:600!important;
+  line-height:1.3!important;color:var(--menu-letra)!important}
+:root:not([data-tema="oscuro"]) #vigia-notif-panel .notif-item p,
+:root[data-tema="oscuro"] #vigia-notif-panel .notif-item p,
+:root:not([data-tema="oscuro"]) #vigia-notif-panel .notif-vacio,
+:root[data-tema="oscuro"] #vigia-notif-panel .notif-vacio{
+  font-family:inherit;font-size:12.5px!important;font-weight:400!important;
+  line-height:1.4!important;color:var(--menu-valor)!important}
+:root:not([data-tema="oscuro"]) #vigia-notif-panel .notif-activar,
+:root[data-tema="oscuro"] #vigia-notif-panel .notif-activar{
+  background:var(--menu-grupo)!important;color:var(--menu-letra)!important;
+  border-color:var(--menu-sep)!important;font-family:inherit;
+  font-size:14.5px!important;font-weight:600!important;line-height:1.3!important}
+:root:not([data-tema="oscuro"]) .vigia-tema-botones,
+:root[data-tema="oscuro"] .vigia-tema-botones{
+  background:var(--menu-hoja)!important;border-color:var(--menu-sep)!important}
+:root:not([data-tema="oscuro"]) .vigia-tema-btn,
+:root[data-tema="oscuro"] .vigia-tema-btn{
+  font-family:inherit;font-size:13.5px!important;font-weight:600!important;
+  line-height:1.3!important}
+:root:not([data-tema="oscuro"]) .vigia-tema-btn:not(.activo),
+:root[data-tema="oscuro"] .vigia-tema-btn:not(.activo){color:var(--menu-letra)!important}
+:root:not([data-tema="oscuro"]) #vigia-idioma-cliente,
+:root[data-tema="oscuro"] #vigia-idioma-cliente{
+  background:var(--menu-grupo)!important;color:var(--menu-letra)!important;
+  border-color:var(--menu-sep)!important;font-family:inherit;font-weight:600!important}
+:root:not([data-tema="oscuro"]) .obras-selector label,
+:root[data-tema="oscuro"] .obras-selector label{
+  font-family:inherit;font-size:14.5px!important;font-weight:600!important;
+  line-height:1.3!important;color:var(--menu-letra)!important}
+:root:not([data-tema="oscuro"]) .obras-selector select,
+:root[data-tema="oscuro"] .obras-selector select,
+:root:not([data-tema="oscuro"]) #obraSelect,
+:root[data-tema="oscuro"] #obraSelect{
+  background:var(--menu-grupo)!important;color:var(--menu-letra)!important;
+  border-color:var(--menu-sep)!important;font-family:inherit}
+</style>
+
+<style id="vigia-563-fuente-cliente">
+/* 3.11.572UI: letra del sistema en todo el portal. */
+body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif!important}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+code,pre,kbd{font-family:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace!important}
+</style>
+
+<style id="vigia-565-menus-perfil-cliente">
+/* 3.11.572UI: menus del cliente como Perfil, claro y oscuro */
+body{--menu-hoja:#f2f2f7;--menu-grupo:#ffffff;--menu-sep:#e5e5ea;--menu-letra:#111111}
+@media(prefers-color-scheme:dark){
+ body{--menu-hoja:#1c1c1e;--menu-grupo:#2c2c2e;--menu-sep:#38383a;--menu-letra:#ffffff}}
+.menu-lista,.menu-flotante,.modal .mbox,.caja,.tarjeta{
+ background:var(--menu-grupo)!important;color:var(--menu-letra)!important;
+ border:0!important;border-radius:20px!important;box-shadow:none!important}
+.menu-lista button,.menu-flotante button{
+ background-color:transparent!important;color:var(--menu-letra)!important;
+ background-image:linear-gradient(var(--menu-sep),var(--menu-sep))!important;
+ background-size:calc(100% - 32px) 1px!important;background-position:16px 100%!important;
+ background-repeat:no-repeat!important;border:0!important;border-radius:0!important;min-height:50px}
+</style>
 </body>
 </html>
