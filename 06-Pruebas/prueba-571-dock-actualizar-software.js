@@ -4,8 +4,8 @@ const raiz=path.join(__dirname,'..');const leer=r=>fs.readFileSync(path.join(rai
 const publica=leer('02-Frontend/01-Publica/index.html');
 const privada=leer('02-Frontend/02-Privada/index.html');
 const servidor=leer('01-Backend/server.js');
-assert.strictEqual((publica.match(/class="dock-control"/g)||[]).length,2,'solo dos controles en el Dock');
-assert.ok(!publica.includes('id="app-tamano"'),'fuera el repetido');
+assert.strictEqual((publica.match(/class="dock-control"/g)||[]).length,2,'dos controles en el Dock');
+assert.ok(publica.includes('id="app-tamano"'),'Aplicacion en el Dock');
 assert.ok(publica.includes('#m-ajustes .mbox{width:min(680px'),'Ajustes mas ancho');
 assert.ok(publica.includes('#m-ajustes .set-row,#m-ajustes .set-info{font-size:13px}'),'letra de Ajustes mas pequena');
 assert.ok(publica.includes('grid-template-columns:minmax(0,1fr)'),'Dock sin desborde en movil');
@@ -18,5 +18,5 @@ assert.ok(servidor.includes('obligatoria: !!actSoft.obligatoria'),'version pasa 
 assert.ok(servidor.includes('versionMinima: texto(actSoft.versionMinima'),'version pasa minima');
 assert.ok(publica.includes('Actualización obligatoria'),'publica respeta obligatoria');
 assert.ok(publica.includes('avisoActivoAct'),'publica respeta aviso');
-assert.ok(publica.includes('3.11.577UI')&&privada.includes('3.11.577UI'),'version 571');
+assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI'),'version 571');
 console.log('prueba-571-dock-actualizar-software: OK');

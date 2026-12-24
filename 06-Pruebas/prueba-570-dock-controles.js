@@ -3,10 +3,11 @@ const fs=require('fs');const path=require('path');const assert=require('assert')
 const raiz=path.join(__dirname,'..');const leer=r=>fs.readFileSync(path.join(raiz,r),'utf8');
 const publica=leer('02-Frontend/01-Publica/index.html');
 assert.ok(publica.includes('id="dock-tamano"'),'deslizador Tamano');
-assert.ok(publica.includes('id="dock-ampliacion"'),'deslizador Ampliacion');
-assert.ok(publica.includes('Desactivada')&&publica.includes('Pequeño')&&publica.includes('Grande'),'extremos macOS');
+assert.ok(!publica.includes('id="dock-ampliacion"'),'fuera deslizador Ampliacion');
+assert.ok(publica.includes('Pequeño')&&publica.includes('Normal')&&publica.includes('Grande'),'extremos macOS');
 assert.ok(publica.includes('--vigia-ampliacion'),'ampliacion real en iconos');
-assert.ok(!publica.includes('id="app-tamano"'),'sin control repetido de aplicacion');
+assert.ok(publica.includes('id="app-tamano"'),'control Aplicacion presente');
+assert.ok(publica.includes('vigia-tamano-app'),'tamano de aplicacion guardado');
 assert.ok(!publica.includes('data-tamano="dock"'),'fuera botones -/+');
-assert.ok(publica.includes('3.11.577UI'),'version 570');
+assert.ok(publica.includes('3.11.59UI'),'version 570');
 console.log('prueba-570-dock-controles: OK');

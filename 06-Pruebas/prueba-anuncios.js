@@ -92,7 +92,7 @@ async function main() {
   assert.ok(publica.includes('#vigia-campana{width:40px;min-width:40px;height:40px'), 'campana pequena, circunferencia de 40 a la altura de Ajustes');
   assert.ok(publica.includes('.head .marca img{width:88px;height:88px'), 'logo grande solo a la izquierda');
   assert.ok(publica.includes('#vigia-notificaciones{position:fixed;z-index:1300;top:92px;right:max(14px,calc((100vw - 960px)/2))'), 'panel de notificaciones pegado a la campana, alineado con el marco');
-  assert.ok(fs.readFileSync(path.join(raiz,'01-Backend','server.js'),'utf8').includes('[a-z]?)+'), 'servidor lee la version completa con letra');
+  assert.ok(fs.readFileSync(path.join(raiz,'01-Backend','server.js'),'utf8').includes('[a-z]*)+'), 'servidor lee la version completa con letra');
   assert.ok(publica.includes('var EXTRAS=\'[data-act="pdf"],#bit-csv'), 'informe diario PDF fuera de extras');
   assert.ok(!publica.includes('var EXTRAS=\'[data-inf="abrir"]'), 'informe diario PDF no abre Ajustes ni Planes');
   assert.ok(publica.includes('function seed(){ return {esquema:2, obras:[], entradas:[], lugares:[], cuenta:{}}; }'), 'cliente nuevo entra sin obras');

@@ -11,5 +11,5 @@ assert.ok(publica.includes("cache:'no-store'"),'anuncios sin cache en app');
 assert.ok(publica.includes('cargarAnuncios();}},30000)'),'sondeo anuncios 30s');
 assert.ok(servidor.includes("'Cache-Control': 'no-store'"),'anuncios sin cache servidor');
 assert.ok(servidor.includes('UTC-4'),'fecha RD anuncios');
-assert.ok(publica.includes('3.11.577UI'),'version 568');
+assert.ok(publica.includes('3.11.59UI'),'version 568');
 console.log('prueba-568-link-notificaciones: OK');

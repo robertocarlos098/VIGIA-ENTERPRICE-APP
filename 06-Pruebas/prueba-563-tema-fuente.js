@@ -1,5 +1,5 @@
 'use strict';
-/* 3.11.577UI: tema siempre del dispositivo y letra real. */
+/* 3.11.59UI: tema siempre del dispositivo y letra real. */
 const fs=require('fs');const path=require('path');const assert=require('assert');
 const raiz=path.join(__dirname,'..');
 const leer=r=>fs.readFileSync(path.join(raiz,r),'utf8');
@@ -8,7 +8,7 @@ const privada=leer('02-Frontend/02-Privada/index.html');
 const cliente=leer('02-Frontend/04-Cliente/index.html');
 const servidor=leer('01-Backend/server.js');
 for(const [n,t] of [['publica',publica],['privada',privada],['cliente',cliente],['servidor',servidor]]){
-  assert.ok(t.includes('3.11.577UI'),n+' version 563');
+  assert.ok(t.includes('3.11.59UI'),n+' version 563');
   assert.ok(!t.includes('3.11.562UI'),n+' sin version vieja');
 }
 assert.ok(!publica.includes('name="tema"'),'publica sin selector de tema');
@@ -23,5 +23,5 @@ assert.ok(privada.includes('btn-buscar-actualizacion-admin'),'admin buscar actua
 assert.ok(privada.includes('SF Pro Text'),'admin letra sistema');
 assert.ok(!cliente.includes('>Claro</button>'),'cliente sin botones de tema');
 assert.ok(cliente.includes('SF Pro Text'),'cliente letra sistema');
-assert.ok(leer('02-Frontend/03-Compartido/service-worker.js').includes('v104'),'cache nueva');
+assert.ok(leer('02-Frontend/03-Compartido/service-worker.js').includes('v108'),'cache nueva');
 console.log('prueba-563-tema-fuente: OK');

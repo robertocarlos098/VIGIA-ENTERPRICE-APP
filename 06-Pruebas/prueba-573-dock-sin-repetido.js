@@ -3,9 +3,10 @@ const fs=require('fs');const path=require('path');const assert=require('assert')
 const raiz=path.join(__dirname,'..');const leer=r=>fs.readFileSync(path.join(raiz,r),'utf8');
 const publica=leer('02-Frontend/01-Publica/index.html');
 const privada=leer('02-Frontend/02-Privada/index.html');
-assert.strictEqual((publica.match(/class="dock-control"/g)||[]).length,2,'solo dos controles');
-assert.ok(!publica.includes('id="app-tamano"'),'sin Aplicacion');
+assert.strictEqual((publica.match(/class="dock-control"/g)||[]).length,2,'dos controles');
+assert.ok(publica.includes('id="app-tamano"'),'con Aplicacion');
 assert.ok(publica.includes('vigia-573-dock-sin-repetido'),'candado anti repetido');
-assert.ok(publica.includes("nombre==='Aplicación'"),'quita el repetido si aparece');
-assert.ok(publica.includes('3.11.577UI')&&privada.includes('3.11.577UI'),'version 573');
+assert.ok(!publica.includes("nombre==='Aplicación'"),'ya no borra Aplicacion');
+assert.ok(publica.includes('Ampliacion fuera'),'Ampliacion fuera y repetidos');
+assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI'),'version 573');
 console.log('prueba-573-dock-sin-repetido: OK');

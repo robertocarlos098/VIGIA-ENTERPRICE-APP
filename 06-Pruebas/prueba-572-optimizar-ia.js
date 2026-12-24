@@ -15,7 +15,7 @@ assert.ok(servidor.includes('En seguridad y calidad veo'),'IA seguridad y calida
 assert.ok(publica.includes('iaEnCurso'),'ia viva sin llamadas repetidas');
 assert.ok(publica.includes('if(document.hidden) return; inyectar();'),'sin trabajo con app oculta');
 assert.ok(cliente.includes('Dame un resumen para el cliente'),'chip resumen en cliente');
-assert.ok(!publica.includes('id="app-tamano"'),'dock sin repetido');
+assert.ok(publica.includes('id="app-tamano"'),'dock con Aplicacion');
 assert.ok(privada.includes('<h3>Actualizar software</h3>'),'admin actualizar software');
-assert.ok(publica.includes('3.11.577UI')&&privada.includes('3.11.577UI'),'version 572');
+assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI'),'version 572');
 console.log('prueba-572-optimizar-ia: OK');

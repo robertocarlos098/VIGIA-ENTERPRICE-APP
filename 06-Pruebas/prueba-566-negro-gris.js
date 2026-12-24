@@ -8,5 +8,5 @@ assert.ok(publica.includes('background:#1c1c1e'),'panel gris casi negro');
 assert.ok(publica.includes('background:#26262a'),'tarjeta gris oscuro');
 assert.ok(publica.includes('vigia-565-menus-perfil'),'cambio de menus intacto');
 assert.ok(publica.includes('background-size:cover,cover'),'foto sesion intacta');
-assert.ok(publica.includes('3.11.577UI'),'version 566');
+assert.ok(publica.includes('3.11.59UI'),'version 566');
 console.log('prueba-566-negro-gris: OK');

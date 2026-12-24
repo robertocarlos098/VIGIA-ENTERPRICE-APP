@@ -8,6 +8,7 @@ assert.strictEqual((publica.match(/barra\.style\.zoom/g)||[]).length,1,'un solo 
 assert.ok(publica.includes("--vigia-dock-zoom"),'zoom por variable');
 assert.ok(publica.includes('.vigia-ribbon{zoom:var(--vigia-dock-zoom,1)}'),'ribbon hereda zoom');
 assert.ok(publica.includes("addEventListener('vigia-sincronizar-estado',function(){ setTimeout(aplicar,60); })"),'reaplica al sincronizar');
-assert.ok(publica.includes('data-dock-valor="dock-ampliacion:0"'),'boton desactivada');
-assert.ok(publica.includes('3.11.577UI')&&privada.includes('3.11.577UI'),'version 576');
+assert.ok(!publica.includes('data-dock-valor="dock-ampliacion'),'fuera botones Ampliacion');
+assert.ok(publica.includes('data-dock-valor="app-tamano:100"'),'boton Normal');
+assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI'),'version 576');
 console.log('prueba-576-dock-aplica: OK');

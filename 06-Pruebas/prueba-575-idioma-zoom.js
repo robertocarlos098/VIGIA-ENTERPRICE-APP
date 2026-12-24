@@ -10,7 +10,8 @@ assert.ok(privada.includes('vigia-575-admin-idioma-zoom'),'admin idioma y zoom')
 assert.ok(privada.includes('panel.style.zoom=String(escalaAdmin)'),'zoom admin aplicado');
 assert.ok(cliente.includes('vigia-575-cliente-idioma-directo'),'ingles cliente directo');
 assert.ok(cliente.includes('Dame un resumen para el cliente'),'chip resumen cliente');
-assert.ok(!publica.includes('String(app/100)'),'dock sin variable rota');
-assert.ok(publica.includes('data-dock-valor="dock-ampliacion:0"'),'boton desactivada');
-assert.ok(publica.includes('3.11.577UI')&&privada.includes('3.11.577UI')&&cliente.includes('3.11.577UI'),'version 575');
+assert.ok(publica.includes('var app=leer'),'dock con variable app definida');
+assert.ok(!publica.includes('data-dock-valor="dock-ampliacion'),'fuera botones Ampliacion');
+assert.ok(publica.includes('data-dock-valor="app-tamano:100"'),'boton Normal');
+assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI')&&cliente.includes('3.11.59UI'),'version 575');
 console.log('prueba-575-idioma-zoom: OK');

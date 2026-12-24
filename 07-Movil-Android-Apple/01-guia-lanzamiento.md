@@ -4,7 +4,7 @@ La app nativa es la MISMA publica de siempre, envuelta con Capacitor 8.
 No hay otra interfaz ni otra logica. El backend sigue en Render y los
 datos en Supabase.
 
-## Lo que ya quedo preparado en 3.11.577UI
+## Lo que ya quedo preparado en 3.11.59UI
 
 - Menu de Ajustes mobile estrecho (348px), coherente con los demas menus.
 - Puente nativo: dentro de Android/Apple las llamadas /api van a
