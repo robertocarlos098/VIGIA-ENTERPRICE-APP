@@ -8,5 +8,5 @@ assert.ok(publica.includes('id="vigia-dock-tamano"'),'seccion Dock y tamano');
 assert.ok(publica.includes('id="dock-tamano"')&&publica.includes('id="dock-ampliacion"'),'dos deslizadores del Dock');
 assert.ok(publica.includes('vigia-tamano-dock'),'tamano guardado');
 assert.ok(publica.includes("['Sistema',['Almacenamiento','Privacidad','Información']]"),'Sistema abajo');
-assert.ok(publica.includes('3.11.572UI'),'version 569');
+assert.ok(publica.includes('3.11.577UI'),'version 569');
 console.log('prueba-569-dock-tamano: OK');

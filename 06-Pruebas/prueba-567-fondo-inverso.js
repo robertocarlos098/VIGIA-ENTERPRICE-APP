@@ -8,5 +8,5 @@ assert.ok(publica.includes('background:#1c1c1e'),'panel gris oscuro encima');
 assert.ok(publica.includes('width:auto!important;height:auto!important'),'login sin salirse');
 assert.ok(publica.includes('box-sizing:border-box!important'),'login box sizing');
 assert.ok(publica.includes('vigia-565-menus-perfil'),'menus intactos');
-assert.ok(publica.includes('3.11.572UI'),'version 567');
+assert.ok(publica.includes('3.11.577UI'),'version 567');
 console.log('prueba-567-fondo-inverso: OK');

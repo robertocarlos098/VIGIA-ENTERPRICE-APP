@@ -9,5 +9,5 @@ assert.ok(publica.includes('background-size:cover,cover'),'foto sesion cubre tod
 assert.ok(publica.includes('--menu-hoja:#f2f2f7')&&publica.includes('--menu-hoja:#1c1c1e'),'claro y oscuro');
 assert.ok(privada.includes('vigia-565-menus-perfil-admin'),'menus admin');
 assert.ok(cliente.includes('vigia-565-menus-perfil-cliente'),'menus cliente');
-assert.ok(publica.includes('3.11.572UI'),'version 565');
+assert.ok(publica.includes('3.11.577UI'),'version 565');
 console.log('prueba-565-menus: OK');

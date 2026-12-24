@@ -1,0 +1,16 @@
+'use strict';
+const fs=require('fs');const path=require('path');const assert=require('assert');
+const raiz=path.join(__dirname,'..');const leer=r=>fs.readFileSync(path.join(raiz,r),'utf8');
+const publica=leer('02-Frontend/01-Publica/index.html');
+const privada=leer('02-Frontend/02-Privada/index.html');
+const cliente=leer('02-Frontend/04-Cliente/index.html');
+assert.ok(publica.includes('vigia-575-idioma-directo'),'ingles publica directo');
+assert.ok(publica.includes("e.target.id==='pf-idioma'"),'selector publica');
+assert.ok(privada.includes('vigia-575-admin-idioma-zoom'),'admin idioma y zoom');
+assert.ok(privada.includes('panel.style.zoom=String(escalaAdmin)'),'zoom admin aplicado');
+assert.ok(cliente.includes('vigia-575-cliente-idioma-directo'),'ingles cliente directo');
+assert.ok(cliente.includes('Dame un resumen para el cliente'),'chip resumen cliente');
+assert.ok(!publica.includes('String(app/100)'),'dock sin variable rota');
+assert.ok(publica.includes('data-dock-valor="dock-ampliacion:0"'),'boton desactivada');
+assert.ok(publica.includes('3.11.577UI')&&privada.includes('3.11.577UI')&&cliente.includes('3.11.577UI'),'version 575');
+console.log('prueba-575-idioma-zoom: OK');

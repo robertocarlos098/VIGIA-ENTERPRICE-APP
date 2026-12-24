@@ -70,7 +70,7 @@
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand"><img class="brand-logo" src="../03-Compartido/logo-vigia.png?v=3.11.572UI" alt="Logo de VIGIA"><div>VIGÍA<small>CLIENT PORTAL</small></div></div>
+    <div class="brand"><img class="brand-logo" src="../03-Compartido/logo-vigia.png?v=3.11.577UI" alt="Logo de VIGIA"><div>VIGÍA<small>CLIENT PORTAL</small></div></div>
     <div class="top-right"><span class="secure">♧ &nbsp; Acceso privado y seguro</span><span>Vista de cliente</span><div class="avatar" id="clientAvatar">V</div></div>
   </header>
   <main class="wrap">
@@ -949,7 +949,7 @@ button:hover{box-shadow:none}
 </style>
 
 <style id="vigia-menus-perfil-s">
-/* 3.11.572UI: pestañas del cliente como grupo de menu. Solo estilo. */
+/* 3.11.577UI: pestañas del cliente como grupo de menu. Solo estilo. */
 .tabs{gap:4px!important;border:1px solid var(--line)!important;border-radius:16px;
   padding:5px;background:rgba(127,127,127,.06)}
 .tab{min-height:44px;border-radius:12px!important;border-bottom:0!important;
@@ -1100,7 +1100,7 @@ button:hover{box-shadow:none}
 </script>
 
 <style id="vigia-cliente-tema-y">
-/* 3.11.572UI: tema claro/oscuro con botones y componentes legibles.
+/* 3.11.577UI: tema claro/oscuro con botones y componentes legibles.
    Antes el selector de obra, el aviso de entrega y la caja de la IA
    quedaban blancos con letra blanca en oscuro. */
 :root[data-tema="claro"]{--ink:#171717;--muted:#525252;--line:#e0e0e0;--paper:#ffffff;
@@ -1171,7 +1171,7 @@ select option{color:#171717;background:#ffffff}
     var meta=document.querySelector('meta[name="theme-color"]');
     if(meta) meta.setAttribute('content',t==='oscuro'?'#111113':'#f5f6f8');
   }
-  function montarBotones(){ /* 3.11.572UI: sin botones Claro/Oscuro; sigue el dispositivo. */ fijarTema(temaActual(),false); }
+  function montarBotones(){ /* 3.11.577UI: sin botones Claro/Oscuro; sigue el dispositivo. */ fijarTema(temaActual(),false); }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function cargarAvisos(){
@@ -1225,7 +1225,7 @@ select option{color:#171717;background:#ffffff}
 </script>
 
 <style id="vigia-cliente-notif-z">
-/* 3.11.572UI: campana del cliente con mensajes del admin y clima. */
+/* 3.11.577UI: campana del cliente con mensajes del admin y clima. */
 .vigia-campana{position:relative;width:38px;height:38px;border-radius:50%;
   border:1px solid var(--line);background:var(--paper);color:var(--ink);
   display:grid;place-items:center;cursor:pointer;flex:none}
@@ -1390,7 +1390,7 @@ select option{color:#171717;background:#ffffff}
 </script>
 
 <style id="vigia-cliente-movil-31159ui">
-/* 3.11.572UI cliente movil: barra superior, campana y paneles sin desbordes. */
+/* 3.11.577UI cliente movil: barra superior, campana y paneles sin desbordes. */
 @media(max-width:640px){
   html,body{overflow-x:hidden}
   .topbar{height:auto;min-height:64px;padding:10px 14px;gap:10px;flex-wrap:wrap}
@@ -1419,7 +1419,7 @@ body{color:#111827}
 </style>
 
 <style id="vigia-311510ui-cliente">
-/* 3.11.572UI cliente: temas e idioma coherentes, compacto y suave. */
+/* 3.11.577UI cliente: temas e idioma coherentes, compacto y suave. */
 html{-webkit-tap-highlight-color:transparent}
 :root[data-tema="claro"] body{color:#111827}
 :root[data-tema="claro"] :where(h1,h2,h3,h4,p,span,div,b,strong,small,label,td,th,li){color:#111827}
@@ -1559,7 +1559,7 @@ button:active{transform:scale(.98)}
 </script>
 
 <style id="vigia-311511ui-cliente">
-/* 3.11.572UI cliente: temas completos, iconos iguales en todas las
+/* 3.11.577UI cliente: temas completos, iconos iguales en todas las
    plataformas, letras y numeros ordenados, actividad coherente en
    movil con scroll lateral. Sin cambiar la interfaz establecida. */
 *{box-sizing:border-box}
@@ -1644,7 +1644,7 @@ button,.tab,.download,.text-link{max-width:100%;overflow-wrap:anywhere;
 </style>
 
 <style id="vigia-311512ui-cliente2">
-/* 3.11.572UI cliente: colores con letras claras y tamanos revisados. */
+/* 3.11.577UI cliente: colores con letras claras y tamanos revisados. */
 .chip,.badge,.etiqueta{color:#ffffff!important;font-weight:800!important}
 .chip{background:#374151!important}
 .tab.active{background:#d90429!important;color:#ffffff!important}
@@ -1657,7 +1657,7 @@ button,.tab,.download,.text-link{max-width:100%;overflow-wrap:anywhere;
 </style>
 
 <style id="vigia-311514ui-cliente">
-/* 3.11.572UI cliente: botones coherentes sin rojo saturado, iconos
+/* 3.11.577UI cliente: botones coherentes sin rojo saturado, iconos
    por funcion y letras legibles. Sin quitar funciones. */
 :root{--accent:#1d4ed8;--accent-soft:#e8eef7}
 .tab.active{background:transparent!important;color:#1d4ed8!important;
@@ -1952,7 +1952,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 </style>
 
 <style id="vigia-311524ui-cliente">
-/* 3.11.572UI: SOLO el selector Tus obras del area cliente.
+/* 3.11.577UI: SOLO el selector Tus obras del area cliente.
    Ancho real, alto fijo y nombre de la obra visible en claro y oscuro. */
 .obras-selector{display:flex!important;align-items:center!important;
  gap:12px!important;flex-wrap:wrap!important;width:100%!important;
@@ -1981,7 +1981,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 </style>
 
 <style id="vigia-311526ui-movil">
-/* 3.11.572UI: experiencia movil del portal cliente. */
+/* 3.11.577UI: experiencia movil del portal cliente. */
 
 @media(max-width:760px){
  html{-webkit-text-size-adjust:100%}
@@ -2011,7 +2011,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 </style>
 
 <style id="vigia-311530ui-cliente">
-/* 3.11.572UI cliente: la barra superior y las tarjetas ya no se salen
+/* 3.11.577UI cliente: la barra superior y las tarjetas ya no se salen
    por la derecha en movil, y el texto del hero vuelve a ser blanco
    sobre el fondo oscuro. Sin quitar ninguna funcion. */
 .hero .hero-content,.hero .hero-content h2,.hero .hero-content p,
@@ -2036,7 +2036,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 </style>
 
 <style id="vigia-311530ui-cliente-layout">
-/* 3.11.572UI cliente movil: la rejilla principal no empuja el ancho
+/* 3.11.577UI cliente movil: la rejilla principal no empuja el ancho
    y la barra superior se ordena sin cortar campana, tema, idioma
    ni avatar. */
 @media(max-width:760px){
@@ -2056,7 +2056,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 </style>
 
 <style id="vigia-cliente-ribbon-temas-548">
-/* 3.11.572UI cliente: el tema elegido manda sobre el tema del equipo.
+/* 3.11.577UI cliente: el tema elegido manda sobre el tema del equipo.
    En claro la barra es blanca con letras oscuras; en oscuro, negra
    con letras claras. Antes, con el equipo en oscuro y Claro elegido,
    la barra quedaba negra y las letras no se veian. */
@@ -2103,7 +2103,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
  background:#1e1e20!important;color:#e8e8ec!important;border-color:#3a3a3e!important}
 </style>
 <style id="vigia-550-cliente-tema">
-/* 3.11.572UI: tema del cliente. En oscuro el azul del titulo se
+/* 3.11.577UI: tema del cliente. En oscuro el azul del titulo se
    perdia sobre el fondo y la cabecera cortaba el avatar en movil. */
 :root[data-tema="oscuro"]{--accent:#93c5fd}
 :root[data-tema="oscuro"] .eyebrow{color:#93c5fd}
@@ -2119,7 +2119,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 }
 </style>
 <style id="vigia-551-cliente-iconos">
-/* 3.11.572UI: iconos del portal con el mismo chip en claro y negro. */
+/* 3.11.577UI: iconos del portal con el mismo chip en claro y negro. */
 .activity:nth-child(1) .activity-icon,.document:nth-child(1) .doc-icon{background:rgba(239,68,68,.29)!important;color:#b91c1c!important}
 :root[data-tema="oscuro"] .activity:nth-child(1) .activity-icon,:root[data-tema="oscuro"] .document:nth-child(1) .doc-icon{background:rgba(239,68,68,.29)!important;color:#fecaca!important}
 .activity:nth-child(2) .activity-icon,.document:nth-child(2) .doc-icon{background:rgba(59,130,246,.29)!important;color:#1d4ed8!important}
@@ -2185,7 +2185,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 </script>
 
 <style id="vigia-menus-tema-562">
-/* 3.11.572UI: tema aplicado tambien a los menus del cliente.
+/* 3.11.577UI: tema aplicado tambien a los menus del cliente.
    Solo colores y letra de menu: no se quita ni se mueve ningun
    menu, no se toca ninguna funcion y los iconos quedan tal cual. */
 :root:not([data-tema="oscuro"]){
@@ -2266,14 +2266,14 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;touch-actio
 </style>
 
 <style id="vigia-563-fuente-cliente">
-/* 3.11.572UI: letra del sistema en todo el portal. */
+/* 3.11.577UI: letra del sistema en todo el portal. */
 body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif!important}
 body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 code,pre,kbd{font-family:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace!important}
 </style>
 
 <style id="vigia-565-menus-perfil-cliente">
-/* 3.11.572UI: menus del cliente como Perfil, claro y oscuro */
+/* 3.11.577UI: menus del cliente como Perfil, claro y oscuro */
 body{--menu-hoja:#f2f2f7;--menu-grupo:#ffffff;--menu-sep:#e5e5ea;--menu-letra:#111111}
 @media(prefers-color-scheme:dark){
  body{--menu-hoja:#1c1c1e;--menu-grupo:#2c2c2e;--menu-sep:#38383a;--menu-letra:#ffffff}}
@@ -2286,5 +2286,21 @@ body{--menu-hoja:#f2f2f7;--menu-grupo:#ffffff;--menu-sep:#e5e5ea;--menu-letra:#1
  background-size:calc(100% - 32px) 1px!important;background-position:16px 100%!important;
  background-repeat:no-repeat!important;border:0!important;border-radius:0!important;min-height:50px}
 </style>
+
+<script id="vigia-575-cliente-idioma-directo">
+/* 3.11.577UI: ingles del cliente directo. */
+(function(){
+ 'use strict';
+ document.addEventListener('change',function(e){
+  if(!e.target||e.target.id!=='vigia-idioma-cliente') return;
+  var idioma=e.target.value==='en'?'en':'es';
+  try{ localStorage.setItem('vigia_cliente_idioma',idioma); }catch(err){}
+  setTimeout(function(){
+   var actual=(document.documentElement.lang||'').slice(0,2);
+   if(actual!==idioma) location.reload();
+  },350);
+ },true);
+})();
+</script>
 </body>
 </html>

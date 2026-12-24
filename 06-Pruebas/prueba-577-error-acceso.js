@@ -1,0 +1,10 @@
+'use strict';
+const fs=require('fs');const path=require('path');const assert=require('assert');
+const raiz=path.join(__dirname,'..');const leer=r=>fs.readFileSync(path.join(raiz,r),'utf8');
+const publica=leer('02-Frontend/01-Publica/index.html');
+const privada=leer('02-Frontend/02-Privada/index.html');
+assert.ok(publica.includes('ResizeObserver loop|Script error'),'filtra errores benignos');
+assert.ok(publica.includes('ev.filename.indexOf(location.origin)!==0'),'ignora scripts externos');
+assert.ok(publica.includes('avisarError(msg)'),'aviso con detalle');
+assert.ok(publica.includes('3.11.577UI')&&privada.includes('3.11.577UI'),'version 577');
+console.log('prueba-577-error-acceso: OK');

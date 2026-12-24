@@ -1,4 +1,4 @@
-## VIGIA 3.11.572UI
+## VIGIA 3.11.577UI
 
 - Tema claro/oscuro siempre según el dispositivo, sin selector en Ajustes (pública, admin y cliente).
 - Letra del sistema SF Pro / Segoe UI / Roboto en menús; Inter, Sora y Roboto se cargan de verdad al elegirlas.
@@ -24,12 +24,12 @@ Un solo backend sirve y comunica las dos aplicaciones sin mezclarlas:
   borra el token del navegador y lo revoca en el servidor.
   La pantalla tambien se ve al abrir el HTML suelto, pero entrar solo
   funciona desde Render en /privada, donde vive el backend.
-- Version actual: VIGIA 3.11.572UI. Al subir una version nueva a Render,
+- Version actual: VIGIA 3.11.577UI. Al subir una version nueva a Render,
   la publica y el admin revisan /api/version al abrir, al volver a la
   app, al recuperar internet y cada 5 minutos. Si hay version mayor,
   aparece Hay una actualizacion de VIGIA con el boton Actualizar la
   app. Actualizar recarga sin cerrar sesion ni borrar datos.
-- Menus con tema (3.11.572UI): el tema claro y el negro se
+- Menus con tema (3.11.577UI): el tema claro y el negro se
   aplican tambien a los menus de publica, admin y cliente, con
   la misma letra, colores y tamanos de menu. No se quita ni se
   mueve ningun menu ni funcion y los iconos quedan tal cual.
