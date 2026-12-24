@@ -7886,7 +7886,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
   var VERSION_APP='3.11.59UI';
-  var NOTA_VERSION='Version 3.11.59UI: en Ajustes ya no se ve el valor de la funcion de adentro en la fila de afuera; ninguna funcion se pinta con sombra al presionar.';
+  var NOTA_VERSION='Version 3.11.59UI: menus con ancho normal y coherente en macOS y PC; en Ajustes no se ve el valor de adentro ni sombra al presionar.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
     idioma:'es', hora:'24', letra:'sistema', tamano:'normal', altoContraste:false, brillo:100, mantenerPantalla:false,
@@ -18598,6 +18598,15 @@ body:not(.dark):not(.alto-contraste) #m-ajustes .ajustes-perfil-item.abierto>.aj
 /* La funcion de adentro no se ve en la fila de afuera:
    ningun valor interno (Sistema, %, idioma) en Ajustes. */
 #m-ajustes .ajustes-nav-valor{display:none!important}
+/* menus-mismo-ancho: todos los menus el mismo ancho normal y
+   coherente. En macOS y PC 430, como un menu de verdad;
+   en movil pantalla menos 20. */
+.modal:not(#m-confirm) .mbox{
+  width:calc(100vw - 20px)!important;
+  max-width:680px!important}
+@media(min-width:761px){
+ .modal:not(#m-confirm) .mbox{
+  width:430px!important;max-width:430px!important}}
 </style>
 </body>
 </html>

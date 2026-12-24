@@ -18,6 +18,6 @@ for(const [nombre,html] of [['publica',publica],['cliente',cliente]]){
 assert.ok(servidor.includes("ruta === '/03-Compartido/og-vigia.png'"),'servidor sirve la imagen');
 assert.ok(publica.includes('vigia-59-perfil-sin-fondo'),'sin fondo en Perfil sigue');
 assert.strictEqual((publica.match(/class="dock-control"/g)||[]).length,2,'Dock sigue con dos');
-assert.ok(sw.includes('v111'),'cache nueva v109');
+assert.ok(sw.includes('v113'),'cache nueva v109');
 assert.ok(publica.includes('3.11.59UI'),'version 59');
 console.log('prueba-59-icono-link: OK');

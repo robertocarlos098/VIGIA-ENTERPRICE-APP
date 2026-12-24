@@ -23,5 +23,5 @@ assert.ok(privada.includes('btn-buscar-actualizacion-admin'),'admin buscar actua
 assert.ok(privada.includes('SF Pro Text'),'admin letra sistema');
 assert.ok(!cliente.includes('>Claro</button>'),'cliente sin botones de tema');
 assert.ok(cliente.includes('SF Pro Text'),'cliente letra sistema');
-assert.ok(leer('02-Frontend/03-Compartido/service-worker.js').includes('v111'),'cache nueva');
+assert.ok(leer('02-Frontend/03-Compartido/service-worker.js').includes('v113'),'cache nueva');
 console.log('prueba-563-tema-fuente: OK');

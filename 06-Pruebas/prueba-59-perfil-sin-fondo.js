@@ -18,6 +18,6 @@ assert.ok(!bloque.includes('--menu-hover')&&!bloque.includes('--menu-activo'),'s
 assert.ok(!bloque.includes('#3a3a41'),'sin gris claro de toque');
 assert.ok(bloque.includes('-webkit-tap-highlight-color:transparent'),'sin destello al tocar');
 assert.strictEqual((publica.match(/class="dock-control"/g)||[]).length,2,'Dock sigue con dos');
-assert.ok(sw.includes('v111'),'cache nueva v108');
+assert.ok(sw.includes('v113'),'cache nueva v108');
 assert.ok(publica.includes('3.11.59UI'),'version 59');
 console.log('prueba-59-perfil-sin-fondo: OK');
