@@ -6,8 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>VIGIA - Obras y Bitácora</title>
-<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=4.12.71UI">
-<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=4.12.71UI">
+<link rel="icon" type="image/png" sizes="192x192" href="../03-Compartido/icon-192.png?v=4.12.72UI">
+<link rel="apple-touch-icon" sizes="192x192" href="../03-Compartido/icon-192.png?v=4.12.72UI">
 <meta name="theme-color" content="#b91c1c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,14 +22,14 @@
 <meta property="og:title" content="VIGIA - Obras y Bitácora">
 <meta property="og:description" content="Control y supervisión de obras: bitácora, fotos, GPS y avance para tus clientes.">
 <meta property="og:url" content="https://vigia-sio1.onrender.com/instalar">
-<meta property="og:image" content="https://vigia-sio1.onrender.com/03-Compartido/og-vigia.png?v=4.12.71UI">
+<meta property="og:image" content="https://vigia-sio1.onrender.com/03-Compartido/og-vigia.png?v=4.12.72UI">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Icono de VIGIA">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="VIGIA - Obras y Bitácora">
 <meta name="twitter:description" content="Control y supervisión de obras: bitácora, fotos, GPS y avance para tus clientes.">
-<meta name="twitter:image" content="https://vigia-sio1.onrender.com/03-Compartido/og-vigia.png?v=4.12.71UI">
+<meta name="twitter:image" content="https://vigia-sio1.onrender.com/03-Compartido/og-vigia.png?v=4.12.72UI">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html{scrollbar-gutter:stable;min-height:100%}
@@ -1299,7 +1299,7 @@ if(meta)meta.setAttribute('content',oscuro?'#000000':'#f2f2f7');}catch(e){}})();
     </section>
 
     <section class="set-sec"><h4>Apariencia</h4>
-      <!-- 4.12.71UI: sin selector de tema; siempre el del dispositivo -->
+      <!-- 4.12.72UI: sin selector de tema; siempre el del dispositivo -->
       <div class="set-row" style="align-items:flex-start"><div><b>Fondo ejecutivo</b><small>Wallpaper de la aplicación</small></div></div>
       <div class="fondos-grid" role="radiogroup" aria-label="Fondo ejecutivo">
         <label class="fondo-opcion"><input type="radio" name="fondo" value="ninguno"><span class="fondo-muestra muestra-ninguno"></span><span>Actual</span></label>
@@ -7899,8 +7899,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return usuarioPrefs ? CLAVE_AJUSTES+':'+encodeURIComponent(usuarioPrefs) : null;
   }
   /* Version de la app: se sube aqui, en un solo sitio, en cada entrega. */
-  var VERSION_APP='4.12.71UI';
-  var NOTA_VERSION='Version 4.12.71UI: la sesion ya no se cierra de golpe, iconos de Ajustes visibles en espanol e ingles, tema segun el dispositivo desde el arranque y actualizacion sin recargar encima del login.';
+  var VERSION_APP='4.12.72UI';
+  var NOTA_VERSION='Version 4.12.72UI: la sesion ya no se cierra de golpe, iconos de Ajustes visibles en espanol e ingles, tema segun el dispositivo desde el arranque y actualizacion sin recargar encima del login.';
   var DEFECTO={
     fecha:'dominicano', moneda:'RD$', unidadArea:'m2', unidadLongitud:'m',
     idioma:'es', hora:'24', letra:'sistema', tamano:'normal', altoContraste:false, brillo:100, mantenerPantalla:false,
@@ -8930,7 +8930,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
   function cabecerasEstado(version){
     var h={'X-Vigia-Version':String(version),
-      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'4.12.71UI')};
+      'X-Vigia-App':(typeof VERSION_APP!=='undefined'?VERSION_APP:'4.12.72UI')};
     try{
       var base=(sessionStorage.getItem('vigia-base-usuario')===usuarioActivo())
         ? sessionStorage.getItem('vigia-base-version') : null;
@@ -10678,7 +10678,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   'use strict';
   if(!('serviceWorker' in navigator)) return;
   if(location.protocol!=='http:' && location.protocol!=='https:') return;
-  /* 4.12.71UI: la vieja no sube al lanzar la nueva. Al abrir se
+  /* 4.12.72UI: la vieja no sube al lanzar la nueva. Al abrir se
      comprueba si hay service worker nuevo; si lo hay, entra solo
      y la app se recarga UNA vez, solo en los primeros segundos.
      Si la actualizacion llega con la app ya en uso, no se recarga
@@ -13300,6 +13300,7 @@ body.dark #m-obra .sec h4,body.dark #m-entrada .sec h4{color:#7d8aa3}
 .vencimientos-bitacora input{font-size:12.5px;min-height:34px}
 body.dark .usuario-sub{border-color:#22314d}
 body.dark .usuario-sub-btn{background:transparent;color:#f1f5f9}
+body:not(.alto-contraste) .vigia-ribbon .vigia-cab-fila1>.btn svg{color:#14181f!important}
 body.dark .vencimientos-bitacora{background:#151f33;box-shadow:none}
 body.dark .vencimientos-btn{color:#f1f5f9}
 /* Tacto y scroll sin frizarse dentro de los menus. */
@@ -13816,6 +13817,7 @@ body.dark .vencimientos-btn{color:#f1f5f9}
   width:22px;height:22px;flex:0 0 22px;background:transparent;
   box-shadow:none;color:#64748b;border-radius:0}
 body.dark .bitacora-ajustes-discretos .modulo-icono,
+body:not(.alto-contraste) .vigia-ribbon .vigia-cab-fila1>.btn svg{color:#14181f!important}
 body.dark .vencimientos-bitacora .modulo-icono{color:#94a3b8}
 .ico-funcion{width:16px;height:16px;flex:0 0 16px;display:inline-flex;
   align-items:center;justify-content:center;vertical-align:-3px}
@@ -15443,7 +15445,7 @@ body:not(.dark):not(.alto-contraste) .vi-estado.error{
 body.dark:not(.alto-contraste) .vi-estado.error{
   background:#2b1a1a!important;color:#fca5a5!important;border-color:#7f1d1d!important}
 
-/* 4.12.71UI: menu Agregar como Ajustes. Lista agrupada en tarjeta,
+/* 4.12.72UI: menu Agregar como Ajustes. Lista agrupada en tarjeta,
    separadores, icono a la izquierda y flecha; nada liso. */
 #m-acc .acc-list{display:flex;flex-direction:column;gap:0;margin-top:6px;
   background:#ffffff;border:1px solid #e0e0e0;border-radius:16px;overflow:hidden}
@@ -15467,7 +15469,7 @@ body.dark #m-acc .acc .ico-funcion{background:#333338;color:#e5e5e5}
 </style>
 
 <style id="vigia-menus-perfil-s">
-/* 4.12.71UI: todos los menus con el formato de Perfil.
+/* 4.12.72UI: todos los menus con el formato de Perfil.
    Hoja, titulo de grupo, tarjeta agrupada, fila con icono simple,
    valor a la derecha, flecha y separador inset. Solo estilo. */
 body:not(.alto-contraste){
@@ -15650,7 +15652,7 @@ body.fondo-ejecutivo:not(.alto-contraste) .head .sub{color:#cbd5e1!important}
 @media print{body.fondo-ejecutivo{background:#ffffff!important;color:#111827!important}}
 </style>
 <style id="vigia-31580v-movil">
-/* 4.12.71UI: solo la capa de entrada en movil. El login tapa la
+/* 4.12.72UI: solo la capa de entrada en movil. El login tapa la
    pantalla completa (antes height:100svh dejaba ver el mapa abajo
    en iPhone) y el anuncio no se pinta grande en el tablero. */
 #vigia-login{position:fixed;inset:0;height:auto;min-height:100dvh;z-index:10000}
@@ -15658,7 +15660,7 @@ body.vigia-login-abierto{overflow:hidden}
 </style>
 
 <style id="vigia-tema-y">
-/* 4.12.71UI: botones Claro/Oscuro y tema coherente en toda la app. */
+/* 4.12.72UI: botones Claro/Oscuro y tema coherente en toda la app. */
 .vigia-anuncio-cerrar{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--vigia-borde,#e2e8f0);
   background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer}
 body:not(.dark):not(.alto-contraste){color-scheme:light}
@@ -15679,7 +15681,7 @@ select option{color:#171717;background:#ffffff}
 </style>
 
 <style id="vigia-z-clima-menus">
-/* 4.12.71UI: clima legible en oscuro (antes todo claro con numeros
+/* 4.12.72UI: clima legible en oscuro (antes todo claro con numeros
    y letras invisibles), botones alineados y menus sin desbordes. */
 body.dark .vi-panel{background:#1e1e20!important;color:#f5f5f5!important;border-color:#3a3a3e!important}
 body.dark .vi-caja,body.dark .vi-objetivo,body.dark .vi-metrica,body.dark .vi-hora,
@@ -15729,7 +15731,7 @@ body:not(.dark) .vi-panel{background:#ffffff!important;color:#171717!important}
 </script>
 
 <style id="vigia-movil-31159ui">
-/* 4.12.71UI movil: todo cabe en celular sin desbordes ni zoom forzado. */
+/* 4.12.72UI movil: todo cabe en celular sin desbordes ni zoom forzado. */
 @media(max-width:640px){
   html,body{overflow-x:hidden}
   .wrap{padding:12px 12px 84px!important}
@@ -15861,7 +15863,7 @@ body.dark:not(.alto-contraste) .vi-caja{background:#1e293b;border-color:#334155;
 </style>
 
 <style id="vigia-311510ui-publica">
-/* 4.12.71UI publica: tarjetas PC/macOS compactas y bien repartidas,
+/* 4.12.72UI publica: tarjetas PC/macOS compactas y bien repartidas,
    cabecera alineada con su marco, campana pequena y sin Guia en el menu.
    La guia sale sola una vez al cliente nuevo. Nada mas se toca. */
 html{-webkit-tap-highlight-color:transparent}
@@ -15941,7 +15943,7 @@ button,a{-webkit-tap-highlight-color:transparent}
  window.addEventListener('error',function(ev){
   guardarError('js',ev.message||'error');
   var msg=String(ev.message||'');
-  /* 4.12.71UI: no alarmar por errores benignos del navegador ni
+  /* 4.12.72UI: no alarmar por errores benignos del navegador ni
      de scripts externos (acceso con Google); solo errores propios. */
   if(!msg||/ResizeObserver loop|Script error\.?$/i.test(msg)) return;
   if(ev.filename&&location.origin&&ev.filename.indexOf(location.origin)!==0) return;
@@ -15985,7 +15987,7 @@ img[class*="logo"]{object-fit:contain!important}
 </style>
 
 <style id="vigia-311512ui-coherencia2">
-/* 4.12.71UI app: letras, botones e iconos revisados, incluido
+/* 4.12.72UI app: letras, botones e iconos revisados, incluido
    Pagos. Colores con letras claras, nada gigante ni corrido. */
 main,section,article,.caja,.tarjeta,.panel,.modal-caja{min-width:0;max-width:100%}
 .caja h3,.tarjeta h3,.panel h3{font-size:15.5px!important;line-height:1.35}
@@ -16006,7 +16008,7 @@ table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:to
 </style>
 
 <style id="vigia-515-iconos-scroll-bitacora">
-/* 4.12.71UI: iconos reales, mismo logo, scroll libre, bitacora visible. */
+/* 4.12.72UI: iconos reales, mismo logo, scroll libre, bitacora visible. */
 .modulo-icono{background:#f1f5f9!important;color:#334155!important;box-shadow:none!important;
  width:34px!important;height:34px!important;flex:0 0 34px!important;border:1px solid #e2e8f0}
 .modulo-icono svg{width:18px;height:18px;display:block}
@@ -16050,7 +16052,7 @@ body:not(.modal-open):not(.vigia-login-abierto){overflow-y:auto!important;height
 </script>
 
 <style id="vigia-516-perfil-iconos-letras">
-/* 4.12.71UI solo area del ingeniero: iconos en Perfil, letras
+/* 4.12.72UI solo area del ingeniero: iconos en Perfil, letras
    oscuras y legibles en todos sus menus, botones coherentes y
    texto dentro de su tablero. Las demas areas no se tocan. */
 body:not(.dark):not(.alto-contraste){
@@ -16142,7 +16144,7 @@ body.dark:not(.alto-contraste){
 </style>
 
 <style id="vigia-311522ui-pago">
-/* 4.12.71UI: SOLO tarjeta Pago seguro. Tema claro: tarjeta clara con
+/* 4.12.72UI: SOLO tarjeta Pago seguro. Tema claro: tarjeta clara con
    letras oscuras. Tema oscuro: tarjeta oscura con letras claras.
    Sin tocar logica ni demas funciones. */
 body:not(.dark) #pp-checkout{background:linear-gradient(160deg,#ffffff 0%,#f4f8fd 58%,#eaf1fa 100%)!important;
@@ -16203,7 +16205,7 @@ select.sel{max-width:100%}
 </style>
 
 <style id="vigia-311526ui-movil">
-/* 4.12.71UI: experiencia movil. Sin zoom al tocar campos, sin
+/* 4.12.72UI: experiencia movil. Sin zoom al tocar campos, sin
    desborde horizontal, avisos dentro de la pantalla y zona segura. */
 
 @media(max-width:760px){
@@ -16233,7 +16235,7 @@ select.sel{max-width:100%}
 </style>
 
 <style id="vigia-311530ui-ribbon">
-/* 4.12.71UI: RIBBON NUEVO. Sustituye el viejo (cabecera suelta +
+/* 4.12.72UI: RIBBON NUEVO. Sustituye el viejo (cabecera suelta +
    tarjetas redondeadas) por el diseno dado: panel negro flotante con
    lineas rojas, logo VIGIA, sincronizacion, campana, Ajustes y las
    4 tarjetas en fila con esquinas recortadas. Solo presentacion:
@@ -16517,7 +16519,7 @@ body.fondo-ejecutivo[data-fondo="ecosistema"] .mbox{
 </script>
 
 <style id="vigia-311530ui-ribbon-tema">
-/* 4.12.71UI: el ribbon combina con la app. En tema claro es claro
+/* 4.12.72UI: el ribbon combina con la app. En tema claro es claro
    (blanco, letras oscuras, lineas rojas suaves) y en tema oscuro
    sigue oscuro. Solo dentro del ribbon, sin tocar funciones. */
 .vigia-ribbon.vigia-ribbon .head [data-act="ajustes"] img{width:18px!important;
@@ -16565,7 +16567,7 @@ body:not(.dark) .vigia-ribbon.vigia-ribbon .head [data-act="ajustes"]{
 </style>
 
 <style id="vigia-311550ui-cabecera">
-/* 4.12.71UI: cabecera segun diseno dado. Tablet/Mac: ribbon sencillo
+/* 4.12.72UI: cabecera segun diseno dado. Tablet/Mac: ribbon sencillo
    blanco/oscuro con linea roja y 4 tarjetas. Movil: SIN ribbon,
    cabecera limpia de app y barra Sincronizando | Ajustes.
    Solo presentacion de esta parte; botones y funciones iguales. */
@@ -16670,12 +16672,12 @@ body.dark .vigia-ribbon.vigia-ribbon .resumen-barra{background:#262d3a!important
  .vigia-ribbon .ribbon-logo{width:54px!important;height:54px!important;flex:0 0 54px!important}
  .vigia-ribbon .ribbon-marca-texto b{font-size:26px!important;letter-spacing:.1em!important}
  .vigia-ribbon .ribbon-marca-texto small{font-size:9px!important;letter-spacing:.22em!important}
- .vigia-ribbon.vigia-ribbon .sync-pill{order:2;margin-left:auto!important;
+ body:not(.alto-contraste) .vigia-ribbon.vigia-ribbon .sync-pill.sync-pill{order:2;margin-left:auto!important;
   flex:none!important;font-size:15px!important;font-weight:600!important;
   padding:6px 18px 6px 2px!important;justify-content:flex-start!important}
- body:not(.dark) .vigia-ribbon.vigia-ribbon .sync-pill{
+ body:not(.dark) body:not(.alto-contraste) .vigia-ribbon.vigia-ribbon .sync-pill.sync-pill{
   border-right:1px solid #e3e8f0!important}
- body.dark .vigia-ribbon.vigia-ribbon .sync-pill{
+ body.dark body:not(.alto-contraste) .vigia-ribbon.vigia-ribbon .sync-pill.sync-pill{
   border-right:1px solid #2a3242!important}
  .vigia-ribbon.vigia-ribbon #vigia-campana{order:3;width:44px!important;
   min-width:44px!important;height:44px!important;flex:0 0 44px!important}
@@ -16707,7 +16709,7 @@ body.dark .vigia-ribbon.vigia-ribbon .resumen-barra{background:#262d3a!important
  .vigia-ribbon.vigia-ribbon .marca{padding-right:14px!important}
  .vigia-ribbon .ribbon-logo{width:48px!important;height:48px!important;flex-basis:48px!important}
  .vigia-ribbon .ribbon-marca-texto b{font-size:22px!important}
- .vigia-ribbon.vigia-ribbon .sync-pill{font-size:13.5px!important;padding-right:12px!important}
+ body:not(.alto-contraste) .vigia-ribbon.vigia-ribbon .sync-pill.sync-pill{font-size:13.5px!important;padding-right:12px!important}
  .vigia-ribbon.vigia-ribbon .head [data-act="ajustes"]{font-size:15px!important}
 }
 @media(min-width:761px) and (max-width:900px){
@@ -16745,7 +16747,7 @@ body.dark .vigia-ribbon.vigia-ribbon .resumen-barra{background:#262d3a!important
   border:1px solid #e3e8f0!important;box-shadow:0 6px 18px rgba(15,23,42,.06)!important}
  body.dark .vigia-ribbon .vigia-cab-fila2{background:#161a21!important;
   border:1px solid #262d3a!important;box-shadow:none!important}
- .vigia-ribbon.vigia-ribbon .sync-pill{order:initial;flex:1 1 auto!important;
+ body:not(.alto-contraste) .vigia-ribbon.vigia-ribbon .sync-pill.sync-pill{order:initial;flex:1 1 auto!important;
   margin-left:0!important;padding:0 14px!important;font-size:14.5px!important;
   font-weight:600!important;justify-content:flex-start!important;text-align:left!important}
  .vigia-ribbon.vigia-ribbon .head [data-act="ajustes"]{order:initial;flex:0 0 auto!important;
@@ -16780,7 +16782,7 @@ body.dark .vigia-ribbon.vigia-ribbon .resumen-barra{background:#262d3a!important
  .vigia-ribbon.vigia-ribbon #vigia-campana{width:38px!important;min-width:38px!important;
   height:38px!important;flex-basis:38px!important}
  .vigia-ribbon .vigia-avatar-btn{width:38px;height:38px;flex-basis:38px}
- .vigia-ribbon.vigia-ribbon .sync-pill{font-size:13px!important;padding:0 11px!important}
+ body:not(.alto-contraste) .vigia-ribbon.vigia-ribbon .sync-pill.sync-pill{font-size:13px!important;padding:0 11px!important}
  .vigia-ribbon.vigia-ribbon .head [data-act="ajustes"]{font-size:14px!important;
   padding:0 11px!important}
  .vigia-ribbon.vigia-ribbon .resumen-card{min-height:128px!important;padding:13px!important}
@@ -16864,7 +16866,7 @@ body.dark .vigia-ribbon.vigia-ribbon .resumen-barra{background:#262d3a!important
 </script>
 
 <style id="vigia-cabecera-fina-533">
-/* 4.12.71UI: afinado de la cabecera nueva. Nada de funciones:
+/* 4.12.72UI: afinado de la cabecera nueva. Nada de funciones:
    texto de sincronizacion sin cortarse, avatar legible, toque
    suave, tarjetas moviles con aire y tablet sin desborde. */
 .vigia-ribbon .sync-pill{min-width:0!important}
@@ -16893,7 +16895,7 @@ body.dark .vigia-ribbon #vigia-campana .campana-num{
 .vigia-ribbon .head [data-act="ajustes"]:focus-visible{
  outline:2px solid #1677ff!important;outline-offset:2px}
 @media(min-width:761px){
- .vigia-ribbon.vigia-ribbon .sync-pill{flex:0 1 auto!important}
+ body:not(.alto-contraste) .vigia-ribbon.vigia-ribbon .sync-pill.sync-pill{flex:0 1 auto!important}
  .vigia-ribbon.vigia-ribbon #vigia-campana,
  .vigia-ribbon .vigia-avatar-btn,
  .vigia-ribbon.vigia-ribbon .head [data-act="ajustes"]{flex:none!important}
@@ -16922,7 +16924,7 @@ body.dark .vigia-ribbon #vigia-campana .campana-num{
 </style>
 
 <style id="vigia-ribbon-tablet-mac-534">
-/* 4.12.71UI: ribbon tablet/Mac fino. Solo presentacion. */
+/* 4.12.72UI: ribbon tablet/Mac fino. Solo presentacion. */
 @media(min-width:761px){
  .vigia-ribbon.vigia-ribbon .resumen-grid{align-items:stretch!important}
  .vigia-ribbon.vigia-ribbon .resumen-card{height:100%!important;
@@ -16952,7 +16954,7 @@ body.dark .vigia-ribbon #vigia-campana .campana-num{
 </style>
 
 <style id="vigia-scroll-quieto-535">
-/* 4.12.71UI: ribbon quieto y scroll libre. Cero animacion en la
+/* 4.12.72UI: ribbon quieto y scroll libre. Cero animacion en la
    cabecera, letras estables, el dedo manda en el scroll. */
 .vigia-ribbon,.vigia-ribbon *, .vigia-ribbon *::before,.vigia-ribbon *::after{
  animation:none!important;transition:none!important}
@@ -16990,7 +16992,7 @@ html,body{overscroll-behavior-y:auto!important}
 </script>
 
 <style id="vigia-ajustes-icono-536">
-/* 4.12.71UI: icono de Ajustes visible. Estaba oculto en la cabecera.
+/* 4.12.72UI: icono de Ajustes visible. Estaba oculto en la cabecera.
    Claro: engranaje oscuro y grande. Oscuro: engranaje claro. */
 .vigia-ribbon .head [data-act="ajustes"] img{
  display:block!important;width:21px!important;height:21px!important;
@@ -17012,7 +17014,7 @@ body.dark .vigia-ribbon .head [data-act="ajustes"]{
 </style>
 
 <style id="vigia-logo-escudo-537">
-/* 4.12.71UI: logo oficial de VIGIA (escudo) en la app.
+/* 4.12.72UI: logo oficial de VIGIA (escudo) en la app.
    Sin caja blanca detras, se ve el escudo limpio en claro y oscuro. */
 .vigia-ribbon .ribbon-logo{background:transparent!important;box-shadow:none!important}
 .ribbon-logo.ribbon-logo img{background:transparent!important;object-fit:contain!important}
@@ -17022,7 +17024,7 @@ body.dark .vigia-ribbon .head [data-act="ajustes"]{
 </style>
 
 <style id="vigia-foto-movil-539">
-/* 4.12.71UI: correcciones vistas en foto iPhone/Android.
+/* 4.12.72UI: correcciones vistas en foto iPhone/Android.
    Campana completa, Conformidades dentro, sincronizacion legible. */
 @media(max-width:760px){
  .vigia-ribbon.vigia-ribbon{border-color:transparent!important}
@@ -17042,7 +17044,7 @@ body.dark .vigia-ribbon .head [data-act="ajustes"]{
 </style>
 
 <style id="vigia-foto-movil-540">
-/* 4.12.71UI: foto movil fina. Sin marco, titulo completo. */
+/* 4.12.72UI: foto movil fina. Sin marco, titulo completo. */
 @media(max-width:760px){
  .vigia-ribbon.vigia-ribbon{border:none!important;outline:none!important}
  .vigia-ribbon .resumen-icono{width:42px!important;height:42px!important;flex:0 0 42px!important}
@@ -17056,7 +17058,7 @@ body.dark .vigia-ribbon .head [data-act="ajustes"]{
 </style>
 
 <style id="vigia-foto-movil-541">
-/* 4.12.71UI: sin marco rosado y titulos dentro de su tarjeta. */
+/* 4.12.72UI: sin marco rosado y titulos dentro de su tarjeta. */
 @media(max-width:760px){
  body .vigia-ribbon.vigia-ribbon.vigia-ribbon{
   border:1px solid transparent!important;outline:none!important}
@@ -17071,7 +17073,7 @@ body.dark .vigia-ribbon .head [data-act="ajustes"]{
 </style>
 
 <style id="vigia-foto-movil-542">
-/* 4.12.71UI: Conformidades completa dentro de su tarjeta. */
+/* 4.12.72UI: Conformidades completa dentro de su tarjeta. */
 @media(max-width:760px){
  .vigia-ribbon.vigia-ribbon .resumen-titulo{font-size:12.5px!important}
  .vigia-ribbon.vigia-ribbon .resumen-icono{
@@ -17081,7 +17083,7 @@ body.dark .vigia-ribbon .head [data-act="ajustes"]{
 </style>
 
 <style id="vigia-foto-movil-543">
-/* 4.12.71UI: textos completos en iPhone y Android. */
+/* 4.12.72UI: textos completos en iPhone y Android. */
 @media(max-width:760px){
  .vigia-ribbon.vigia-ribbon .resumen-titulo{font-size:11.5px!important}
  .vigia-ribbon.vigia-ribbon .resumen-icono{
@@ -17093,7 +17095,7 @@ body.dark .vigia-ribbon .head [data-act="ajustes"]{
 </style>
 
 <style id="vigia-menus-oscuro-545">
-/* 4.12.71UI: SOLO menus en tema oscuro, menos opacos.
+/* 4.12.72UI: SOLO menus en tema oscuro, menos opacos.
    Agregar, Perfil/Ajustes y menu principal. Nada mas se toca. */
 body.dark:not(.alto-contraste) #m-acc .mbox,
 body.dark:not(.alto-contraste) #m-ajustes .mbox{
@@ -17163,7 +17165,7 @@ body.dark:not(.alto-contraste) .menu-lista button{color:#ffffff!important}
 </style>
 
 <style id="vigia-bitacora-cron-negro-546">
-/* 4.12.71UI: bitacora y cronograma con el mismo negro del ribbon
+/* 4.12.72UI: bitacora y cronograma con el mismo negro del ribbon
    en tema oscuro (#0a0b0e), letras y numeros claros, iconos marcados.
    Solo estas dos areas. */
 body.dark:not(.alto-contraste) #bitacora-panel,
@@ -17242,7 +17244,7 @@ body.dark:not(.alto-contraste) #ses-cron .cron-gantt text{
 </style>
 
 <style id="vigia-ajuste-integrado-547">
-/* 4.12.71UI: solo movil. Un solo Ajustes integrado arriba, junto a
+/* 4.12.72UI: solo movil. Un solo Ajustes integrado arriba, junto a
    VIGIA; sin foto de usuario y sin el Ajustes de abajo. La campana
    queda en su misma esquina. Al tocarlo, setting desplegado movil. */
 @media(max-width:760px){
@@ -17338,7 +17340,7 @@ body.dark:not(.alto-contraste) #ses-cron .cron-gantt text{
 </script>
 
 <style id="vigia-ribbon-movil-compacto-548">
-/* 4.12.71UI: SOLO movil (max 760). PC/Mac y admin intactos.
+/* 4.12.72UI: SOLO movil (max 760). PC/Mac y admin intactos.
    Ajustes integrado y campana caben en la fila del logo VIGIA. */
 @media(max-width:760px){
  .vigia-ribbon .vigia-cab-fila1{gap:6px!important}
@@ -17376,7 +17378,7 @@ body.dark:not(.alto-contraste) #ses-cron .cron-gantt text{
 </style>
 
 <script id="vigia-cliente-por-obra-549">
-/* 4.12.71UI: cada obra lleva su cliente (nombre corto). El link de
+/* 4.12.72UI: cada obra lleva su cliente (nombre corto). El link de
    ese cliente sale como /cliente/juan--CODIGO y solo abre sus obras.
    El link automatico solo muestra obras sin cliente asignado. */
 (function(){
@@ -17547,7 +17549,7 @@ body.dark:not(.alto-contraste) #ses-cron .cron-gantt text{
 })();
 </script>
 <style id="vigia-550-movil">
-/* 4.12.71UI movil: un solo boton de usuario, las tres rayas.
+/* 4.12.72UI movil: un solo boton de usuario, las tres rayas.
    Fuera el boton de la foto y fuera el boton que dice Ajustes;
    las tres rayas abren Ajustes. En PC y tablet quedan como estan. */
 @media(max-width:760px){
@@ -17557,7 +17559,7 @@ body.dark:not(.alto-contraste) #ses-cron .cron-gantt text{
 }
 </style>
 <style id="vigia-552-area-mapa">
-/* 4.12.71UI: el area del mapa lleva el MISMO negro de la Bitacora
+/* 4.12.72UI: el area del mapa lleva el MISMO negro de la Bitacora
    (#0a0b0e, borde #232833). El mapa en si NO va en negro: se ve
    calles/satelite/relieve como este elegido en Ajustes. */
 body.dark:not(.alto-contraste) #gps-sec{
@@ -17572,7 +17574,7 @@ body.dark:not(.alto-contraste) #gps-sec .sel{
  background:#12151c!important;border-color:#232833!important;color:#ffffff!important}
 </style>
 <style id="vigia-551-temas-iconos">
-/* 4.12.71UI: misma apariencia de iconos en tema claro y negro,
+/* 4.12.72UI: misma apariencia de iconos en tema claro y negro,
    movil Android, Apple, tablet y PC. No se toca el diseno: el chip
    de color que ya se veia en oscuro ahora tambien en claro, en
    Ajustes, Agregar, menus, Bitacora y secciones de obra. */
@@ -17616,7 +17618,7 @@ body:not(.dark):not(.alto-contraste) #m-ajustes .ajustes-item:nth-child(9) .ajus
 body.dark:not(.alto-contraste) #m-ajustes .ajustes-item:nth-child(9) .ajustes-nav-ico,body.dark:not(.alto-contraste) #m-acc .acc:nth-child(9) .ico-funcion,body.dark:not(.alto-contraste) .menu-lista button:nth-child(9)>svg,body.dark:not(.alto-contraste) .menu-lista button:nth-child(9) .ico-funcion,body.dark:not(.alto-contraste) #m-ajustes .usuario-sub:nth-child(9) .ajustes-nav-ico,body.dark:not(.alto-contraste) .sec:nth-child(9) .sh .ico-funcion{background:rgba(99,102,241,.29)!important;color:#c7d2fe!important}
 </style>
 <style id="vigia-553-obras-vencimientos-tema">
-/* 4.12.71UI: el area de Obras y Tipos de vencimiento con el tema
+/* 4.12.72UI: el area de Obras y Tipos de vencimiento con el tema
    de los demas paneles, en claro y en oscuro, movil y demas areas.
    Solo apariencia: no se toca logica, IP, configuracion ni iconos. */
 .head:has(+#obras){background:#fff;border:1px solid #e5e7eb;border-bottom:0;
@@ -17874,7 +17876,7 @@ window.addEventListener('pagehide',function(){latido('cerrado');});
 })();
 </script>
 <style id="vigia-sesion-movil-558">
-/* 4.12.71UI: SOLO sesion movil (max 760px), como la foto dada.
+/* 4.12.72UI: SOLO sesion movil (max 760px), como la foto dada.
    Fila: tres rayas + logo VIGIA + campana a la derecha.
    Sin boton Ajustes y sin foto de usuario en movil; las tres
    rayas siguen abriendo Ajustes. Sincronizacion a todo el ancho.
@@ -17902,7 +17904,7 @@ window.addEventListener('pagehide',function(){latido('cerrado');});
 }
 </style>
 <script id="vigia-tema-dispositivo-559">
-/* 4.12.71UI: tema por defecto del movil o tablet, en vivo.
+/* 4.12.72UI: tema por defecto del movil o tablet, en vivo.
    Si el equipo cambia a oscuro/claro, la app cambia sola.
    Solo se fija si el usuario elige Claro u Oscuro en Ajustes. */
 (function(){
@@ -17978,7 +17980,7 @@ body.vigia-nativo #vigia-alquiler-paypal{display:none!important}
 </script>
 
 <style id="vigia-menus-tema-562">
-/* 4.12.71UI: tema aplicado tambien a los menus. Solo colores y
+/* 4.12.72UI: tema aplicado tambien a los menus. Solo colores y
    letra de menu: no se quita ni se mueve ningun menu, no se toca
    ninguna funcion y los iconos quedan tal cual. La letra respeta
    la fuente y el tamano elegidos en Ajustes. */
@@ -18206,7 +18208,7 @@ body.dark:not(.alto-contraste) .noti-cerrar{
 </style>
 
 <style id="vigia-563-fuente-menus">
-/* 4.12.71UI: la letra elegida se aplica de verdad en menus y
+/* 4.12.72UI: la letra elegida se aplica de verdad en menus y
    controles. Por defecto la del sistema: SF Pro en Apple,
    Segoe UI en Windows, Roboto en Android. */
 :root{--vigia-fuente-app:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
@@ -18217,7 +18219,7 @@ code,pre,kbd,.mono,.mono-s{font-family:ui-monospace,"SF Mono",SFMono-Regular,Men
 </style>
 
 <style id="vigia-564-ecosistema-captura">
-/* 4.12.71UI: Ecosistema fijo como la captura de referencia:
+/* 4.12.72UI: Ecosistema fijo como la captura de referencia:
    fondo negro, tarjetas #141416, borde #26262b, radio 18,
    linea roja bajo el encabezado, texto claro. */
 body.fondo-ejecutivo[data-fondo="ecosistema"]{
@@ -18241,7 +18243,7 @@ body.fondo-ejecutivo[data-fondo="ecosistema"] .resumen-numero{color:#ffffff!impo
 </style>
 
 <style id="vigia-565-menus-perfil">
-/* 4.12.71UI: TODOS los menus como la captura de Perfil.
+/* 4.12.72UI: TODOS los menus como la captura de Perfil.
    Claro: hoja #f2f2f7, grupo blanco, separador inset.
    Oscuro: hoja #1c1c1e, grupo #2c2c2e, separador #38383a.
    Solo estilo; ninguna funcion se toca. */
@@ -18337,7 +18339,7 @@ body:not(.alto-contraste) .modal textarea{
 </style>
 
 <style id="vigia-566-negro-gris">
-/* 4.12.71UI: tema oscuro como la imagen. Fondo NEGRO detras de
+/* 4.12.72UI: tema oscuro como la imagen. Fondo NEGRO detras de
    todo (mapa, obras, bitacora, cronograma) y GRIS OSCURO encima
    en paneles y tarjetas. No toca el cambio de menus ni la foto
    de sesion ya dados. Solo estilo. */
@@ -18394,7 +18396,7 @@ body.dark:not(.alto-contraste) .leaflet-container{
 </style>
 
 <style id="vigia-567-fondo-inverso">
-/* 4.12.71UI: al inverso y bien puesto.
+/* 4.12.72UI: al inverso y bien puesto.
    NEGRO = fondo de la app, abajo/detras de todo.
    GRIS OSCURO = paneles y tarjetas, encima del negro.
    Sin franja negra ni raya roja entre Bitacora y Cronograma.
@@ -18465,7 +18467,7 @@ body.dark:not(.alto-contraste) #obras{
 </style>
 
 <script id="vigia-568-link-apariencia">
-/* 4.12.71UI: fuera el boton Apariencia (el tema es del dispositivo)
+/* 4.12.72UI: fuera el boton Apariencia (el tema es del dispositivo)
    y guia clara dentro de Link de mi cliente. Solo suma/oculta. */
 (function(){
  'use strict';
@@ -18524,7 +18526,7 @@ body.dark:not(.alto-contraste) #obras{
 .vigia-ribbon button:active{transform:scale(var(--vigia-ampliacion,1.25))}
 </style>
 <script id="vigia-570-dock-controles">
-/* 4.12.71UI: Tamano del Dock y tamano de la aplicacion con
+/* 4.12.72UI: Tamano del Dock y tamano de la aplicacion con
    deslizadores, como macOS. Aplicacion hace zoom real de toda
    la app y se guarda local. Sin control de Ampliacion. */
 (function(){
@@ -18579,7 +18581,7 @@ body.dark:not(.alto-contraste) #obras{
 </script>
 
 <style id="vigia-571-ajustes-dock-css">
-/* 4.12.71UI: menu de Ajustes un poco mas ancho, letra un poco
+/* 4.12.72UI: menu de Ajustes un poco mas ancho, letra un poco
    mas pequena y Dock con solo dos controles sin desbordes. */
 #m-ajustes .mbox{width:min(680px,calc(100vw - 20px));max-width:680px}
 #m-ajustes .mhead h3{font-size:18px}
@@ -18601,7 +18603,7 @@ body.dark:not(.alto-contraste) #obras{
 </style>
 
 <script id="vigia-573-dock-sin-repetido">
-/* 4.12.71UI: en Dock y tamano quedan solo Tamano y Aplicacion,
+/* 4.12.72UI: en Dock y tamano quedan solo Tamano y Aplicacion,
    uno al lado del otro. Ampliacion fuera: si una version vieja
    mezclada la trae, se quita al abrir, igual que un repetido. */
 (function(){
@@ -18623,7 +18625,7 @@ body.dark:not(.alto-contraste) #obras{
 </script>
 
 <style id="vigia-574-dock-botones-css">
-/* 4.12.71UI: Desactivada, Pequena/o y Grande son botones. */
+/* 4.12.72UI: Desactivada, Pequena/o y Grande son botones. */
 .dock-extremo{appearance:none;border:0;background:none;padding:4px 2px;
  font:inherit;font-size:11px;white-space:nowrap;color:inherit;opacity:.8;cursor:pointer}
 .dock-extremo:active{opacity:1;font-weight:700}
@@ -18647,7 +18649,7 @@ body.dark:not(.alto-contraste) #obras{
 </script>
 
 <script id="vigia-575-idioma-directo">
-/* 4.12.71UI: el ingles se activa directo al cambiar el selector. */
+/* 4.12.72UI: el ingles se activa directo al cambiar el selector. */
 (function(){
  'use strict';
  function activar(valor){
@@ -18673,12 +18675,12 @@ body.dark:not(.alto-contraste) #obras{
 </script>
 
 <style id="vigia-576-dock-aplica-css">
-/* 4.12.71UI: el Dock hereda tamano y ampliacion aunque se repinte. */
+/* 4.12.72UI: el Dock hereda tamano y ampliacion aunque se repinte. */
 .vigia-ribbon{zoom:var(--vigia-dock-zoom,1)}
 .vigia-ribbon button:focus-visible{transform:scale(var(--vigia-ampliacion,1.25))}
 </style>
 <style id="vigia-579-temas">
-/* 4.12.71UI: temas actualizados y unidos en toda la app.
+/* 4.12.72UI: temas actualizados y unidos en toda la app.
    Claro como Perfil: fondo y hoja #f2f2f7, grupo blanco,
    separador #e5e5ea, letra #111111.
    Oscuro: fondo negro, hoja #1c1c1e, grupo #2c2c2e,
@@ -18711,7 +18713,7 @@ body:not(.dark):not(.alto-contraste) .dock-control input[type="range"]::-moz-ran
   border:1px solid #d9d9de!important}
 </style>
 <style id="vigia-59-perfil-sin-fondo">
-/* 4.12.71UI: ninguna funcion se pinta con sombra blanca o gris
+/* 4.12.72UI: ninguna funcion se pinta con sombra blanca o gris
    al pasar el mouse, presionar, tocar o quedar seleccionada,
    ni en tema claro ni en oscuro. La fila queda igual que las
    demas, solo se abre su funcion. */
@@ -18804,7 +18806,7 @@ body:not(.dark):not(.alto-contraste) #m-ajustes .ajustes-perfil-item.abierto>.aj
   width:430px!important;max-width:430px!important}}
 </style>
 <style id="vigia-571-scroll-menu-obra">
-/* 4.12.71UI auditoria: dos causas reales, sin tocar interfaz.
+/* 4.12.72UI auditoria: dos causas reales, sin tocar interfaz.
    1) content-visibility:auto en paneles/tarjetas con alto estimado
       falso (160px) colapsaba la altura al hacer scroll y su
       contencion de pintura recortaba el menu de la obra.
@@ -19156,7 +19158,7 @@ body.dark #bitacora-panel .bit-chip.activo{background:#2563eb!important;
 })();
 </script>
 <style id="vigia-470-temas-iconos">
-/* 4.12.71UI: iconos vivos en claro y oscuro; despliegues sin tambaleo.
+/* 4.12.72UI: iconos vivos en claro y oscuro; despliegues sin tambaleo.
    No se quita ni se cambia ninguna funcion. */
 .resumen-card:nth-child(3) .resumen-icono{background:#d97706!important;color:#ffffff!important}
 .resumen-icono svg{color:#ffffff!important;opacity:1!important}
@@ -19177,6 +19179,38 @@ body.dark:not(.alto-contraste) .sh svg{color:#ffffff!important}
 .vencimientos-btn:active,.ajustes-nav-btn:active{transform:none!important}
 .vencimientos-bitacora .modulo-panel{animation:none!important}
 .vencimientos-btn .ajustes-nav-flecha{transition:transform .18s ease}
+
+/* 4.12.72UI: ribbon como la foto y tono unificado. Solo CSS sobre
+   el mismo index.html: no toca logica, botones ni funciones. */
+@media(min-width:761px){
+body.dark .vigia-ribbon.vigia-ribbon{background:transparent!important;
+  border:0!important;box-shadow:none!important;padding:0!important}
+body:not(.alto-contraste) .vigia-ribbon.vigia-ribbon .head.head{
+  background:linear-gradient(90deg,#d90429 0 120px,transparent 120px) left 75px/100% 3px no-repeat,
+  linear-gradient(112deg,#ffffff 0 calc(100% - 34px),#d90429 calc(100% - 34px)) left top/100% 78px no-repeat!important;
+  border:0!important;box-shadow:none!important;border-radius:14px!important}
+.vigia-ribbon .vigia-cab-fila1 .marca{border-right:1px solid #e2e6ec!important}
+body:not(.alto-contraste) .vigia-ribbon.vigia-ribbon .ribbon-marca-texto b{color:#101318!important}
+.vigia-ribbon .ribbon-marca-texto small{color:#5b6472!important}
+.vigia-ribbon .ribbon-logo{width:46px!important;height:54px!important;
+  flex:0 0 46px!important;background:transparent!important;overflow:hidden!important}
+.vigia-ribbon .ribbon-logo img{transform:scale(2.15)!important;
+  transform-origin:50% 16%!important;object-fit:contain!important}
+body:not(.alto-contraste) .vigia-ribbon.vigia-ribbon .sync-pill.sync-pill{background:#f1f2f5!important;
+  color:#14181f!important;border:0!important}
+body:not(.alto-contraste) .vigia-ribbon.vigia-ribbon .vigia-cab-fila1>.btn.btn{background:#f1f2f5!important;
+  color:#14181f!important;border:0!important;border-radius:50%!important}
+body:not(.alto-contraste) .vigia-ribbon.vigia-ribbon .head.head [data-act="ajustes"][data-act="ajustes"]{
+  background:transparent!important;color:#14181f!important;
+  border:0!important;box-shadow:none!important}
+body.dark .vigia-ribbon .resumen-card .resumen-icono{
+  background:transparent!important;color:#ffffff!important;border-radius:0!important}
+}
+body.dark:not(.alto-contraste) .panel .vencimientos-bitacora,
+body.dark:not(.alto-contraste) .panel .vencimientos-btn{
+  background:#1c1f26!important}
+body.dark:not(.alto-contraste) .wrap>.head{background:transparent!important;
+  border:0!important;box-shadow:none!important}
 </style>
 </body>
 </html>
