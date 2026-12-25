@@ -1,6 +1,6 @@
 {
   "name": "nexgile-vigia-comunicacion",
-  "version": "4.12.66UI",
+  "version": "4.12.71UI",
   "private": true,
   "description": "Backend unico que comunica el area publica VIGIA con el area privada Nexgile ConstructIQ",
   "main": "01-Backend/server.js",
