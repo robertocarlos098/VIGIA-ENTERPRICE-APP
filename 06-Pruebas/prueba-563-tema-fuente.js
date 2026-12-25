@@ -7,8 +7,8 @@ const publica=leer('02-Frontend/01-Publica/index.html');
 const privada=leer('02-Frontend/02-Privada/index.html');
 const cliente=leer('02-Frontend/04-Cliente/index.html');
 const servidor=leer('01-Backend/server.js');
-for(const [n,t] of [['publica',publica],['privada',privada],['cliente',cliente],['servidor',servidor]]){
-  assert.ok(t.includes('3.11.59UI'),n+' version 563');
+for(const [n,t,v] of [['publica',publica,'4.12.62UI'],['privada',privada,'3.11.59UI'],['cliente',cliente,'4.12.62UI'],['servidor',servidor,'4.12.62UI']]){
+  assert.ok(t.includes(v),n+' version 563');
   assert.ok(!t.includes('3.11.562UI'),n+' sin version vieja');
 }
 assert.ok(!publica.includes('name="tema"'),'publica sin selector de tema');
@@ -23,5 +23,5 @@ assert.ok(privada.includes('btn-buscar-actualizacion-admin'),'admin buscar actua
 assert.ok(privada.includes('SF Pro Text'),'admin letra sistema');
 assert.ok(!cliente.includes('>Claro</button>'),'cliente sin botones de tema');
 assert.ok(cliente.includes('SF Pro Text'),'cliente letra sistema');
-assert.ok(leer('02-Frontend/03-Compartido/service-worker.js').includes('v113'),'cache nueva');
+assert.ok(leer('02-Frontend/03-Compartido/service-worker.js').includes('v119'),'cache nueva');
 console.log('prueba-563-tema-fuente: OK');

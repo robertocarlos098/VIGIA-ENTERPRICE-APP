@@ -7,8 +7,8 @@ const privada=leer('02-Frontend/02-Privada/index.html');
 const cliente=leer('02-Frontend/04-Cliente/index.html');
 const servidor=leer('01-Backend/server.js');
 const paquete=leer('package.json');
-for(const [n,t] of [['publica',publica],['privada',privada],['cliente',cliente],['servidor',servidor],['paquete',paquete]]){
-  assert.ok(t.includes('3.11.59UI'),n+' version 579');
+for(const [n,t,v] of [['publica',publica,'4.12.62UI'],['privada',privada,'3.11.59UI'],['cliente',cliente,'4.12.62UI'],['servidor',servidor,'4.12.62UI'],['paquete',paquete,'4.12.62UI']]){
+  assert.ok(t.includes(v),n+' version 579');
   assert.ok(!t.includes('3.11.579UI'),n+' sin version vieja');
 }
 function partes(v){return String(v).split('.').map(function(x){
@@ -38,5 +38,5 @@ assert.ok(privada.includes("roboto:'Roboto,"),'fuente Roboto');
 assert.ok(paquete.includes('prueba-563-tema-fuente.js'),'npm test 563');
 assert.ok(paquete.includes('prueba-572-optimizar-ia.js'),'npm test 572');
 assert.ok(paquete.includes('prueba-578-errores-pequenos.js'),'npm test 578');
-assert.ok(leer('02-Frontend/03-Compartido/service-worker.js').includes('v113'),'cache nueva');
+assert.ok(leer('02-Frontend/03-Compartido/service-worker.js').includes('v119'),'cache nueva');
 console.log('prueba-578-errores-pequenos: OK');

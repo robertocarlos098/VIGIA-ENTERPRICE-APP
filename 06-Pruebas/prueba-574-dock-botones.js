@@ -9,5 +9,5 @@ for(const v of ['dock-tamano:80','dock-tamano:120','app-tamano:80','app-tamano:1
   assert.ok(publica.includes('data-dock-valor="'+v+'"'),'boton '+v);
 assert.ok(publica.includes("dispatchEvent(new Event('input'"),'boton mueve y guarda');
 assert.ok(publica.includes('iaEnCurso'),'ia viva sin repetir');
-assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI'),'version 574');
+assert.ok(publica.includes('4.12.62UI')&&privada.includes('3.11.59UI'),'version 574');
 console.log('prueba-574-dock-botones: OK');

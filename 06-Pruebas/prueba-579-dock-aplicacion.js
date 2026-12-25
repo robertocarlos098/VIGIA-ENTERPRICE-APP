@@ -65,7 +65,7 @@ assert.ok(servidor.includes('almacen.getEstado(enlace.usuarioId)'),'link carga s
 assert.ok(servidor.includes("return obras.filter((o) => String(o.id) === String(enlace.obraId));"),'link de una obra solo abre esa obra');
 assert.ok(publica.includes("claveEstado=KEY+':'+encodeURIComponent(usuarioEstado);"),'copia local por usuario');
 assert.ok(publica.includes('state=seed();'),'al cerrar sesion queda vacio');
-assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI')&&cliente.includes('3.11.59UI')&&servidor.includes('3.11.59UI'),'version 579 en todo');
+assert.ok(publica.includes('4.12.62UI')&&privada.includes('3.11.59UI')&&cliente.includes('4.12.62UI')&&servidor.includes('4.12.62UI'),'version 579 en todo');
 /* Temas actualizados en las tres areas, misma paleta */
 assert.ok(publica.includes('id="vigia-579-temas"'),'tema publica 579');
 assert.ok(privada.includes('id="vigia-579-temas-admin"'),'tema admin 579');

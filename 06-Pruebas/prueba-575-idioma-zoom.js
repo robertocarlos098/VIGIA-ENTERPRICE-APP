@@ -13,5 +13,5 @@ assert.ok(cliente.includes('Dame un resumen para el cliente'),'chip resumen clie
 assert.ok(publica.includes('var app=leer'),'dock con variable app definida');
 assert.ok(!publica.includes('data-dock-valor="dock-ampliacion'),'fuera botones Ampliacion');
 assert.ok(publica.includes('data-dock-valor="app-tamano:100"'),'boton Normal');
-assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI')&&cliente.includes('3.11.59UI'),'version 575');
+assert.ok(publica.includes('4.12.62UI')&&privada.includes('3.11.59UI')&&cliente.includes('4.12.62UI'),'version 575');
 console.log('prueba-575-idioma-zoom: OK');

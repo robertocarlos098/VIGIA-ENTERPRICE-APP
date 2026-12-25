@@ -1,0 +1,10 @@
+'use strict';
+const fs=require('fs');const path=require('path');const assert=require('assert');
+const raiz=path.join(__dirname,'..');const leer=r=>fs.readFileSync(path.join(raiz,r),'utf8');
+const publica=leer('02-Frontend/01-Publica/index.html');
+const sw=leer('02-Frontend/03-Compartido/service-worker.js');
+assert.ok(publica.includes('splash-cargando')&&publica.includes('Cargando...'),'logo y Cargando');
+assert.ok(publica.includes('function desbloquear()'),'desbloqueo scroll');
+assert.ok(publica.includes('overflow-x:clip'),'clip no atrapa scroll');
+assert.ok(sw.includes('vigia-red-primero-4.12.66UI-v120'),'cache v120');
+console.log('prueba-arranque: OK');

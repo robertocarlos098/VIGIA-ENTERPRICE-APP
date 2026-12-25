@@ -17,5 +17,5 @@ assert.ok(publica.includes('if(document.hidden) return; inyectar();'),'sin traba
 assert.ok(cliente.includes('Dame un resumen para el cliente'),'chip resumen en cliente');
 assert.ok(publica.includes('id="app-tamano"'),'dock con Aplicacion');
 assert.ok(privada.includes('<h3>Actualizar software</h3>'),'admin actualizar software');
-assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI'),'version 572');
+assert.ok(publica.includes('4.12.62UI')&&privada.includes('3.11.59UI'),'version 572');
 console.log('prueba-572-optimizar-ia: OK');

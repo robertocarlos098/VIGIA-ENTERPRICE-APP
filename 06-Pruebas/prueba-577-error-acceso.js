@@ -6,5 +6,5 @@ const privada=leer('02-Frontend/02-Privada/index.html');
 assert.ok(publica.includes('ResizeObserver loop|Script error'),'filtra errores benignos');
 assert.ok(publica.includes('ev.filename.indexOf(location.origin)!==0'),'ignora scripts externos');
 assert.ok(publica.includes('avisarError(msg)'),'aviso con detalle');
-assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI'),'version 577');
+assert.ok(publica.includes('4.12.62UI')&&privada.includes('3.11.59UI'),'version 577');
 console.log('prueba-577-error-acceso: OK');

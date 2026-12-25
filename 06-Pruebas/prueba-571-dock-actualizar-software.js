@@ -18,5 +18,5 @@ assert.ok(servidor.includes('obligatoria: !!actSoft.obligatoria'),'version pasa 
 assert.ok(servidor.includes('versionMinima: texto(actSoft.versionMinima'),'version pasa minima');
 assert.ok(publica.includes('Actualización obligatoria'),'publica respeta obligatoria');
 assert.ok(publica.includes('avisoActivoAct'),'publica respeta aviso');
-assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI'),'version 571');
+assert.ok(publica.includes('4.12.62UI')&&privada.includes('3.11.59UI'),'version 571');
 console.log('prueba-571-dock-actualizar-software: OK');

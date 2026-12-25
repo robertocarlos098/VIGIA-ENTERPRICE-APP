@@ -3,7 +3,7 @@
    Si Render esta dormido o no hay internet, entra la copia guardada
    UNA vez y la nueva se guarda en silencio para la proxima apertura.
    Nunca se pinta la vieja y despues se reemplaza por la nueva. */
-const CACHE = 'vigia-red-primero-3.11.59UI-v113';
+const CACHE = 'vigia-red-primero-4.12.66UI-v120';
 const ESPERA_RED_MS = 4000;
 
 /* La version nueva del service worker entra sola, sin esperar a que
@@ -67,8 +67,14 @@ self.addEventListener('fetch', (event) => {
   }).catch(() => {});
   event.waitUntil(guardarCopia);
   event.respondWith((async () => {
-    const respaldo = await caches.match(url.pathname) ||
+    let respaldo = await caches.match(url.pathname) ||
       await caches.match(esPrivada ? '/privada' : '/');
+    if (respaldo && !esPrivada) {
+      try {
+        const texto = await respaldo.clone().text();
+        if (!texto.includes('id="vigia-arranque"')) respaldo = null;
+      } catch (error) { respaldo = null; }
+    }
     if (!respaldo) return respuestaRed;
     /* Carrera unica: gana la red si responde a tiempo; si no, la copia.
        Lo que pierda no reemplaza la pantalla despues. */

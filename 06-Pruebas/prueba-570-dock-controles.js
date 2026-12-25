@@ -9,5 +9,5 @@ assert.ok(publica.includes('--vigia-ampliacion'),'ampliacion real en iconos');
 assert.ok(publica.includes('id="app-tamano"'),'control Aplicacion presente');
 assert.ok(publica.includes('vigia-tamano-app'),'tamano de aplicacion guardado');
 assert.ok(!publica.includes('data-tamano="dock"'),'fuera botones -/+');
-assert.ok(publica.includes('3.11.59UI'),'version 570');
+assert.ok(publica.includes('4.12.62UI'),'version 570');
 console.log('prueba-570-dock-controles: OK');

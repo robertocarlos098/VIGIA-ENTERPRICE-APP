@@ -23,5 +23,5 @@ assert.ok(bloque.includes('outline:none!important'),'sin borde blanco');
 assert.ok(i>publica.indexOf('background-color:var(--menu-activo)'),'bloque despues de la regla que pintaba');
 assert.ok(publica.includes('og-vigia.png'),'icono del link sigue');
 assert.strictEqual((publica.match(/class="dock-control"/g)||[]).length,2,'Dock sigue con dos');
-assert.ok(sw.includes('v113'),'cache nueva v110');
+assert.ok(sw.includes('v119'),'cache nueva v119');
 console.log('prueba-59-sin-sombra: OK');

@@ -92,7 +92,7 @@ async function main() {
     assert.strictEqual(r.headers['access-control-allow-origin'], 'http://localhost:5500');
 
     /* Cliente nuevo: entra en su unico mes gratis. */
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10); /* fecha RD */
     r = await pedir(puerto, 'PUT', '/api/estado', estadoVacio,
       { Authorization: 'Bearer token-nuevo', 'X-Vigia-Version': '0' });
     assert.strictEqual(r.status, 200, JSON.stringify(r.json));

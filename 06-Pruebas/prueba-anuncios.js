@@ -41,9 +41,9 @@ async function main() {
     path.join(raiz, '02-Frontend', '03-Compartido', 'service-worker.js'), 'utf8');
 
   const versionApp = (publica.match(/var VERSION_APP='([^']+)';/) || [])[1];
-  assert.ok(/^3\.11\.\d+UI$/.test(versionApp || ''), 'version publica actual: ' + versionApp);
-  assert.ok(privada.includes("var VERSION_ADMIN = '" + versionApp + "';"),
-    'version admin igual a la publica');
+  assert.ok(/^\d+\.\d+\.\d+UI$/.test(versionApp || ''), 'version publica actual: ' + versionApp);
+  assert.ok(privada.includes("var VERSION_ADMIN = '3.11.59UI';"),
+    'admin intacto en su version');
   assert.ok(publica.includes('/api/version?actual='), 'publica revisa version en Render');
   assert.ok(privada.includes('/api/version?actual='), 'admin revisa version en Render');
   assert.ok(publica.includes("5*60*1000"), 'publica revisa actualizaciones con la app abierta');
@@ -54,6 +54,9 @@ async function main() {
   assert.ok(!publica.includes('vigia-instalar-js') && !publica.includes('Instalar VIGIA'), 'sin boton Instalar VIGIA fuera ni dentro');
   assert.ok(publica.includes('#vigia-anuncio{display:none!important}'), 'el anuncio no sale grande en el tablero');
   assert.ok(publica.includes('anuncios.forEach') && publica.includes('x.enlace'), 'los anuncios llegan a la campana con su enlace');
+  assert.ok(publica.includes('claveAnuncio') && publica.includes('vigia-anuncios-vistos') && publica.includes('noti-nuevo'), 'la campana cuenta anuncios reales sin ver y los marca Nuevo');
+  assert.ok(publica.includes('marcarAnunciosVistos') && !publica.includes('vigia-campana-vista'), 'el numero baja al verlos, no por total de avisos');
+  assert.ok(privada.includes('ya llega a la campana de notificaciones'), 'el admin confirma que el anuncio salio a notificaciones');
   assert.ok(publica.includes('#vigia-login{position:fixed;inset:0;height:auto;min-height:100dvh'), 'login a pantalla completa en movil');
   assert.ok(publica.includes('__vigiaMiPosicion') && publica.includes('getCurrentPosition'), 'mi ubicacion pide lectura rapida y te lleva a tu punto');
   assert.ok(publica.includes('map.setView(ll,Math.max(map.getZoom()||16,16),{animate:false})'), 'mi ubicacion sin vuelo animado que friza el movil');
@@ -172,6 +175,45 @@ async function main() {
     assert.strictEqual(r.json.anuncios.length, 1);
     assert.strictEqual(r.json.anuncios[0].titulo, 'Nueva funcion');
     assert.ok(!('activo' in r.json.anuncios[0]), 'no salen datos internos');
+
+    /* En vivo: la app abierta escucha /api/eventos y al publicar el
+       admin le llega el evento anuncios sin recargar. Se crea con el
+       formato exacto que manda el panel admin: {action, args:{...}}. */
+    const eventoEnVivo = new Promise((resolve, reject) => {
+      const req = http.get({ host: '127.0.0.1', port: puerto, path: '/api/eventos' }, (res) => {
+        let datos = '';
+        const limite = setTimeout(() => { req.destroy(); reject(new Error('sin evento anuncios en vivo')); }, 6000);
+        res.on('data', async (c) => {
+          datos += c.toString('utf8');
+          if (datos.includes('event: listo') && !datos.includes('creando')) {
+            datos += 'creando';
+            const creado = await pedir(puerto, 'POST', '/api/admin/acciones', {
+              action: 'records.create',
+              args: { collection: 'nexgile_anuncios', id: 'AN-3',
+                value: { id: 'AN-3', titulo: 'Anuncio en vivo', texto: 'Llega a la campana', activo: true, orden: 0 } }
+            }, admin);
+            assert.strictEqual(creado.status, 201, creado.texto);
+          }
+          if (datos.includes('event: anuncios')) {
+            clearTimeout(limite); req.destroy(); resolve(true);
+          }
+        });
+      });
+      req.on('error', reject);
+    });
+    assert.strictEqual(await eventoEnVivo, true, 'evento anuncios en vivo al publicar');
+
+    r = await pedir(puerto, 'GET', '/api/anuncios');
+    assert.ok(r.json.anuncios.some((a) => a.id === 'AN-3' && a.titulo === 'Anuncio en vivo'),
+      'el anuncio del admin sale en /api/anuncios para la campana');
+
+    r = await pedir(puerto, 'POST', '/api/admin/acciones', {
+      action: 'records.delete',
+      args: { collection: 'nexgile_anuncios', id: 'AN-3' }
+    }, admin);
+    assert.strictEqual(r.status, 200, r.texto);
+    r = await pedir(puerto, 'GET', '/api/anuncios');
+    assert.ok(!r.json.anuncios.some((a) => a.id === 'AN-3'), 'borrado ya no llega a la campana');
 
     r = await pedir(puerto, 'POST', '/api/admin/acciones', {
       action: 'records.replace', collection: 'nexgile_anuncios', id: 'AN-1',

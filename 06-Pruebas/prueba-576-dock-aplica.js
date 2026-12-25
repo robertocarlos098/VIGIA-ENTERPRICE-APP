@@ -10,5 +10,5 @@ assert.ok(publica.includes('.vigia-ribbon{zoom:var(--vigia-dock-zoom,1)}'),'ribb
 assert.ok(publica.includes("addEventListener('vigia-sincronizar-estado',function(){ setTimeout(aplicar,60); })"),'reaplica al sincronizar');
 assert.ok(!publica.includes('data-dock-valor="dock-ampliacion'),'fuera botones Ampliacion');
 assert.ok(publica.includes('data-dock-valor="app-tamano:100"'),'boton Normal');
-assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI'),'version 576');
+assert.ok(publica.includes('4.12.62UI')&&privada.includes('3.11.59UI'),'version 576');
 console.log('prueba-576-dock-aplica: OK');

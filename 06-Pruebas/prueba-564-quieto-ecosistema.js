@@ -9,5 +9,5 @@ assert.ok(!privada.includes("getElementById('tema-admin')"),'admin sin boton tem
 assert.ok(privada.includes('function tarjetaActualizacionAdmin'),'tarjeta actualizacion definida');
 assert.ok(publica.includes("fondo==='ecosistema'?'oscuro'"),'ecosistema siempre oscuro');
 assert.ok(publica.includes('vigia-564-ecosistema-captura'),'ecosistema como captura');
-assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI'),'version 564');
+assert.ok(publica.includes('4.12.62UI')&&privada.includes('3.11.59UI'),'version 564');
 console.log('prueba-564-quieto-ecosistema: OK');

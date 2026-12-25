@@ -1,5 +1,5 @@
 'use strict';
-/* 3.11.59UI: en Dock y tamano quedan solo Tamano y Aplicacion,
+/* 4.12.62UI: en Dock y tamano quedan solo Tamano y Aplicacion,
    uno al lado del otro. Ampliacion fuera, tambien si una version
    vieja mezclada la trae. */
 const fs=require('fs');const path=require('path');const assert=require('assert');const vm=require('vm');
@@ -29,7 +29,7 @@ const contexto={document,console};vm.createContext(contexto);
 vm.runInContext(m[1],contexto);
 assert.ok(!controles[0].quitado&&controles[1].quitado&&!controles[2].quitado,'solo se quita Ampliacion');
 assert.ok(publica.includes('vigia-579-temas'),'temas siguen');
-assert.ok(sw.includes('v113'),'cache nueva v107');
-assert.ok(publica.includes('3.11.59UI')&&privada.includes('3.11.59UI')&&cliente.includes('3.11.59UI')&&servidor.includes('3.11.59UI'),'version 59 en todo');
+assert.ok(sw.includes('v119'),'cache nueva v119');
+assert.ok(publica.includes('4.12.62UI')&&privada.includes('3.11.59UI')&&cliente.includes('4.12.62UI')&&servidor.includes('4.12.62UI'),'version 59 en todo');
 assert.ok(!publica.includes('3.11.579UI'),'sin version vieja');
 console.log('prueba-59-dock-dos: OK');
