@@ -622,7 +622,7 @@ body.dark .gps .glist{background:#0f172a;border-color:#334155}
 .btn:focus-visible,.acc:focus-visible,.inp:focus-visible,.sel:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
 .modal .mbox{animation:vigia-entra .22s ease both}
 @keyframes vigia-entra{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
-#vigia-splash{position:fixed;inset:0;z-index:9999;background:#f8fafc;display:grid;place-items:center;pointer-events:none;animation:vigia-splash-fuera .5s ease 2.4s forwards}
+#vigia-splash{position:fixed;inset:0;z-index:9999;background:#f8fafc;display:grid;place-items:center;pointer-events:auto}
 .splash-cargando{margin-top:10px;font-size:13px;font-weight:600;letter-spacing:.06em;color:#64748b}
 @media (prefers-color-scheme:dark){#vigia-splash{background:#000}.splash-caja b{color:#f87171}.splash-cargando{color:#98989f}}
 #vigia-splash.fuera{opacity:0;visibility:hidden;transition:opacity .45s ease,visibility .45s}
@@ -1132,6 +1132,58 @@ body:not(.dark) .vi-mini-sol{fill:#fbbf24!important;stroke:#d97706!important}
 @media (prefers-reduced-motion:reduce){
   .vi-icono-grande{animation:none}}
 </style>
+<style id="vigia-arranque-unico-css">
+/* ARRANQUE UNICO: una sola pantalla al abrir. El splash opaco tapa
+   todo (app y login) hasta que la sesion resuelve; recien ahi se
+   desvanece una sola vez sobre el login listo o sobre la app ya
+   pintada. Sin temporizadores a ciegas ni dos animaciones peleando. */
+html{background:#f2f2f7}
+@media (prefers-color-scheme:dark){html{background:#000000}}
+body.dark{background-color:#000000}
+html.vigia-arrancando .wrap{visibility:hidden!important}
+#vigia-splash{z-index:10002!important;pointer-events:auto!important;
+  animation:none!important;opacity:1;visibility:visible;
+  transition:opacity .4s ease,visibility .4s}
+#vigia-splash.fuera{opacity:0!important;visibility:hidden!important;
+  pointer-events:none!important}
+#vigia-login{height:100dvh!important;min-height:100dvh!important;
+  opacity:1;transition:opacity .45s ease}
+#vigia-login.oculto{display:flex!important;opacity:0!important;
+  pointer-events:none!important}
+#vigia-login .vl-panel{transition:opacity .45s ease,transform .45s ease}
+#vigia-login.oculto .vl-panel{opacity:0;transform:translateY(8px)}
+body.vigia-login-oculta-app .wrap{visibility:hidden}
+body.vigia-cerrando-sesion .wrap,body.vigia-cerrando-sesion .modal{opacity:0}
+@media (prefers-reduced-motion:reduce){
+  #vigia-splash,#vigia-login,#vigia-login .vl-panel{transition:none}}
+</style>
+<style id="vigia-carga-fluida">
+/* Pantalla de carga de VIGIA: fondo del tema, logo, Cargando y barra.
+   Se desvanece suave y el login sube como en las apps, sin fantasma
+   del logo encima ni entrada brusca. */
+#vigia-splash{background:#f2f2f7!important;color:#111827;
+  transition:opacity .55s ease,visibility .55s!important}
+@media (prefers-color-scheme:dark){
+  #vigia-splash{background:#000000!important;color:#ffffff}}
+#vigia-splash .splash-caja{animation:vigia-carga-entra .6s cubic-bezier(.2,.8,.25,1) both}
+@keyframes vigia-carga-entra{from{opacity:0;transform:translateY(12px) scale(.98)}
+  to{opacity:1;transform:none}}
+#vigia-splash.fuera .splash-caja{transform:translateY(-8px) scale(.99);
+  transition:transform .55s ease}
+.splash-barra{display:block;width:132px;height:4px;margin-top:14px;
+  border-radius:99px;background:rgba(127,127,127,.28);overflow:hidden}
+.splash-barra i{display:block;height:100%;width:42%;border-radius:99px;
+  background:#d93025;animation:vigia-barra-carga 1.15s ease-in-out infinite}
+@keyframes vigia-barra-carga{0%{transform:translateX(-110%)}
+  100%{transform:translateX(320%)}}
+#vigia-login.vigia-entrada .vl-panel{
+  animation:vigia-panel-sube .55s cubic-bezier(.2,.8,.25,1) both}
+@keyframes vigia-panel-sube{from{opacity:0;transform:translateY(16px) scale(.985)}
+  to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  #vigia-splash .splash-caja,#vigia-login.vigia-entrada .vl-panel,
+  .splash-barra i{animation:none}}
+</style>
 </head>
 <body>
 <script>/* Tema segun el dispositivo desde el arranque: oscuro si el
@@ -1143,8 +1195,9 @@ var meta=document.querySelector('meta[name="theme-color"]');
 if(meta)meta.setAttribute('content',oscuro?'#000000':'#f2f2f7');}catch(e){}})();</script>
 <div id="vigia-splash" aria-hidden="true"><div class="splash-caja">
 <span class="vigia-pin grande splash-pin" style="--pin:#d93025"><i></i></span>
-<b>VIGIA</b><small>Control legal de obra</small><span class="splash-cargando">Cargando...</span>
+<b>VIGIA</b><small>Control legal de obra</small><span class="splash-cargando">Cargando</span><span class="splash-barra" aria-hidden="true"><i></i></span>
 </div></div>
+<script>document.documentElement.classList.add('vigia-arrancando');</script>
 <div class="wrap">
   <div id="avisos-sistema" aria-live="polite"></div>
   <div id="avisos-venc" aria-live="polite"></div>
@@ -9399,14 +9452,6 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 (function(){
   'use strict';
   var V=window.VIGIA;
-  /* Splash: se retira solo, nunca bloquea la app. */
-  var splash=document.getElementById('vigia-splash');
-  function quitarSplash(){
-    if(!splash) return;
-    splash.classList.add('fuera');
-    setTimeout(function(){ if(splash.parentNode) splash.parentNode.removeChild(splash); },500);
-  }
-  setTimeout(quitarSplash, 950);
   if(!V) return;
 
   var sec=document.getElementById('gps-sec');
@@ -15856,79 +15901,6 @@ body:not(.dark) .vi-panel{background:#ffffff!important;color:#171717!important}
 #vigia-login .vl-recordar:has(input:checked){color:#b91c1c}
 </style>
 
-<style id="vigia-sesion-suave-css">
-/* Entrada y salida de sesion en una sola pagina: el inicio de sesion
-   se desvanece suave en vez de cortarse de golpe, cubre toda la
-   pantalla del movil y la app no se ve detras mientras esta abierto. */
-/* Cierre e inicio normales en Safari/macOS: nunca se toca visibility
-   junto con la opacidad, porque Safari salta el desvanecido y el fondo
-   aparece de repente. Solo opacidad, suave, en los dos sentidos. */
-body.vigia-login-abierto{background-color:#0f172a}
-#vigia-login{height:100dvh!important;min-height:100dvh!important;
-  background-color:#0f172a;opacity:1;visibility:visible!important;
-  will-change:opacity;transition:opacity .5s ease}
-#vigia-login.oculto{display:flex!important;opacity:0!important;
-  visibility:visible!important;pointer-events:none!important}
-#vigia-login .vl-panel{transition:opacity .5s ease,transform .5s ease}
-#vigia-login.oculto .vl-panel{opacity:0;transform:translateY(8px)}
-body.vigia-login-oculta-app .wrap{visibility:hidden}
-.wrap{transition:opacity .45s ease}
-body.vigia-cerrando-sesion .wrap,body.vigia-cerrando-sesion .modal{opacity:0}
-body.vigia-cerrando-sesion{background-color:#0f172a}
-@media (prefers-reduced-motion:reduce){
-  #vigia-login,#vigia-login .vl-panel{transition:none}
-}
-</style>
-<script id="vigia-sesion-suave">
-(function(){
-  'use strict';
-  var login=document.getElementById('vigia-login');
-  if(!login) return;
-  /* Una sola pantalla de inicio de sesion, nunca dos montadas. */
-  var todos=document.querySelectorAll('#vigia-login');
-  for(var i=1;i<todos.length;i++) todos[i].remove();
-  /* 4.12.74UI: el splash cubre el arranque completo y se retira
-     solo; asi no sube la app, salta y vuelve a subir. */
-  var temporizador=null;
-  /* Animacion explicita: corre aunque Safari salte la transicion CSS,
-     asi la foto de fondo nunca aparece ni se va de repente. */
-  function desvanecer(desde,hasta){
-    if(login.animate && !window.matchMedia('(prefers-reduced-motion:reduce)').matches){
-      login.animate([{opacity:desde},{opacity:hasta}],
-        {duration:500,easing:'ease',fill:'forwards'});
-    }
-  }
-  var btnSalir=document.getElementById('sesion-salir');
-  if(btnSalir) btnSalir.addEventListener('click',function(){
-    document.body.classList.add('vigia-cerrando-sesion');
-  },true);
-  function sincronizar(inicial){
-    var oculto=login.classList.contains('oculto');
-    if(temporizador) clearTimeout(temporizador);
-    if(!inicial) desvanecer(oculto?1:0,oculto?0:1);
-    if(oculto){
-      document.body.classList.remove('vigia-cerrando-sesion');
-      /* Al iniciar sesion la app ya esta lista debajo y el inicio de
-         sesion se desvanece encima: una sola pagina, sin salto. */
-      document.body.classList.remove('vigia-login-oculta-app');
-      /* sin scrollTo: el scroll del usuario no se toca */
-    }else if(inicial){
-      document.body.classList.add('vigia-login-oculta-app');
-    }else{
-      /* Al cerrar sesion el inicio de sesion entra suave sobre la app
-         y recien despues la app se oculta: nada se corta de golpe. */
-      temporizador=setTimeout(function(){
-        if(!login.classList.contains('oculto'))
-          document.body.classList.add('vigia-login-oculta-app');
-      },520);
-    }
-  }
-  sincronizar(true);
-  new MutationObserver(function(){ sincronizar(false); })
-    .observe(login,{attributes:true,attributeFilter:['class']});
-})();
-</script>
-
 <style id="vigia-cierre-normal-v2">
 /* Letras segun tema en la app: tema claro letras negras, tema oscuro
    letras claras. El clima sigue la misma regla. */
@@ -17762,81 +17734,6 @@ body.dark:not(.alto-contraste) .btn:not(.blue):not(.red),
 body.dark:not(.alto-contraste) .close{
  background:#26262a!important;border-color:#36363b!important;color:#ffffff!important}
 </style>
-<style id="vigia-login-entrada-suave-css">
-/* Entrada sin pantallazo: detras del inicio de sesion el fondo ya es
-   el del tema, nunca blanco de golpe. */
-html{background:#f4f5f7}
-body.dark{background-color:#000000}
-</style>
-<script id="vigia-login-entrada-suave">
-/* Al poner la contrasena y entrar: el inicio de sesion se queda
-   completo hasta que la app ya pinto debajo, y recien ahi se
-   desvanece suave. Nada de pantalla blanca de repente. */
-(function(){
-  'use strict';
-  var login=document.getElementById('vigia-login');
-  if(!login) return;
-  function fondoTema(){
-    var oscuro=false;
-    try{
-      oscuro=localStorage.getItem('vigia-tema')==='oscuro';
-      var ultimo=localStorage.getItem('vigia-ultimo-usuario');
-      if(ultimo){
-        var guardados=JSON.parse(localStorage.getItem('vigia-ajustes:'+ultimo)||'null');
-        if(guardados && guardados.tema) oscuro=guardados.tema==='oscuro';
-      }
-    }catch(e){}
-    if(document.body.classList.contains('dark')) oscuro=true;
-    var color=oscuro?'#000000':'#f4f5f7';
-    document.documentElement.style.background=color;
-    document.body.style.backgroundColor=color;
-  }
-  fondoTema();
-  var entrando=false;
-  function entrarSuave(){
-    if(entrando) return; entrando=true;
-    fondoTema();
-    /* La app se hace visible debajo, pero el login sigue tapando
-       completo mientras el navegador la pinta. */
-    document.body.classList.remove('vigia-login-oculta-app');
-    if(login.getAnimations) login.getAnimations().forEach(function(a){ a.cancel(); });
-    login.style.setProperty('display','flex','important');
-    login.style.setProperty('opacity','1','important');
-    login.style.setProperty('visibility','visible','important');
-    login.style.setProperty('pointer-events','none','important');
-    requestAnimationFrame(function(){
-      requestAnimationFrame(function(){
-        setTimeout(function(){
-          login.style.setProperty('transition','opacity .45s ease','important');
-          login.style.setProperty('opacity','0','important');
-          setTimeout(function(){
-            if(login.classList.contains('oculto')){
-              login.style.setProperty('display','none','important');
-              login.style.setProperty('visibility','hidden','important');
-            }
-            entrando=false;
-          },480);
-        },60);
-      });
-    });
-  }
-  function mostrarLimpio(){
-    entrando=false;
-    fondoTema();
-    if(login.getAnimations) login.getAnimations().forEach(function(a){ a.cancel(); });
-    login.style.removeProperty('display');
-    login.style.removeProperty('opacity');
-    login.style.removeProperty('visibility');
-    login.style.removeProperty('pointer-events');
-    login.style.removeProperty('transition');
-  }
-  new MutationObserver(function(){
-    if(login.classList.contains('oculto')) entrarSuave();
-    else mostrarLimpio();
-  }).observe(login,{attributes:true,attributeFilter:['class']});
-  if(login.classList.contains('oculto')) entrarSuave();
-})();
-</script>
 <script id="vigia-motores-554">
 /* Motores de VIGIA conectados: C++ cubicacion, Python ensayos,
    Java presupuesto y JavaScript en vivo. Sin tocar interfaz,
@@ -19290,6 +19187,87 @@ body.dark:not(.alto-contraste) .panel .vencimientos-btn{
 body.dark:not(.alto-contraste) .wrap>.head{background:transparent!important;
   border:0!important;box-shadow:none!important}
 </style>
+<script id="vigia-arranque-unico">
+/* Unico controlador de arranque y sesion. Reemplaza a los viejos
+   vigia-sesion-suave y vigia-login-entrada-suave, quitados. */
+(function(){
+  'use strict';
+  var login=document.getElementById('vigia-login');
+  if(!login){ document.documentElement.classList.remove('vigia-arrancando'); return; }
+  var todos=document.querySelectorAll('#vigia-login');
+  for(var i=1;i<todos.length;i++) todos[i].remove();
+  var splash=document.getElementById('vigia-splash');
+  var arrancado=false, temporizador=null;
+  function retirarSplash(){
+    if(!splash) return;
+    var sp=splash; splash=null;
+    sp.classList.add('fuera');
+    setTimeout(function(){ if(sp.parentNode) sp.remove(); },600);
+  }
+  var inicioArranque=Date.now();
+  function terminarArranque(){
+    if(arrancado) return;
+    /* La carga se ve un minimo, como en las apps: no parpadea ni
+       entra brusca aunque todo resuelva al instante. */
+    var falta=950-(Date.now()-inicioArranque);
+    if(falta>0){ setTimeout(terminarArranque,falta); return; }
+    arrancado=true;
+    document.documentElement.classList.remove('vigia-arrancando');
+    if(!login.classList.contains('oculto'))
+      login.classList.add('vigia-entrada');
+    retirarSplash();
+  }
+  function aplicar(){
+    if(temporizador){ clearTimeout(temporizador); temporizador=null; }
+    if(login.classList.contains('oculto')){
+      /* Sesion activa: la app se pinta debajo y el login se
+         desvanece encima una sola vez. */
+      document.body.classList.remove('vigia-cerrando-sesion');
+      requestAnimationFrame(function(){
+        document.body.classList.remove('vigia-login-oculta-app');
+        terminarArranque();
+      });
+    }else{
+      document.body.classList.remove('vigia-cerrando-sesion');
+      if(!arrancado){
+        /* Aun verificando sesion: el splash sigue tapando, la app
+           oculta detras. Nada rebota ni se ve otra pantalla. */
+        document.body.classList.add('vigia-login-oculta-app');
+        esperarListo();
+      }else{
+        /* Cierre de sesion: el login entra suave y recien despues
+           la app se oculta detras. */
+        temporizador=setTimeout(function(){
+          if(!login.classList.contains('oculto'))
+            document.body.classList.add('vigia-login-oculta-app');
+        },480);
+      }
+    }
+  }
+  var intentos=0;
+  function esperarListo(){
+    if(arrancado) return;
+    if(login.classList.contains('oculto')){ aplicar(); return; }
+    var titulo=document.getElementById('vl-titulo-estado');
+    var texto=titulo?titulo.textContent.trim():'';
+    var listo=/^Acceso Seguro|^Acceso en activaci/.test(texto);
+    intentos++;
+    if(listo || intentos>66){ /* maximo 8s: nunca pantalla atrapada */
+      document.body.classList.add('vigia-login-oculta-app');
+      terminarArranque();
+      return;
+    }
+    setTimeout(esperarListo,120);
+  }
+  var btnSalir=document.getElementById('sesion-salir');
+  if(btnSalir) btnSalir.addEventListener('click',function(){
+    document.body.classList.add('vigia-cerrando-sesion');
+  },true);
+  new MutationObserver(aplicar)
+    .observe(login,{attributes:true,attributeFilter:['class']});
+  aplicar();
+})();
+</script>
 <style id="vigia-ajustes-tema">
 /* Menu de Ajustes con el mismo tema aplicado a los otros menus:
    hoja #14161c, grupos #1c1f26, separador #2c313b, letra blanca.
@@ -19540,5 +19518,102 @@ body:not(.alto-contraste) #bitacora-panel .vencimientos-bitacora .modulo-boton.b
   background:#1d4ed8!important;border-color:#1d4ed8!important;color:#ffffff!important;
   box-shadow:none!important;outline:none}
 </style>
+<style id="vigia-publica-claro">
+/* Area publica con el tema de los menus tambien en claro (en oscuro
+   ya estaba): hoja #f2f2f7, grupos blancos, separador #e3e3e8.
+   Ribbon sin tocar. Solo colores. */
+body:not(.dark):not(.alto-contraste){background:#f2f2f7!important}
+body:not(.dark):not(.alto-contraste) .wrap .panel{
+  background:#f2f2f7!important;border-color:#e3e3e8!important;color:#111111!important}
+body:not(.dark):not(.alto-contraste) .wrap .panel .sec,
+body:not(.dark):not(.alto-contraste) .wrap .panel .set-sec,
+body:not(.dark):not(.alto-contraste) .wrap .panel .item,
+body:not(.dark):not(.alto-contraste) .wrap .obra-card,
+body:not(.dark):not(.alto-contraste) .wrap .ocard,
+body:not(.dark):not(.alto-contraste) .wrap .card{
+  background:#ffffff!important;border-color:#e3e3e8!important;color:#111111!important}
+body:not(.dark):not(.alto-contraste) .wrap .panel input,
+body:not(.dark):not(.alto-contraste) .wrap .panel select,
+body:not(.dark):not(.alto-contraste) .wrap .panel textarea{
+  background:#ffffff!important;border-color:#e3e3e8!important;color:#111111!important}
+</style>
+<style id="vigia-iconos-menu-obra">
+/* SOLO Menu obra (#m-fotos): icono con color solido segun su funcion,
+   de arriba a abajo hasta Fotos. Antes el ciclo de colores llegaba
+   solo a la novena seccion y el resto quedaba gris desvanecido.
+   Los demas menus no se tocan. */
+body:not(.alto-contraste) #m-fotos .sec .sh .ico-funcion{
+  color:#ffffff!important;opacity:1!important;filter:none!important;
+  border-radius:9px!important}
+body:not(.alto-contraste) #m-fotos .sec .sh .ico-funcion svg{
+  color:#ffffff!important;opacity:1!important;filter:none!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(2) .sh .ico-funcion{background:#2563eb!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(3) .sh .ico-funcion{background:#f59e0b!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(4) .sh .ico-funcion{background:#16a34a!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(5) .sh .ico-funcion{background:#9333ea!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(6) .sh .ico-funcion{background:#0d9488!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(7) .sh .ico-funcion{background:#db2777!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(8) .sh .ico-funcion{background:#ea580c!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(9) .sh .ico-funcion{background:#4f46e5!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(10) .sh .ico-funcion{background:#0284c7!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(11) .sh .ico-funcion{background:#0891b2!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(12) .sh .ico-funcion{background:#0ea5e9!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(13) .sh .ico-funcion{background:#059669!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(14) .sh .ico-funcion{background:#7c3aed!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(15) .sh .ico-funcion{background:#dc2626!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(16) .sh .ico-funcion{background:#991b1b!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(17) .sh .ico-funcion{background:#e11d48!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(18) .sh .ico-funcion{background:#65a30d!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(19) .sh .ico-funcion{background:#d97706!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(20) .sh .ico-funcion{background:#334155!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(21) .sh .ico-funcion{background:#b45309!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(22) .sh .ico-funcion{background:#0f766e!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(23) .sh .ico-funcion{background:#15803d!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(24) .sh .ico-funcion{background:#c026d3!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(25) .sh .ico-funcion{background:#ca8a04!important}
+body:not(.alto-contraste) #m-fotos .mbox>.sec:nth-child(26) .sh .ico-funcion{background:#1d4ed8!important}
+#m-fotos .btn .ico-obra,#m-fotos label.btn .ico-obra{
+  width:15px;height:15px;flex:0 0 15px;vertical-align:-2px;margin-right:5px}
+#m-fotos .ph1 .rm svg{width:12px;height:12px;vertical-align:-2px;margin-right:3px}
+</style>
+<script id="vigia-iconos-menu-obra-js">
+/* Solo Menu obra: pone el icono que falta (Cronograma, Penalidad al
+   pintarse, Subir fotos y los botones de cada foto). No toca logica. */
+(function(){
+  'use strict';
+  var menu=document.getElementById('m-fotos'); if(!menu) return;
+  var TRAZOS={
+    cronograma:'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
+    penalidad:'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+    camara:'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+    papelera:'M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6',
+    pin:'M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'
+  };
+  function svg(clave,clase){
+    return '<svg class="'+(clase||'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+TRAZOS[clave]+'"/></svg>';
+  }
+  function aplicar(){
+    menu.querySelectorAll('.sec > .sh h4').forEach(function(h){
+      if(h.querySelector('.ico-funcion')) return;
+      var t=h.textContent.toLowerCase();
+      var clave=t.indexOf('cronograma')>=0?'cronograma':
+                t.indexOf('penalidad')>=0?'penalidad':'camara';
+      h.insertAdjacentHTML('afterbegin',
+        '<span class="ico-funcion" aria-hidden="true">'+svg(clave)+'</span>');
+    });
+    var subir=menu.querySelector('label.btn');
+    if(subir && !subir.querySelector('.ico-obra'))
+      subir.insertAdjacentHTML('afterbegin',svg('camara','ico-obra'));
+    menu.querySelectorAll('.ph1 .rm').forEach(function(b){
+      if(b.querySelector('svg')) return;
+      var gps=b.classList.contains('gps-btn');
+      b.insertAdjacentHTML('afterbegin',svg(gps?'pin':'papelera'));
+    });
+  }
+  aplicar();
+  new MutationObserver(function(){ aplicar(); })
+    .observe(menu,{childList:true,subtree:true});
+})();
+</script>
 </body>
 </html>
