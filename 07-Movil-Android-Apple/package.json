@@ -1,6 +1,6 @@
 {
   "name": "vigia-movil",
-  "version": "3.11.560",
+  "version": "4.12.76",
   "private": true,
   "description": "VIGIA Android y Apple con Capacitor. La app es la misma publica; no hay otra interfaz.",
   "scripts": {

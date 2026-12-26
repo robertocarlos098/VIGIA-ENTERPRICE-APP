@@ -45,7 +45,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '4.12.74UI';
+const VERSION = '4.12.81UI';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -3570,6 +3570,33 @@ function indicadoresCliente(obra) {
       .map(([mes, valor]) => ({ mes, valor })).slice(-8)
   };
 }
+/* Gastos reales de la obra en lista plana para el portal: salen de
+   las partidas del presupuesto y de los gastos por empleados que el
+   ingeniero agrega en VIGIA. Alimentan la dona por categoria y las
+   barras semanales del cliente. Sin gastos, lista vacia. */
+function gastosCliente(obra) {
+  const gastos = [];
+  listaCliente(obra && obra.presupuesto).forEach((p) => {
+    const categoria = campoCliente(p, ['nombre', 'titulo', 'partida']) || 'Partida';
+    listaCliente(p.gastos).forEach((g) => {
+      const monto = Math.max(0, numero(g.monto, 0));
+      if (monto > 0) gastos.push({
+        categoria,
+        concepto: campoCliente(g, ['concepto', 'descripcion', 'nombre']),
+        monto, fecha: texto(g.fecha || g.fechaGasto, 30)
+      });
+    });
+  });
+  listaCliente(obra && obra.gastosEmpleados).forEach((g) => {
+    const monto = Math.max(0, numero(g.monto, 0));
+    if (monto > 0) gastos.push({
+      categoria: campoCliente(g, ['concepto']) || 'Personal',
+      concepto: campoCliente(g, ['empleado', 'nombre', 'descripcion']),
+      monto, fecha: texto(g.fechaGasto || g.fecha, 30)
+    });
+  });
+  return gastos.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+}
 function datosPortalCliente(estado, obra, token, enlace, guardado, ayuda) {
   const perfil = perfilDueno(estado);
   const entradas = listaCliente(estado && estado.entradas)
@@ -3681,6 +3708,8 @@ function datosPortalCliente(estado, obra, token, enlace, guardado, ayuda) {
     },
     fotos, bitacora, documentos, cronograma,
     indicadores: indicadoresCliente(obra),
+    finanzas: indicadoresCliente(obra),
+    gastos: gastosCliente(obra),
     actualizaciones: movimientosCliente(estado, obra),
     enlace: { expiraEn: texto(enlace && enlace.expiraEn, 60), soloLectura: true,
       sinVencimiento: true },
@@ -4336,7 +4365,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow">' +
-    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=4.12.74UI">' +
+    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=4.12.81UI">' +
     '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
     '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
     'background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#111827;line-height:1.5}' +
@@ -4363,7 +4392,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
     '.mov{display:grid;grid-template-columns:118px 1fr;gap:10px}.mov time{color:#64748b;font-size:12px;font-weight:700}' +
     '@media(max-width:560px){.caja{padding:18px 12px 42px}h1{font-size:25px}.fotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mov{grid-template-columns:1fr;gap:2px}.adj img{max-width:180px;max-height:140px}}' +
     'footer{color:#94a3b8;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.74UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.81UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
     '<span class="solo">SOLO LECTURA PARA EL CLIENTE</span>' +
     (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
     '<h1>' + escaparHtml(obra.name) + '</h1>' +
@@ -4470,7 +4499,7 @@ function paginaClienteTodas(obras, expiraEn, token) {
     '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
     '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
     'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.74UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.81UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
     '<h1>Sus obras</h1>' +
     '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
     (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
@@ -5757,7 +5786,45 @@ function crearServidor(opciones) {
         });
       }
       if (ruta === '/api/pagos/transferencia/reportar' && req.method === 'POST') {
-        throw new ErrorHttp(410, 'La transferencia bancaria no esta disponible. Usa tarjeta o PayPal en Ajustes > Planes y pagos.');
+        /* El ingeniero transfiere a la cuenta que le dio administracion
+           (ninguna cuenta bancaria se muestra en la app) y reporta aqui
+           el banco y la referencia. Queda Pendiente: el plan se activa
+           cuando el admin aprueba en Pagos recibidos. */
+        const usuario = await usuarioPublico(req);
+        const cuerpo = await leerJson(req);
+        const config = await leerConfigCobro(almacen);
+        if (!config.activo) {
+          throw new ErrorHttp(503, 'El cobro esta desactivado en Configuracion.');
+        }
+        const plan = PLANES_ALQUILER.find((x) => x.id === String(cuerpo.plan || '').toLowerCase());
+        if (!plan || plan.gratis) {
+          throw new ErrorHttp(400, 'Elige Profesional o Empresarial para reportar tu transferencia.');
+        }
+        const referencia = texto(cuerpo.referencia, 120).trim();
+        if (!referencia) {
+          throw new ErrorHttp(400, 'Escribe el numero de referencia o comprobante de tu transferencia.');
+        }
+        const banco = texto(cuerpo.banco, 120).trim();
+        const precioRD = config.planes[plan.id].precioVisibleRD;
+        const dias = config.planes[plan.id].dias;
+        if (!(precioRD > 0)) {
+          throw new ErrorHttp(503, 'El precio del plan ' + plan.nombre + ' todavia no esta puesto en el panel privado.');
+        }
+        limitar(req, 'pago-transferencia:' + usuario.id, 10);
+        const pagoId = 'PAY-' + crypto.randomUUID().slice(0, 8).toUpperCase();
+        const pago = {
+          id: pagoId, proveedor: 'Transferencia bancaria', estado: 'Pendiente',
+          clienteId: idCorto('CL', usuario.id), usuarioId: usuario.id,
+          email: texto(usuario.email, 200), nombre: texto(usuario.nombre, 160),
+          plan: plan.nombre, planId: plan.id, monto: precioRD, moneda: 'DOP',
+          dias, banco, referencia, fecha: ahora()
+        };
+        await almacen.upsertRecord('nexgile_payments', pagoId, pago, 'publica');
+        return responder(res, 201, {
+          ok: true, pagoId, estado: 'Pendiente',
+          mensaje: 'Transferencia reportada. Queda pendiente: tu plan ' + plan.nombre +
+            ' se activa cuando administracion confirme el deposito.'
+        });
       }
       if (ruta === '/api/pagos/paypal/webhook' && req.method === 'POST') {
         const evento = await leerJson(req, 1024 * 1024);

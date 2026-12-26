@@ -1,1 +1,1 @@
-web: npm start
+web: node 01-Backend/server.js

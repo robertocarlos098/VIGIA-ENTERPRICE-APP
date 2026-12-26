@@ -1,0 +1,16 @@
+{
+  "name": "vigia-backend",
+  "version": "4.12.76",
+  "private": true,
+  "description": "VIGIA backend: publica de ingenieros, admin privado y cliente en un solo servidor",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}
