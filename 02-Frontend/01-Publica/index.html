@@ -1402,18 +1402,18 @@ if(meta)meta.setAttribute('content',oscuro?'#000000':'#f2f2f7');}catch(e){}})();
 <!-- Modal ajustes -->
 <div class="modal" role="dialog" aria-modal="true" id="m-ajustes"><div class="mbox" style="max-width:600px">
   <div class="mhead"><div><h3>Perfil</h3></div></div>
-  <form id="f-ajustes" class="vert">
+  <form id="f-ajustes" class="vert" autocomplete="off">
 
     <section class="set-sec usuario-premium" id="vigia-usuario-ajustes"><h4>Usuario</h4>
       <div class="usuario-resumen"><div class="usuario-avatar" id="usuario-avatar" aria-hidden="true">V</div><div class="usuario-texto"><b id="usuario-nombre-resumen">Sin nombre todavía</b><small id="usuario-detalle-resumen">Toca Mis datos para completar tu perfil</small></div><button type="button" class="btn usuario-boton" id="usuario-desplegar" aria-expanded="false" aria-controls="usuario-panel">Mis datos</button></div>
       <div class="usuario-panel" id="usuario-panel" hidden>
-      <label class="set-row"><div><b>Nombre completo</b></div><input class="inp" name="nombre" maxlength="120" autocomplete="name"></label>
+      <label class="set-row"><div><b>Nombre completo</b></div><input class="inp" name="nombre" maxlength="120" autocomplete="off" data-lpignore="true" data-1p-ignore></label>
       <label class="set-row"><div><b>Cargo</b></div><select class="sel" name="cargo">
         <option value="">Sin definir</option><option>Administrador</option><option>Residente de obra</option><option>Supervisor</option><option>Maestro de obra</option><option>Cliente</option><option>Otro</option>
       </select></label>
-      <label class="set-row"><div><b>Correo electrónico</b></div><input class="inp" name="correo" type="email" maxlength="120" autocomplete="email"></label>
+      <label class="set-row"><div><b>Correo electrónico</b></div><input class="inp" name="correo" type="email" maxlength="120" autocomplete="off" data-lpignore="true" data-1p-ignore></label>
       <label class="set-row"><div><b>Empresa</b></div><input class="inp" name="empresa" maxlength="120"></label>
-      <label class="set-row"><div><b>Teléfono</b></div><input class="inp" name="telefono" maxlength="30" autocomplete="tel"></label>
+      <label class="set-row"><div><b>Teléfono</b></div><input class="inp" name="telefono" maxlength="30" autocomplete="off" data-lpignore="true" data-1p-ignore></label>
       <div class="set-row"><div><b>Foto de perfil</b><small>La que tú elijas poner</small></div><span style="display:flex;gap:6px;align-items:center"><label style="cursor:pointer;font-size:11.5px;font-weight:700;padding:5px 10px;border:1px solid #cbd5e1;border-radius:999px;background:transparent;color:inherit">Agregar foto<input type="file" id="usuario-foto-file" accept="image/*" style="display:none"></label><button type="button" id="usuario-foto-quitar" style="font-size:11.5px;font-weight:700;padding:5px 10px;border:1px solid #cbd5e1;border-radius:999px;background:transparent;color:inherit;cursor:pointer" hidden>Quitar</button></span></div>
       </div>
     </section>
@@ -1473,7 +1473,7 @@ if(meta)meta.setAttribute('content',oscuro?'#000000':'#f2f2f7');}catch(e){}})();
 
     <section class="set-sec"><h4>Servidor</h4>
       <label class="set-row"><div><b>Dirección del servidor</b><small>Vacío si la aplicación se abre desde el mismo servidor</small></div><input class="inp" name="servidor" placeholder="http://localhost:3000"></label>
-      <label class="set-row"><div><b>Clave de acceso</b><small>Solo si el servidor la requiere. Se guarda en este navegador</small></div><input class="inp" type="password" name="clave" autocomplete="off"></label>
+      <label class="set-row"><div><b>Clave de acceso</b><small>Solo si el servidor la requiere. Se guarda en este navegador</small></div><input class="inp" type="password" name="clave" autocomplete="off" data-lpignore="true" data-1p-ignore></label>
       <div class="set-btns"><button type="button" class="btn" data-set="probar-servidor">Probar conexión</button><span id="srv-estado" class="mono-s"></span></div>
       <div class="set-btns"><button type="button" class="btn" data-motor="cargar">Cargar datos del servidor</button></div>
     </section>
@@ -11597,6 +11597,8 @@ body.vigia-login-abierto{overflow:hidden}
       document.dispatchEvent(new CustomEvent('vigia-sincronizar-estado'));
       cargarEstadoServidor(usuario,sesion,estadoGuardado,metaGuardada);
     }
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+    elUsuario.disabled=true; elClave.disabled=true;
     raiz.classList.add('oculto');
     document.body.classList.remove('vigia-login-abierto');
     error('');
@@ -11622,6 +11624,7 @@ body.vigia-login-abierto{overflow:hidden}
     });
   }
   function mostrar(){
+    elUsuario.disabled=false; elClave.disabled=false;
     raiz.classList.remove('oculto');
     document.body.classList.add('vigia-login-abierto');
     listo();

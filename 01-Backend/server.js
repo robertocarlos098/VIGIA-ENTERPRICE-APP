@@ -2654,7 +2654,7 @@ function firmarSesionAdmin(env, usuario, mantener) {
   const secreto = secretoSesionAdmin(env);
   if (!secreto) throw new ErrorHttp(503, 'El servidor no tiene configurado el secreto de sesion del administrador.');
   const ahoraSeg = Math.floor(Date.now() / 1000);
-  const duracion = mantener ? 30 * 24 * 60 * 60 : 12 * 60 * 60;
+  const duracion = mantener ? 7 * 24 * 60 * 60 : 12 * 60 * 60;
   const carga = {
     tipo: 'admin',
     rol: 'administrador',
@@ -2689,6 +2689,41 @@ function verificarSesionAdmin(env, token) {
   } catch (e) {
     return null;
   }
+}
+
+/* Segundo factor del admin (TOTP, el codigo de 6 digitos de la app
+   autenticadora). Solo se exige si ADMIN_TOTP_SECRET esta puesto en el
+   servidor; sin esa variable el acceso queda exactamente como estaba. */
+function decodificarBase32(textoValor) {
+  const alfabeto = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const limpio = String(textoValor || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
+  let bits = 0; let valor = 0; const bytes = [];
+  for (const c of limpio) {
+    valor = (valor << 5) | alfabeto.indexOf(c); bits += 5;
+    if (bits >= 8) { bytes.push((valor >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  return Buffer.from(bytes);
+}
+function codigoTotpValido(env, codigo) {
+  const secreto = String((env && env.ADMIN_TOTP_SECRET) || '').trim();
+  if (!secreto) return true;
+  const escrito = String(codigo || '').replace(/\D/g, '');
+  if (escrito.length !== 6) return false;
+  const llave = decodificarBase32(secreto);
+  if (!llave.length) return false;
+  const paso = Math.floor(Date.now() / 30000);
+  for (let d = -1; d <= 1; d += 1) {
+    const contador = Buffer.alloc(8);
+    contador.writeBigUInt64BE(BigInt(paso + d));
+    const firma = crypto.createHmac('sha1', llave).update(contador).digest();
+    const desplazamiento = firma[firma.length - 1] & 15;
+    const numero = ((firma[desplazamiento] & 127) << 24) |
+      (firma[desplazamiento + 1] << 16) | (firma[desplazamiento + 2] << 8) |
+      firma[desplazamiento + 3];
+    const esperado = String(numero % 1000000).padStart(6, '0');
+    if (comparacionSegura(escrito, esperado)) return true;
+  }
+  return false;
 }
 
 async function loginAdminSupabase(env, usuario, contrasena) {
@@ -2792,8 +2827,31 @@ function ejecutarMotor(comando, argumentos, datos, nombre) {
 }
 
 
+/* CSP de las paginas HTML: solo los dominios que la app ya usa (mapas,
+   clima, fuentes y librerias). No cambia temas, funciones ni logica:
+   bloquea scripts y conexiones hacia dominios ajenos. */
+const CSP_VIGIA = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net",
+  "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com https://unpkg.com",
+  "img-src 'self' data: blob: https://server.arcgisonline.com https://tiles.openfreemap.org https://*.tile.openstreetmap.org https://*.googleusercontent.com https://maps.gstatic.com https://www.google.com",
+  "connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://tiles.openfreemap.org https://server.arcgisonline.com https://*.supabase.co",
+  "worker-src 'self' blob:",
+  "child-src 'self' blob:",
+  "frame-src 'self' https://www.google.com https://www.paypal.com https://www.sandbox.paypal.com",
+  "form-action 'self' https://www.paypal.com https://www.sandbox.paypal.com",
+  "media-src 'self' data: blob:",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'self'"
+].join('; ');
+
 function responder(res, status, datos, headers) {
   const esBinario = Buffer.isBuffer(datos);
+  const esHtml = typeof datos === 'string' ||
+    /text\/html/i.test(String((headers && headers['Content-Type']) || ''));
   const cuerpo = esBinario || typeof datos === 'string' ? datos : JSON.stringify(datos);
   const cabeceras = headers || {};
   const enviar = (contenido, extra) => {
@@ -2804,8 +2862,11 @@ function responder(res, status, datos, headers) {
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',
       'X-Frame-Options': 'SAMEORIGIN',
-      'Permissions-Policy': 'geolocation=(self), camera=(self), microphone=()'
-    }, res.__esHttps ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}, cabeceras, extra || {}));
+      'Permissions-Policy': 'geolocation=(self), camera=(self), microphone=()',
+      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+      'X-Permitted-Cross-Domain-Policies': 'none'
+    }, esHtml ? { 'Content-Security-Policy': CSP_VIGIA } : {},
+    res.__esHttps ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}, cabeceras, extra || {}));
     res.end(contenido);
   };
   /* Estado y vista del cliente comprimidos sin bloquear el servidor:
@@ -4667,6 +4728,13 @@ function crearServidor(opciones) {
     if (!valido) {
       await registrarSeguridad('Intento de acceso de administrador rechazado', usuario, 'Rechazado');
       throw new ErrorHttp(401, 'Usuario o contrasena incorrectos.');
+    }
+    if (!codigoTotpValido(env, cuerpo.codigo)) {
+      await registrarSeguridad('Segundo factor de administrador rechazado', usuario, 'Rechazado');
+      return responder(res, 401, {
+        ok: false, requiereCodigo: true,
+        error: 'Escribe el codigo de verificacion de 6 digitos.'
+      });
     }
     await registrarSeguridad('Inicio de sesion de administrador', usuario);
     const sesion = firmarSesionAdmin(env, usuario, mantener);

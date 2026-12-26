@@ -410,6 +410,7 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
         <input type="password" id="contrasena" name="contrasena" placeholder="Contraseña" autocomplete="current-password" required>
         <button type="button" id="ver-clave">Ver</button>
       </div>
+      <input type="text" id="codigo-admin" name="codigo" placeholder="Código de verificación" autocomplete="one-time-code" inputmode="numeric" maxlength="6" style="display:none">
       <div class="login-fila">
         <label><input type="checkbox" id="mantener" checked> Mantener sesión iniciada</label>
         <a href="#" id="olvide">¿Olvidaste tu contraseña?</a>
@@ -2561,8 +2562,11 @@ document.getElementById('form-login').addEventListener('submit',async function(e
   var r=await fetch(API+'/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({usuario:document.getElementById('usuario').value.trim(),
     contrasena:document.getElementById('contrasena').value,
+    codigo:document.getElementById('codigo-admin').value.trim(),
     mantener:document.getElementById('mantener').checked})});
   var j=await r.json().catch(function(){return{}});
+  if(j.requiereCodigo){var campoCodigo=document.getElementById('codigo-admin');
+   campoCodigo.style.display='';campoCodigo.focus();}
   if(!r.ok||!j.token)throw new Error(j.error||'Usuario o contraseña incorrectos.');
   token=j.token;
   if(document.getElementById('mantener').checked)localStorage.setItem('vigia_admin_token',token);
