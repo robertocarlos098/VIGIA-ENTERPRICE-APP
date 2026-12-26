@@ -6,7 +6,7 @@ const sw=leer('02-Frontend/03-Compartido/service-worker.js');
 assert.ok(publica.includes('splash-cargando')&&publica.includes('Cargando...'),'logo y Cargando');
 assert.ok(publica.includes('function desbloquear()'),'desbloqueo scroll');
 assert.ok(publica.includes('overflow-x:clip'),'clip no atrapa scroll');
-assert.ok(sw.includes('vigia-red-primero-4.12.72UI-v125'),'cache v121');
+assert.ok(sw.includes('vigia-red-primero-4.12.74UI-v127'),'cache v121');
 assert.ok(!sw.includes('Promise.race'),'sin carrera: la vieja no gana');
 assert.ok(sw.includes('habiaVieja')&&sw.includes('ventana.navigate'),'fuerza la nueva en la ventana abierta');
 assert.ok(publica.includes('llaveForzada'),'actualizacion obligatoria se aplica sola');

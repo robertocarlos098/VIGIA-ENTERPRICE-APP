@@ -45,7 +45,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '4.12.72UI';
+const VERSION = '4.12.74UI';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -485,7 +485,7 @@ function limpiarAnuncio(valor, id, previo) {
 function limpiarActualizacionSoftware(valor) {
   const minima = texto(valor && valor.versionMinima, 20).trim();
   if (minima && !/^\d+(\.\d+[a-z]*)*$/i.test(minima)) {
-    throw new ErrorHttp(400, 'La version minima debe verse como 4.12.72UI.');
+    throw new ErrorHttp(400, 'La version minima debe verse como 4.12.74UI.');
   }
   return {
     id: 'main',
@@ -3333,8 +3333,10 @@ function fechaHoraCliente(v) {
   return d.toLocaleString('es-DO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 /* ---------------- Portal del cliente + IA viva del ecosistema ----------------
-   El cliente solo ve: su obra, fotos, bitacora, documentos y cronograma.
-   Nunca montos, presupuesto, valuaciones ni datos internos.
+   El cliente ve su obra, fotos, bitacora, documentos, cronograma y los
+   indicadores de dinero que el ingeniero va agregando (presupuesto,
+   gastos por partida y por empleado, valuaciones), para que sus
+   graficas se actualicen solas en cada refresco.
    La IA viva lee esos mismos datos reales, entiende el clima en vivo
    (Open-Meteo, como ya hace la app publica) y aclara puntos: que significa
    cada dato, que riesgo trae y que sigue. No inventa: si un dato no esta,
@@ -3369,7 +3371,7 @@ function tokenDesdeSegmento(seg) {
   return s.includes('--') ? s.split('--').pop() : s;
 }
 function enlaceVigente(e) {
-  /* 4.12.72UI: el link del cliente NO vence por tiempo. Dura
+  /* 4.12.74UI: el link del cliente NO vence por tiempo. Dura
      mientras la obra avance; solo deja de abrir si el ingeniero lo
      revoca o archiva la obra. Los links ya creados con fecha corta
      (24 horas, 7 o 30 dias) vuelven a abrir sin reenviarlos. */
@@ -3462,6 +3464,50 @@ function avanceDeObra(obra) {
   if (!etapas.length) return 0;
   const promedio = etapas.reduce((a, b) => a + Math.max(0, Math.min(100, b)), 0) / etapas.length;
   return Math.round(Math.max(0, Math.min(100, promedio)));
+}
+/* Indicadores tipo Power BI del cliente: salen de los valores que el
+   ingeniero agrega en VIGIA (presupuesto por partida, gastos de cada
+   partida, gastos por empleados y valuaciones). Sin valores, todo en
+   cero y el cliente lo dice, no se inventa nada. */
+function indicadoresCliente(obra) {
+  const partidas = listaCliente(obra.presupuesto);
+  const gastosEmpleados = listaCliente(obra.gastosEmpleados);
+  const valuaciones = listaCliente(obra.valuaciones);
+  const monto = (v) => Math.max(0, numero(v, 0));
+  const porPartida = partidas.map((p) => ({
+    nombre: campoCliente(p, ['nombre', 'titulo', 'partida']) || 'Partida',
+    presupuesto: monto(p.presupuesto),
+    gastado: listaCliente(p.gastos).reduce((t, g) => t + monto(g.monto), 0)
+  })).filter((p) => p.presupuesto > 0 || p.gastado > 0);
+  const presupuestoPartidas = porPartida.reduce((t, p) => t + p.presupuesto, 0);
+  const presupuesto = monto(obra.monto) || presupuestoPartidas;
+  const gastadoPartidas = porPartida.reduce((t, p) => t + p.gastado, 0);
+  const gastadoEmpleados = gastosEmpleados.reduce((t, g) => t + monto(g.monto), 0);
+  const conceptos = {};
+  gastosEmpleados.forEach((g) => {
+    const c = campoCliente(g, ['concepto']) || 'Otro';
+    conceptos[c] = (conceptos[c] || 0) + monto(g.monto);
+  });
+  const meses = {};
+  const sumarMes = (fecha, valor) => {
+    const f = texto(fecha, 30).slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(f) && valor > 0) meses[f] = (meses[f] || 0) + valor;
+  };
+  partidas.forEach((p) => listaCliente(p.gastos)
+    .forEach((g) => sumarMes(g.fecha || g.fechaGasto, monto(g.monto))));
+  gastosEmpleados.forEach((g) => sumarMes(g.fechaGasto || g.fecha, monto(g.monto)));
+  return {
+    presupuesto,
+    gastado: gastadoPartidas + gastadoEmpleados,
+    gastadoPartidas, gastadoEmpleados,
+    valuado: valuaciones.reduce((t, v) => t + monto(v.monto), 0),
+    porPartida: porPartida.slice(0, 12),
+    porConcepto: Object.entries(conceptos)
+      .map(([nombre, valor]) => ({ nombre, valor }))
+      .sort((a, b) => b.valor - a.valor).slice(0, 8),
+    porMes: Object.entries(meses).sort()
+      .map(([mes, valor]) => ({ mes, valor })).slice(-8)
+  };
 }
 function datosPortalCliente(estado, obra, token, enlace, guardado, ayuda) {
   const perfil = perfilDueno(estado);
@@ -3573,6 +3619,7 @@ function datosPortalCliente(estado, obra, token, enlace, guardado, ayuda) {
       actualizado_en: texto(actualizado, 60)
     },
     fotos, bitacora, documentos, cronograma,
+    indicadores: indicadoresCliente(obra),
     actualizaciones: movimientosCliente(estado, obra),
     enlace: { expiraEn: texto(enlace && enlace.expiraEn, 60), soloLectura: true,
       sinVencimiento: true },
@@ -4228,7 +4275,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow">' +
-    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=4.12.72UI">' +
+    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=4.12.74UI">' +
     '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
     '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
     'background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#111827;line-height:1.5}' +
@@ -4255,7 +4302,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
     '.mov{display:grid;grid-template-columns:118px 1fr;gap:10px}.mov time{color:#64748b;font-size:12px;font-weight:700}' +
     '@media(max-width:560px){.caja{padding:18px 12px 42px}h1{font-size:25px}.fotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mov{grid-template-columns:1fr;gap:2px}.adj img{max-width:180px;max-height:140px}}' +
     'footer{color:#94a3b8;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.72UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.74UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
     '<span class="solo">SOLO LECTURA PARA EL CLIENTE</span>' +
     (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
     '<h1>' + escaparHtml(obra.name) + '</h1>' +
@@ -4362,7 +4409,7 @@ function paginaClienteTodas(obras, expiraEn, token) {
     '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
     '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
     'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.72UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.74UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
     '<h1>Sus obras</h1>' +
     '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
     (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
