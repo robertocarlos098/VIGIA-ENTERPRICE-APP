@@ -1,8 +1,8 @@
 {
   "name": "vigia",
-  "version": "4.12.76",
+  "version": "4.12.86",
   "private": true,
-  "description": "VIGIA: publica de ingenieros, admin privado y area de cliente en un solo backend",
+  "description": "VIGIA: publica de ingenieros, admin privado y cliente en un solo servidor",
   "main": "01-Backend/server.js",
   "scripts": {
     "start": "node 01-Backend/server.js",

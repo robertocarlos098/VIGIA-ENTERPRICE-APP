@@ -45,7 +45,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '4.12.86UI';
+const VERSION = '4.12.89UI';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -4409,7 +4409,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow">' +
-    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=4.12.86UI">' +
+    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=4.12.89UI">' +
     '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
     '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
     'background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#111827;line-height:1.5}' +
@@ -4436,7 +4436,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
     '.mov{display:grid;grid-template-columns:118px 1fr;gap:10px}.mov time{color:#64748b;font-size:12px;font-weight:700}' +
     '@media(max-width:560px){.caja{padding:18px 12px 42px}h1{font-size:25px}.fotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mov{grid-template-columns:1fr;gap:2px}.adj img{max-width:180px;max-height:140px}}' +
     'footer{color:#94a3b8;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.86UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.89UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
     '<span class="solo">SOLO LECTURA PARA EL CLIENTE</span>' +
     (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
     '<h1>' + escaparHtml(obra.name) + '</h1>' +
@@ -4543,7 +4543,7 @@ function paginaClienteTodas(obras, expiraEn, token) {
     '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
     '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
     'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.86UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.89UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
     '<h1>Sus obras</h1>' +
     '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
     (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
@@ -5967,6 +5967,47 @@ function crearServidor(opciones) {
           const textoPermitido = JSON.stringify([permitidasFoto, entradasFoto]);
           if (!textoPermitido.includes(ruta.split('/').pop())) {
             throw new ErrorHttp(410, 'Este enlace ya no esta activo.');
+          }
+        }
+        if (!enlaceFoto && foto.usuarioId) {
+          /* 4.12.89UI aislamiento de archivos: conocer la direccion de
+             una foto ya no basta. La abre su ingeniero con sesion, el
+             administrador, o el cliente con su enlace de esa obra
+             (arriba). La imagen de un anuncio activo es para todos. */
+          const cookies = {};
+          String(req.headers.cookie || '').split(';').forEach((parte) => {
+            const corte = parte.indexOf('=');
+            if (corte > 0) cookies[parte.slice(0, corte).trim()] =
+              decodeURIComponent(parte.slice(corte + 1).trim());
+          });
+          let permitido = false;
+          const tokenAdminFoto = String(req.headers['x-admin-session'] || '').trim() ||
+            cookies.vigia_admin_archivos || '';
+          if (tokenAdminFoto && verificarSesionAdmin(env, tokenAdminFoto)) {
+            const revocadaFoto = await almacen.getRecord(
+              'nexgile_sesiones_revocadas', hash(tokenAdminFoto)).catch(() => null);
+            permitido = !revocadaFoto;
+          }
+          if (!permitido) {
+            const cabecerasFoto = Object.assign({}, req.headers);
+            if (!cabecerasFoto.authorization && cookies.vigia_usuario_archivos) {
+              cabecerasFoto.authorization = 'Bearer ' + cookies.vigia_usuario_archivos;
+            }
+            const duenoFoto = await usuarioPublico({ headers: cabecerasFoto })
+              .catch(() => null);
+            permitido = !!duenoFoto &&
+              String(duenoFoto.id) === String(foto.usuarioId);
+          }
+          if (!permitido) {
+            const idFotoPedida = ruta.split('/').pop();
+            const anunciosFoto = await almacen.listRecords('nexgile_anuncios', 500)
+              .catch(() => []);
+            permitido = anunciosFoto.some((registro) =>
+              anuncioPublico(registro, hoyISO()) &&
+              JSON.stringify(registro).includes(idFotoPedida));
+          }
+          if (!permitido) {
+            throw new ErrorHttp(401, 'Inicia sesion para ver este archivo.');
           }
         }
         return responder(res, 200, foto.buffer, {

@@ -82,3 +82,31 @@ lanzamiento y estabilidad con 70 ingenieros en paralelo) -> OK.
   area animada no bloquea los toques del mapa. Tocar la barrera lleva
   a la tarjeta de la obra.
 - Service worker v17 para no servir la version anterior.
+
+## 4.12.80UI: aislamiento por usuario, Supabase y notificaciones
+
+- Prueba con dos ingenieros: el estado, las obras, las fotos y los
+  enlaces de cada uno quedan separados por usuario; ni con el mismo id
+  de obra se cruzan en el admin.
+- Enlaces de cliente probados: por obra, por cliente, todas y
+  automatico (solo obras sin cliente). Un usuario no puede revocar ni
+  crear enlaces de la cuenta de otro (404).
+- Foto con enlace de otra obra: 410. La foto solo abre con su id
+  imposible de adivinar o con el enlace de su obra.
+- Todo archivo en base64 dentro del estado (fotos, adjuntos, firma,
+  logo del informe en preferencias) sube a Supabase antes de
+  sincronizar y la copia local guarda solo la URL corta.
+- Notificacion real desde el admin: anuncio activo llega a
+  /api/anuncios y el evento en vivo (SSE) avisa a la campana; el
+  anuncio pausado no sale.
+- Credenciales: correo y contrasena contra Supabase Auth; el servidor
+  valida el token en cada peticion y el admin rechaza clave mala (401).
+
+## 4.12.80UI: acabado premium
+
+- Capa CSS premium en ingenieros, cliente y admin: letras contenidas,
+  botones de 36px (32px los pequenos), login de 336px con campos de
+  44px y boton de 42px, numeros de tarjeta de 22px.
+- Solo presentacion: no se tocaron funciones, logo ni ribbon.
+- Verificado en navegador movil: panel 336px, boton principal 42px,
+  barra de estado 38px, sin errores de pagina.

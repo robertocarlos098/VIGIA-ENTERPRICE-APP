@@ -1,4 +1,4 @@
-# VIGIA 4.12.80UI
+# VIGIA 4.12.89UI
 
 - Cronograma: la tabla de fechas y vencimientos queda completa, al mismo ancho que el diagrama de abajo.
 
@@ -131,10 +131,9 @@ obra, no destruye datos.
 - 04-Env/01-variables.md: que es cada variable.
 - 05-Content-View/01-guia-despliegue.md: pasos para subir hoy.
 - 05-Content-View/02-auditoria-api-real.md: auditoria de la API real.
-- 06-Pruebas/prueba-comunicacion.js: prueba real de ida y vuelta.
-- 06-Pruebas/prueba-lanzamiento.js: basica gratis con limites, mes gratis con extras y respaldo.
-- 06-Pruebas/prueba-estabilidad.js: 70 ingenieros en paralelo y fotos
-  fuera del estado/HTML.
+- 01-Backend/prueba-comunicacion.js: prueba real de ida y vuelta.
+- 06-Base-de-Datos/esquema-supabase.sql: tablas e indices que crea el servidor.
+- 08-Pruebas/: reporte de pruebas de la version entregada.
 - render.yaml: despliegue en Render. Procfile y Dockerfile: Railway,
   Heroku, Fly.io, VPS o cualquier plataforma con Node o Docker.
 

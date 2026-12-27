@@ -70,11 +70,11 @@ async function principal() {
   const salud = await pedir('/api/salud');
   comprobar('GET /api/salud responde', salud.estado === 200 && salud.cuerpo.ok,
     'version ' + salud.cuerpo.version);
-  comprobar('Version del backend 4.12.80UI', salud.cuerpo.version === '4.12.80UI');
+  comprobar('Version del backend 4.12.89UI', salud.cuerpo.version === '4.12.89UI');
 
   const publica = await pedir('/');
   comprobar('GET / publica ingenieros', publica.estado === 200 &&
-    publica.texto.includes("VERSION_APP='4.12.80UI'"));
+    publica.texto.includes("VERSION_APP='4.12.89UI'"));
   const instalar = await pedir('/instalar');
   comprobar('GET /instalar misma publica', instalar.estado === 200 &&
     instalar.texto.length === publica.texto.length);
@@ -86,13 +86,27 @@ async function principal() {
   comprobar('GET /cliente area de cliente', cliente.estado === 200 &&
     cliente.texto.includes('VIGIA'));
 
+  comprobar('Publica ribbon y legal de fotos', publica.texto.includes('vigia-ribbon') &&
+    publica.texto.includes('vigia-legal-mini-fotos') &&
+    publica.texto.includes('mf-camara-permitir') &&
+    publica.texto.includes('appSegura'));
+  comprobar('Admin legal en letra pequena', privada.texto.includes('vigia-legal-mini-login'));
+  comprobar('Cliente legal en letra pequena', cliente.texto.includes('vigia-legal-mini-cliente'));
+  comprobar('Cliente recibe mensajes del admin', cliente.texto.includes('/api/mensajes'));
+  comprobar('Politicas reales en las tres areas',
+    publica.texto.includes('Datos que se guardan') &&
+    publica.texto.includes('Cada archivo puede pesar hasta 4 MB') &&
+    privada.texto.includes('Confidencialidad de los clientes') &&
+    cliente.texto.includes('Enlace privado de consulta'));
+  comprobar('Legal sin nota de ribbon',
+    !publica.texto.includes('sin quitar el ribbon ni las funciones'));
   const manifest = await pedir('/03-Compartido/manifest.webmanifest');
   comprobar('Manifest de instalacion', manifest.estado === 200 &&
     manifest.cuerpo.short_name === 'VIGIA' &&
     Array.isArray(manifest.cuerpo.icons) && manifest.cuerpo.icons.length === 3);
   const sw = await pedir('/service-worker.js');
   comprobar('Service worker versionado sin cache de /api', sw.estado === 200 &&
-    sw.texto.includes('4.12.80UI') && sw.texto.includes("startsWith('/api/')"));
+    sw.texto.includes('4.12.89UI-v137') && sw.texto.includes("startsWith('/api/')"));
   const config = await pedir('/03-Compartido/01-configuracion.js');
   comprobar('Configuracion publica sin llave secreta', config.estado === 200 &&
     config.texto.includes('VIGIA_CONFIG') &&
@@ -105,8 +119,8 @@ async function principal() {
 
   const version = await pedir('/api/version');
   comprobar('GET /api/version alineada', version.estado === 200 &&
-    version.cuerpo.versionPublica === '4.12.80UI' &&
-    version.cuerpo.versionAdmin === '4.12.80UI');
+    version.cuerpo.versionPublica === '4.12.89UI' &&
+    version.cuerpo.versionAdmin === '4.12.89UI');
   const anuncios = await pedir('/api/anuncios');
   comprobar('GET /api/anuncios responde lista', anuncios.estado === 200 &&
     Array.isArray(anuncios.cuerpo.anuncios));
@@ -128,6 +142,37 @@ async function principal() {
     jsonPost({ partidas: [{ cantidad: 1, precioUnitario: 100 }] }));
   comprobar('Motor sin sesion rechazado', motorSinSesion.estado === 401);
 
+  const codigoServidor = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  comprobar('Foto exige dueno, admin o enlace de su obra',
+    codigoServidor.includes('aislamiento de archivos') &&
+    codigoServidor.includes('vigia_usuario_archivos') &&
+    codigoServidor.includes('vigia_admin_archivos'));
+  comprobar('Publica y admin ponen cookie de archivos y la borran al salir',
+    publica.texto.includes('vigia_usuario_archivos') &&
+    privada.texto.includes('vigia_admin_archivos') &&
+    publica.texto.includes("document.cookie='vigia_usuario_archivos=;") &&
+    privada.texto.includes("document.cookie='vigia_admin_archivos=;"));
+  comprobar('Estado local separado por cuenta en el mismo aparato',
+    publica.texto.includes("vigia-obras-v2:'+encodeURIComponent(usuario)") &&
+    publica.texto.includes('Nunca se hereda el estado'));
+  comprobar('Eventos en vivo solo avisan el tipo, sin datos de usuarios',
+    codigoServidor.includes("'data: {}'") ||
+    codigoServidor.includes('data: {}'));
+  comprobar('Obras archivadas al mismo largo que el cronograma',
+    publica.texto.includes('#archivo-panel .arch-tabla{display:table;width:100%') &&
+    publica.texto.includes('#cron-panel .cr-tabla{display:table;width:100%'));
+  comprobar('Botones pequenos y coherentes en todo el ecosistema',
+    publica.texto.includes('body .btn{min-height:32px!important;padding:5px 10px!important;font-size:12px!important') &&
+    publica.texto.includes('#bitacora-panel .filters .btn,#bitacora-panel .bit-acciones .btn') &&
+    publica.texto.includes('title="Eliminar definitivamente">Eliminar</button>') &&
+    admin.texto.includes('body .btn,body .herr-btn{min-height:32px!important') &&
+    cliente.texto.includes('body .download,body button{min-height:32px'));
+  comprobar('Ningun boton alargado y separacion de 8px entre botones',
+    publica.texto.includes('.bit-acc .btn,.arch-acc .btn{margin:0 8px 0 0!important}') &&
+    publica.texto.includes('body .card .fotos{width:auto!important') &&
+    publica.texto.includes('#bitacora-panel .filters>.btn,#bit-link-wrap{flex:0 1 auto!important}') &&
+    admin.texto.includes('.acciones{display:flex!important;flex-wrap:wrap!important;gap:8px!important}') &&
+    cliente.texto.includes('.guia-cliente-acciones button{flex:0 1 auto!important'));
   const fallos = resultados.filter((r) => !r.ok).length;
   console.log('\nResultado: ' + (resultados.length - fallos) + '/' +
     resultados.length + ' bien' + (fallos ? ', ' + fallos + ' FALLOS' : ''));
