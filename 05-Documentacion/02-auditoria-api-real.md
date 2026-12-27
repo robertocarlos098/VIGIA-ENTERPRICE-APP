@@ -83,7 +83,7 @@ lanzamiento y estabilidad con 70 ingenieros en paralelo) -> OK.
   a la tarjeta de la obra.
 - Service worker v17 para no servir la version anterior.
 
-## 4.12.81UI: aislamiento por usuario, Supabase y notificaciones
+## 4.12.80UI: aislamiento por usuario, Supabase y notificaciones
 
 - Prueba con dos ingenieros: el estado, las obras, las fotos y los
   enlaces de cada uno quedan separados por usuario; ni con el mismo id
@@ -102,7 +102,7 @@ lanzamiento y estabilidad con 70 ingenieros en paralelo) -> OK.
 - Credenciales: correo y contrasena contra Supabase Auth; el servidor
   valida el token en cada peticion y el admin rechaza clave mala (401).
 
-## 4.12.81UI: acabado premium
+## 4.12.80UI: acabado premium
 
 - Capa CSS premium en ingenieros, cliente y admin: letras contenidas,
   botones de 36px (32px los pequenos), login de 336px con campos de
@@ -110,15 +110,3 @@ lanzamiento y estabilidad con 70 ingenieros en paralelo) -> OK.
 - Solo presentacion: no se tocaron funciones, logo ni ribbon.
 - Verificado en navegador movil: panel 336px, boton principal 42px,
   barra de estado 38px, sin errores de pagina.
-
-## 4.12.81UI: cliente nuevo de indicadores unido
-
-- Se quito el HTML viejo del cliente y se puso el nuevo con panel
-  compacto: presupuesto contra gastado, gastos por categoria (dona),
-  curva de avance programado contra real y barras semanales.
-- Conexion real: el servidor entrega finanzas y gastos en
-  /api/cliente desde las partidas del presupuesto y los gastos por
-  empleados que el ingeniero agrega en VIGIA; sin valores, el portal
-  dice sin datos, no inventa.
-- Admin sigue llegando por /api/anuncios a la campana del cliente y
-  de ingenieros. Capa premium conservada sin pisar los indicadores.

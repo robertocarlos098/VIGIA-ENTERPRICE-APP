@@ -70,11 +70,11 @@ async function principal() {
   const salud = await pedir('/api/salud');
   comprobar('GET /api/salud responde', salud.estado === 200 && salud.cuerpo.ok,
     'version ' + salud.cuerpo.version);
-  comprobar('Version del backend 4.12.81UI', salud.cuerpo.version === '4.12.81UI');
+  comprobar('Version del backend 4.12.80UI', salud.cuerpo.version === '4.12.80UI');
 
   const publica = await pedir('/');
   comprobar('GET / publica ingenieros', publica.estado === 200 &&
-    publica.texto.includes("VERSION_APP='4.12.81UI'"));
+    publica.texto.includes("VERSION_APP='4.12.80UI'"));
   const instalar = await pedir('/instalar');
   comprobar('GET /instalar misma publica', instalar.estado === 200 &&
     instalar.texto.length === publica.texto.length);
@@ -92,7 +92,7 @@ async function principal() {
     Array.isArray(manifest.cuerpo.icons) && manifest.cuerpo.icons.length === 3);
   const sw = await pedir('/service-worker.js');
   comprobar('Service worker versionado sin cache de /api', sw.estado === 200 &&
-    sw.texto.includes('4.12.81UI') && sw.texto.includes("startsWith('/api/')"));
+    sw.texto.includes('4.12.80UI') && sw.texto.includes("startsWith('/api/')"));
   const config = await pedir('/03-Compartido/01-configuracion.js');
   comprobar('Configuracion publica sin llave secreta', config.estado === 200 &&
     config.texto.includes('VIGIA_CONFIG') &&
@@ -105,8 +105,8 @@ async function principal() {
 
   const version = await pedir('/api/version');
   comprobar('GET /api/version alineada', version.estado === 200 &&
-    version.cuerpo.versionPublica === '4.12.81UI' &&
-    version.cuerpo.versionAdmin === '4.12.81UI');
+    version.cuerpo.versionPublica === '4.12.80UI' &&
+    version.cuerpo.versionAdmin === '4.12.80UI');
   const anuncios = await pedir('/api/anuncios');
   comprobar('GET /api/anuncios responde lista', anuncios.estado === 200 &&
     Array.isArray(anuncios.cuerpo.anuncios));

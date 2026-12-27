@@ -45,7 +45,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '4.12.81UI';
+const VERSION = '4.12.82UI';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -517,6 +517,46 @@ function anuncioPublico(registro, hoy) {
   };
 }
 
+
+/* Mensajes del admin para clientes: a todos o a un usuario. Llegan a
+   la campana de la app y, si son para todos, tambien al portal. */
+function limpiarMensaje(valor, id, previo) {
+  const textoMensaje = texto(valor && valor.texto, 1000).trim();
+  if (!textoMensaje) throw new ErrorHttp(400, 'Escribe el mensaje para el cliente.');
+  const destinoCrudo = texto(valor && valor.destinatario, 80).trim();
+  const destinatario = /^CL-[A-Z0-9]+$/.test(destinoCrudo) ? destinoCrudo : 'todos';
+  return {
+    id,
+    titulo: texto(valor && valor.titulo, 120).trim() || 'Mensaje de VIGIA',
+    texto: textoMensaje,
+    destinatario,
+    destinatarioNombre: destinatario === 'todos' ? 'Todos los clientes'
+      : texto(valor && valor.destinatarioNombre, 200).trim(),
+    activo: !(valor && (valor.activo === false || valor.activo === 'no' || valor.activo === 0)),
+    creadoEn: (previo && previo.value && previo.value.creadoEn) || ahora(),
+    actualizadoEn: ahora()
+  };
+}
+function mensajePublico(registro, clienteId) {
+  const v = registro && registro.value;
+  if (!esObjeto(v) || v.activo === false) return null;
+  if (v.destinatario && v.destinatario !== 'todos' &&
+      String(v.destinatario) !== String(clienteId || '')) return null;
+  const textoMensaje = texto(v.texto, 1000).trim();
+  if (!textoMensaje) return null;
+  return {
+    id: String(registro.id || v.id || ''),
+    tipo: 'mensaje',
+    titulo: texto(v.titulo, 120).trim() || 'Mensaje de VIGIA',
+    texto: textoMensaje,
+    enlace: '',
+    boton: '',
+    imagen: '',
+    orden: 0,
+    creadoEn: v.creadoEn || '',
+    actualizadoEn: registro.updated_at || v.actualizadoEn || ''
+  };
+}
 /* Un mes calendario despues: 19 dic -> 19 ene; 31 ene -> 28/29 feb. */
 function sumarUnMes(fechaISO) {
   const f = new Date(String(fechaISO || hoyISO()).slice(0, 10) + 'T12:00:00Z');
@@ -1659,6 +1699,7 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
     email: texto(usuario.email, 200),
     plan: acceso.nivel === 'basico' || acceso.enPrueba ? acceso.plan : (previoCliente.plan || acceso.plan),
     start: (previoCliente && previoCliente.start) || (acceso.prueba && acceso.prueba.inicio) || hoy,
+    creadoEn: (previoCliente && previoCliente.creadoEn) || (previoCliente ? ((previoCliente.start || hoy) + 'T00:00:00.000Z') : ahora()),
     expiry: acceso.vencimiento || sumarUnMes(hoy),
     status: acceso.suspendido ? acceso.estado : 'Activo',
     vigia: { usuarioId: usuario.id, obras: obras.length, ultimaSync: ahora() }
@@ -1670,6 +1711,9 @@ async function sincronizarPublicaAPrivada(almacen, usuario, estado) {
   }
   if (!mismoRegistro(previoCliente, cliente)) {
     await almacen.upsertRecord('nexgile_clients', clienteId, cliente, 'publica');
+    if (!previoCliente && typeof globalThis.__vigiaEmitirEvento === 'function') {
+      globalThis.__vigiaEmitirEvento('usuarios');
+    }
   }
 
   const vigentes = { nexgile_projects: new Set(), nexgile_documents: new Set(), nexgile_tasks: new Set(), nexgile_gps: new Set() };
@@ -2835,7 +2879,7 @@ const CSP_VIGIA = [
   "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net",
   "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com https://unpkg.com",
-  "img-src 'self' data: blob: https://server.arcgisonline.com https://tiles.openfreemap.org https://*.tile.openstreetmap.org https://*.googleusercontent.com https://maps.gstatic.com https://www.google.com",
+  "img-src 'self' data: blob: https://server.arcgisonline.com https://tiles.openfreemap.org https://*.tile.openstreetmap.org https://*.tile.opentopomap.org https://*.googleusercontent.com https://maps.gstatic.com https://www.google.com",
   "connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com https://tiles.openfreemap.org https://server.arcgisonline.com https://*.supabase.co",
   "worker-src 'self' blob:",
   "child-src 'self' blob:",
@@ -4365,7 +4409,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow">' +
-    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=4.12.81UI">' +
+    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=4.12.82UI">' +
     '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
     '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
     'background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#111827;line-height:1.5}' +
@@ -4392,7 +4436,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
     '.mov{display:grid;grid-template-columns:118px 1fr;gap:10px}.mov time{color:#64748b;font-size:12px;font-weight:700}' +
     '@media(max-width:560px){.caja{padding:18px 12px 42px}h1{font-size:25px}.fotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mov{grid-template-columns:1fr;gap:2px}.adj img{max-width:180px;max-height:140px}}' +
     'footer{color:#94a3b8;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.81UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.82UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
     '<span class="solo">SOLO LECTURA PARA EL CLIENTE</span>' +
     (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
     '<h1>' + escaparHtml(obra.name) + '</h1>' +
@@ -4499,7 +4543,7 @@ function paginaClienteTodas(obras, expiraEn, token) {
     '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
     '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
     'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.81UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.82UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
     '<h1>Sus obras</h1>' +
     '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
     (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
@@ -4543,6 +4587,7 @@ function crearServidor(opciones) {
      del admin lleguen al momento, sin esperar el polling. No cambia
      la logica: la publica escucha y usa su misma cargarAnuncios. */
   const clientesEventos = new Set();
+  globalThis.__vigiaEmitirEvento = emitirEvento;
   function emitirEvento(tipo) {
     const linea = 'event: ' + tipo + '\ndata: {}\n\n';
     for (const r of clientesEventos) {
@@ -4860,6 +4905,7 @@ function crearServidor(opciones) {
       valor = Object.assign({}, valor, { id });
       const previo = await almacen.getRecord(coleccion, id);
       if (coleccion === 'nexgile_anuncios') valor = limpiarAnuncio(valor, id, previo);
+      if (coleccion === 'nexgile_mensajes') valor = limpiarMensaje(valor, id, previo);
       if (coleccion === 'nexgile_actualizacion_software') valor = limpiarActualizacionSoftware(valor);
       let registro;
       if (coleccion === 'nexgile_documents' && esArchivoEnEstado(valor.src)) {
@@ -4888,6 +4934,7 @@ function crearServidor(opciones) {
         almacen, coleccion, accion === 'records.create' ? 'create' : 'replace', previo, valor
       ).catch((e) => console.error('sync privada->publica:', e.message));
       if (coleccion === 'nexgile_anuncios' && typeof emitirEvento === 'function') emitirEvento('anuncios');
+      if (coleccion === 'nexgile_mensajes' && typeof emitirEvento === 'function') emitirEvento('mensajes');
       if (coleccion !== 'nexgile_audit') {
         const auditId = 'AUD-' + crypto.randomUUID();
         await almacen.upsertRecord('nexgile_audit', auditId, {
@@ -4905,6 +4952,7 @@ function crearServidor(opciones) {
         await sincronizarPrivadaAPublica(almacen, coleccion, 'delete', previo, null)
           .catch((e) => console.error('sync privada->publica:', e.message));
       if (coleccion === 'nexgile_anuncios' && typeof emitirEvento === 'function') emitirEvento('anuncios');
+      if (coleccion === 'nexgile_mensajes' && typeof emitirEvento === 'function') emitirEvento('mensajes');
         if (coleccion !== 'nexgile_audit') {
           const auditId = 'AUD-' + crypto.randomUUID();
           await almacen.upsertRecord('nexgile_audit', auditId, {
@@ -5050,6 +5098,7 @@ function crearServidor(opciones) {
         limitar(req, 'registro:' + correo, 6);
         const cuentaNueva = await registrarUsuarioSupabase(env, correo, contrasena);
         await registrarSeguridad('Registro de usuario nuevo', correo);
+        if (typeof emitirEvento === 'function') emitirEvento('usuarios');
         return responder(res, 200, cuentaNueva);
       }
       if (ruta === '/api/presencia/ingeniero' && req.method === 'POST') {
@@ -5955,6 +6004,26 @@ function crearServidor(opciones) {
             String(b.actualizadoEn).localeCompare(String(a.actualizadoEn)))
           .slice(0, 10);
         return responder(res, 200, { ok: true, anuncios },
+          { 'Cache-Control': 'no-store' });
+      }
+      if (ruta === '/api/mensajes' && req.method === 'GET') {
+        limitar(req, 'mensajes', 240);
+        /* Sin sesion solo salen los mensajes para todos (portal del
+           cliente). Con sesion salen tambien los de ese usuario. */
+        let clienteId = '';
+        if (req.headers.authorization) {
+          try {
+            const usuarioMensaje = await usuarioPublico(req);
+            clienteId = idCorto('CL', usuarioMensaje.id);
+          } catch (e) { clienteId = ''; }
+        }
+        const mensajes = (await almacen.listRecords('nexgile_mensajes', 500))
+          .map((registro) => mensajePublico(registro, clienteId))
+          .filter(Boolean)
+          .sort((a, b) => String(b.actualizadoEn)
+            .localeCompare(String(a.actualizadoEn)))
+          .slice(0, 20);
+        return responder(res, 200, { ok: true, mensajes },
           { 'Cache-Control': 'no-store' });
       }
       if (ruta === '/api/enlaces' && req.method === 'POST') {

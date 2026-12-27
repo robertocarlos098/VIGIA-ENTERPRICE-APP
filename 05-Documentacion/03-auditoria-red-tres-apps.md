@@ -1,4 +1,4 @@
-# Auditoria de red entre las tres apps - VIGIA 4.12.81UI
+# Auditoria de red entre las tres apps - VIGIA 4.12.80UI
 
 Fecha: 26/12/2026. Revision real del codigo y pruebas en servidor local.
 
@@ -28,7 +28,7 @@ Fecha: 26/12/2026. Revision real del codigo y pruebas en servidor local.
 
 ## Cabos sueltos (no bloquean el lanzamiento)
 
-1. Pago por transferencia: agregado en 4.12.81UI el boton Reportar
+1. Pago por transferencia: agregado en 4.12.80UI el boton Reportar
    transferencia en Ajustes > Planes y pagos (banco y referencia).
    Queda Pendiente y el admin lo aprueba en Pagos recibidos.
 2. PayPal dentro de la app (crear orden y capturar): el servidor lo tiene,

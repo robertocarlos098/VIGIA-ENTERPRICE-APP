@@ -4,7 +4,7 @@
    La copia guardada solo entra si la red falla (sin internet).
    Al activarse una version nueva borra las caches viejas, sin
    recargar de golpe ninguna ventana abierta. */
-const CACHE = 'vigia-red-primero-4.12.81UI-v129';
+const CACHE = 'vigia-red-primero-4.12.83UI-v131';
 
 /* La version nueva del service worker entra sola, sin esperar a que
    el cliente toque un boton ni recargar la app abierta. */

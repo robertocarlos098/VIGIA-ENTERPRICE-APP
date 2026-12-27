@@ -1,4 +1,4 @@
-# VIGIA 4.12.81UI
+# VIGIA 4.12.80UI
 
 - Cronograma: la tabla de fechas y vencimientos queda completa, al mismo ancho que el diagrama de abajo.
 
@@ -33,7 +33,7 @@ Un solo backend sirve y comunica las dos aplicaciones sin mezclarlas:
   borra el token del navegador y lo revoca en el servidor.
   La pantalla tambien se ve al abrir el HTML suelto, pero entrar solo
   funciona desde Render en /privada, donde vive el backend.
-- Version actual: VIGIA 4.12.81UI. Al subir una version nueva a Render,
+- Version actual: VIGIA 4.12.80UI. Al subir una version nueva a Render,
   la publica y el admin revisan /api/version al abrir, al volver a la
   app, al recuperar internet y cada 5 minutos. Si hay version mayor,
   aparece Hay una actualizacion de VIGIA con el boton Actualizar la
