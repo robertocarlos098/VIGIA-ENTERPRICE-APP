@@ -70,11 +70,19 @@ async function principal() {
   const salud = await pedir('/api/salud');
   comprobar('GET /api/salud responde', salud.estado === 200 && salud.cuerpo.ok,
     'version ' + salud.cuerpo.version);
-  comprobar('Version del backend 4.12.89UI', salud.cuerpo.version === '4.12.89UI');
+  comprobar('Version del backend 4.12.91UI', salud.cuerpo.version === '4.12.91UI');
 
+  const configPagos = await pedir('/api/pagos/config');
+  comprobar('Oferta publica en la moneda del admin DOP USD EUR',
+    configPagos.estado === 200 && configPagos.cuerpo.monedaOferta === 'DOP' &&
+    configPagos.cuerpo.tasasOferta && configPagos.cuerpo.tasasOferta.USD > 1 &&
+    configPagos.cuerpo.tasasOferta.EUR > 1);
   const publica = await pedir('/');
   comprobar('GET / publica ingenieros', publica.estado === 200 &&
-    publica.texto.includes("VERSION_APP='4.12.89UI'"));
+    publica.texto.includes("VERSION_APP='4.12.91UI'"));
+  comprobar('Publica pinta la oferta con monedaOferta y tasasOferta',
+    publica.texto.includes('config.monedaOferta') &&
+    publica.texto.includes('config.tasasOferta'));
   const instalar = await pedir('/instalar');
   comprobar('GET /instalar misma publica', instalar.estado === 200 &&
     instalar.texto.length === publica.texto.length);
@@ -106,7 +114,7 @@ async function principal() {
     Array.isArray(manifest.cuerpo.icons) && manifest.cuerpo.icons.length === 3);
   const sw = await pedir('/service-worker.js');
   comprobar('Service worker versionado sin cache de /api', sw.estado === 200 &&
-    sw.texto.includes('4.12.89UI-v137') && sw.texto.includes("startsWith('/api/')"));
+    sw.texto.includes('4.12.91UI-v138') && sw.texto.includes("startsWith('/api/')"));
   const config = await pedir('/03-Compartido/01-configuracion.js');
   comprobar('Configuracion publica sin llave secreta', config.estado === 200 &&
     config.texto.includes('VIGIA_CONFIG') &&
@@ -119,8 +127,8 @@ async function principal() {
 
   const version = await pedir('/api/version');
   comprobar('GET /api/version alineada', version.estado === 200 &&
-    version.cuerpo.versionPublica === '4.12.89UI' &&
-    version.cuerpo.versionAdmin === '4.12.89UI');
+    version.cuerpo.versionPublica === '4.12.91UI' &&
+    version.cuerpo.versionAdmin === '4.12.91UI');
   const anuncios = await pedir('/api/anuncios');
   comprobar('GET /api/anuncios responde lista', anuncios.estado === 200 &&
     Array.isArray(anuncios.cuerpo.anuncios));
@@ -173,6 +181,18 @@ async function principal() {
     publica.texto.includes('#bitacora-panel .filters>.btn,#bit-link-wrap{flex:0 1 auto!important}') &&
     admin.texto.includes('.acciones{display:flex!important;flex-wrap:wrap!important;gap:8px!important}') &&
     cliente.texto.includes('.guia-cliente-acciones button{flex:0 1 auto!important'));
+  comprobar('Tema oscuro gris de la foto en las tres areas',
+    publica.texto.includes('--vigia-superficie:#1c1c1e;--vigia-superficie2:#2c2c2e;--vigia-borde:#3a3a3c') &&
+    admin.texto.includes('--superficie:#1c1c1e;--superficie2:#2c2c2e') &&
+    cliente.texto.includes('--paper:#1c1c1e;--bg:#000000'));
+  comprobar('Admin sin pantallazo: splash con estilo en el head y logo 76',
+    admin.texto.indexOf('id="vigia-admin-splash-critico"') > 0 &&
+    admin.texto.indexOf('id="vigia-admin-splash-critico"') < admin.texto.indexOf('<body') &&
+    admin.texto.includes('width="76" height="76"'));
+  comprobar('Admin boton moneda DOP USD EUR para las ofertas',
+    admin.texto.includes('data-moneda-admin') &&
+    admin.texto.includes('Moneda de las ofertas') &&
+    admin.texto.includes('monedaOferta:monedaAdmin'));
   const fallos = resultados.filter((r) => !r.ok).length;
   console.log('\nResultado: ' + (resultados.length - fallos) + '/' +
     resultados.length + ' bien' + (fallos ? ', ' + fallos + ' FALLOS' : ''));
