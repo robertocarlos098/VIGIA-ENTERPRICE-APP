@@ -45,7 +45,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '4.12.91UI';
+const VERSION = '4.12.107UI';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -456,6 +456,38 @@ function fechaAnuncioValida(valor) {
   const s = texto(valor, 10).trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
 }
+/* Vencimiento programado desde el admin: dias que dura visible un
+   mensaje o anuncio (30 = un mes, 0 = sin vencimiento). Al vencer
+   deja de salir solo en la campana y en el portal, sin borrarlo. */
+function duracionDiasValida(valor, defecto) {
+  if (valor === undefined || valor === null || valor === '') return defecto;
+  const dias = Math.round(numero(valor, defecto));
+  if (!Number.isFinite(dias) || dias < 0) return defecto;
+  return Math.min(365, dias);
+}
+function sumarDiasISO(fechaISO, dias) {
+  const f = new Date(String(fechaISO || hoyISO()).slice(0, 10) + 'T12:00:00Z');
+  if (Number.isNaN(f.getTime())) return sumarDiasISO(hoyISO(), dias);
+  f.setUTCDate(f.getUTCDate() + dias);
+  return f.toISOString().slice(0, 10);
+}
+/* Mensajes y anuncios viejos sin vencimiento guardado no quedan
+   estaticos para siempre: vencen un mes despues de creados. */
+/* Fecha en que deja de salir: la guardada, o un mes desde creado
+   en los viejos. Duracion 0 = sin vencimiento, se queda. */
+function venceEfectivo(registro, v, fechaGuardada) {
+  if (fechaGuardada) return fechaGuardada;
+  if (Number(v.duracionDias) === 0) return '';
+  const base = String(v.creadoEn || v.actualizadoEn ||
+    (registro && registro.updated_at) || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(base) ? sumarDiasISO(base, 30) : '';
+}
+function vencioSinFecha(registro, v, hoy) {
+  const base = String(v.creadoEn || v.actualizadoEn ||
+    (registro && registro.updated_at) || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(base)) return false;
+  return hoy > sumarDiasISO(base, 30);
+}
 function limpiarAnuncio(valor, id, previo) {
   const titulo = texto(valor && valor.titulo, 120).trim();
   if (!titulo) throw new ErrorHttp(400, 'Escribe el titulo del anuncio.');
@@ -463,7 +495,14 @@ function limpiarAnuncio(valor, id, previo) {
   const enlace = enlaceAnuncioValido(enlaceCrudo);
   if (enlaceCrudo && !enlace) throw new ErrorHttp(400, 'El enlace del anuncio no es valido. Usa una direccion https://');
   const inicio = fechaAnuncioValida(valor && valor.inicio);
-  const fin = fechaAnuncioValida(valor && valor.fin);
+  const duracionDias = duracionDiasValida(valor && valor.duracionDias,
+    duracionDiasValida(previo && previo.value && previo.value.duracionDias, 30));
+  let fin = fechaAnuncioValida(valor && valor.fin);
+  /* Sin fecha Hasta, manda el vencimiento programado en el admin. */
+  if (!fin && valor && valor.duracionDias !== undefined &&
+      valor.duracionDias !== null && valor.duracionDias !== '' && duracionDias > 0) {
+    fin = sumarDiasISO(inicio || hoyISO(), duracionDias);
+  }
   if (inicio && fin && fin < inicio) throw new ErrorHttp(400, 'La fecha final del anuncio no puede ser antes del inicio.');
   return {
     id,
@@ -475,6 +514,7 @@ function limpiarAnuncio(valor, id, previo) {
     activo: !(valor && (valor.activo === false || valor.activo === 'no' || valor.activo === 0)),
     inicio,
     fin,
+    duracionDias,
     orden: Math.max(-999, Math.min(999, Math.round(numero(valor && valor.orden, 0)))),
     creadoEn: (previo && previo.value && previo.value.creadoEn) || ahora(),
     actualizadoEn: ahora()
@@ -502,6 +542,8 @@ function anuncioPublico(registro, hoy) {
   const inicio = fechaAnuncioValida(v.inicio);
   const fin = fechaAnuncioValida(v.fin);
   if ((inicio && hoy < inicio) || (fin && hoy > fin)) return null;
+  const venceAnuncio = venceEfectivo(registro, v, fin);
+  if (venceAnuncio && hoy > venceAnuncio) return null;
   const titulo = texto(v.titulo, 120).trim();
   if (!titulo) return null;
   const enlace = enlaceAnuncioValido(v.enlace);
@@ -513,6 +555,9 @@ function anuncioPublico(registro, hoy) {
     boton: texto(v.boton, 40).trim() || (enlace ? 'Ver mas' : ''),
     imagen: imagenAnuncioValida(v.imagen).startsWith('data:') ? '' : imagenAnuncioValida(v.imagen),
     orden: numero(v.orden, 0),
+    vence: venceAnuncio,
+    duracionDias: duracionDiasValida(v.duracionDias, 30),
+    creadoEn: v.creadoEn || '',
     actualizadoEn: registro.updated_at || v.actualizadoEn || ''
   };
 }
@@ -525,6 +570,14 @@ function limpiarMensaje(valor, id, previo) {
   if (!textoMensaje) throw new ErrorHttp(400, 'Escribe el mensaje para el cliente.');
   const destinoCrudo = texto(valor && valor.destinatario, 80).trim();
   const destinatario = /^CL-[A-Z0-9]+$/.test(destinoCrudo) ? destinoCrudo : 'todos';
+  const duracionDias = duracionDiasValida(valor && valor.duracionDias, 30);
+  /* Pausar/activar manda el valor completo con su vence: se respeta.
+     Editar o enviar de nuevo programa el vencimiento desde hoy. */
+  const vencePrevio = fechaAnuncioValida(previo && previo.value && previo.value.vence);
+  const vence = (valor && fechaAnuncioValida(valor.vence) &&
+      fechaAnuncioValida(valor.vence) === vencePrevio)
+    ? vencePrevio
+    : (duracionDias > 0 ? sumarDiasISO(hoyISO(), duracionDias) : '');
   return {
     id,
     titulo: texto(valor && valor.titulo, 120).trim() || 'Mensaje de VIGIA',
@@ -533,17 +586,21 @@ function limpiarMensaje(valor, id, previo) {
     destinatarioNombre: destinatario === 'todos' ? 'Todos los clientes'
       : texto(valor && valor.destinatarioNombre, 200).trim(),
     activo: !(valor && (valor.activo === false || valor.activo === 'no' || valor.activo === 0)),
+    duracionDias,
+    vence,
     creadoEn: (previo && previo.value && previo.value.creadoEn) || ahora(),
     actualizadoEn: ahora()
   };
 }
-function mensajePublico(registro, clienteId) {
+function mensajePublico(registro, clienteId, hoy) {
   const v = registro && registro.value;
   if (!esObjeto(v) || v.activo === false) return null;
   if (v.destinatario && v.destinatario !== 'todos' &&
       String(v.destinatario) !== String(clienteId || '')) return null;
   const textoMensaje = texto(v.texto, 1000).trim();
   if (!textoMensaje) return null;
+  const vence = venceEfectivo(registro, v, fechaAnuncioValida(v.vence));
+  if (hoy && vence && hoy > vence) return null;
   return {
     id: String(registro.id || v.id || ''),
     tipo: 'mensaje',
@@ -553,6 +610,8 @@ function mensajePublico(registro, clienteId) {
     boton: '',
     imagen: '',
     orden: 0,
+    vence,
+    duracionDias: duracionDiasValida(v.duracionDias, 30),
     creadoEn: v.creadoEn || '',
     actualizadoEn: registro.updated_at || v.actualizadoEn || ''
   };
@@ -4421,7 +4480,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
   return '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow">' +
-    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=4.12.91UI">' +
+    '<link rel="icon" type="image/png" href="/03-Compartido/icon-192.png?v=4.12.102UI">' +
     '<title>' + escaparHtml(obra.name) + ' · Avance de obra</title><style>' +
     '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;' +
     'background:linear-gradient(180deg,#f8fafc,#eef2f7);color:#111827;line-height:1.5}' +
@@ -4448,7 +4507,7 @@ function paginaCliente(obra, entradas, expiraEn, volver, tokenEnlace) {
     '.mov{display:grid;grid-template-columns:118px 1fr;gap:10px}.mov time{color:#64748b;font-size:12px;font-weight:700}' +
     '@media(max-width:560px){.caja{padding:18px 12px 42px}h1{font-size:25px}.fotos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mov{grid-template-columns:1fr;gap:2px}.adj img{max-width:180px;max-height:140px}}' +
     'footer{color:#94a3b8;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.91UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.102UI" alt="VIGIA"><span>VIGIA · CONTROL LEGAL DE OBRA</span></div>' +
     '<span class="solo">SOLO LECTURA PARA EL CLIENTE</span>' +
     (volver ? '<p><a href="' + escaparHtml(volver) + '">← Todas las obras</a></p>' : '') +
     '<h1>' + escaparHtml(obra.name) + '</h1>' +
@@ -4555,7 +4614,7 @@ function paginaClienteTodas(obras, expiraEn, token) {
     '.fila{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}' +
     '.muted{color:#6b7280;font-size:13px}.ver{color:#2563eb;font-weight:700;margin-top:8px}' +
     'footer{color:#9ca3af;font-size:12px;margin-top:28px}</style></head><body><div class="caja">' +
-    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.91UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
+    '<div class="marca"><img src="/03-Compartido/logo-vigia.png?v=4.12.102UI" alt="VIGIA" style="width:46px;height:46px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:10px">VIGIA · CONTROL LEGAL DE OBRA</div>' +
     '<h1>Sus obras</h1>' +
     '<p class="zona">Toque una obra para ver su avance, fotos y bitácora. Solo lectura.</p>' +
     (tarjetas || '<p class="zona">Todavía no hay obras para mostrar.</p>') +
@@ -5290,8 +5349,7 @@ function crearServidor(opciones) {
           const hoySalud = ahora().slice(0, 10);
           anunciosActivosSalud = filasAnuncios.filter((f) => {
             const v = (f && f.value) || {};
-            return v.activo !== false && (!v.inicio || v.inicio <= hoySalud) &&
-              (!v.fin || v.fin >= hoySalud);
+            return anuncioPublico(f, hoySalud) !== null;
           }).length;
         } catch (e) { anunciosActivosSalud = 0; }
         let supabaseHostSalud = '';
@@ -5493,7 +5551,7 @@ function crearServidor(opciones) {
       if (ruta === '/cliente' || ruta === '/portal-cliente') {
         return servirHtml(req, res, RUTA_CLIENTE);
       }
-      if (ruta === '/privada' || ruta === '/admin') {
+      if (ruta === '/privada' || ruta === '/admin' || ruta === '/admin-movil') {
         const marcaPuente = '<script data-nexgile-puente-backend>';
         const config = '<script>window.NEXGILE_CONFIG={backend:true,apiBase:""};</script>';
         return servirHtml(req, res, RUTA_PRIVADA, (crudo) => crudo.includes(marcaPuente)
@@ -5514,9 +5572,12 @@ function crearServidor(opciones) {
       }
 
       if (ruta === '/03-Compartido/manifest.webmanifest' ||
-          ruta.endsWith('/03-Compartido/manifest.webmanifest')) {
+          ruta.endsWith('/03-Compartido/manifest.webmanifest') ||
+          ruta === '/03-Compartido/manifest-admin-movil.webmanifest') {
         return responder(res, 200,
-          leerArchivoCache(path.join(RAIZ, '02-Frontend', '03-Compartido', 'manifest.webmanifest')),
+          leerArchivoCache(path.join(RAIZ, '02-Frontend', '03-Compartido',
+            ruta.endsWith('manifest-admin-movil.webmanifest')
+              ? 'manifest-admin-movil.webmanifest' : 'manifest.webmanifest')),
           { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-store' });
       }
       if (ruta === '/service-worker.js') {
@@ -5982,7 +6043,7 @@ function crearServidor(opciones) {
           }
         }
         if (!enlaceFoto && foto.usuarioId) {
-          /* 4.12.91UI aislamiento de archivos: conocer la direccion de
+          /* 4.12.102UI aislamiento de archivos: conocer la direccion de
              una foto ya no basta. La abre su ingeniero con sesion, el
              administrador, o el cliente con su enlace de esa obra
              (arriba). La imagen de un anuncio activo es para todos. */
@@ -6071,7 +6132,7 @@ function crearServidor(opciones) {
           } catch (e) { clienteId = ''; }
         }
         const mensajes = (await almacen.listRecords('nexgile_mensajes', 500))
-          .map((registro) => mensajePublico(registro, clienteId))
+          .map((registro) => mensajePublico(registro, clienteId, hoyISO()))
           .filter(Boolean)
           .sort((a, b) => String(b.actualizadoEn)
             .localeCompare(String(a.actualizadoEn)))

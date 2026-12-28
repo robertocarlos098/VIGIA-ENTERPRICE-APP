@@ -70,7 +70,7 @@ async function principal() {
   const salud = await pedir('/api/salud');
   comprobar('GET /api/salud responde', salud.estado === 200 && salud.cuerpo.ok,
     'version ' + salud.cuerpo.version);
-  comprobar('Version del backend 4.12.91UI', salud.cuerpo.version === '4.12.91UI');
+  comprobar('Version del backend 4.12.101UI', salud.cuerpo.version === '4.12.101UI');
 
   const configPagos = await pedir('/api/pagos/config');
   comprobar('Oferta publica en la moneda del admin DOP USD EUR',
@@ -79,7 +79,13 @@ async function principal() {
     configPagos.cuerpo.tasasOferta.EUR > 1);
   const publica = await pedir('/');
   comprobar('GET / publica ingenieros', publica.estado === 200 &&
-    publica.texto.includes("VERSION_APP='4.12.91UI'"));
+    publica.texto.includes("VERSION_APP='4.12.101UI'"));
+  comprobar('Concepto movil pulido en la publica',
+    publica.texto.includes('id="vigia-concepto-movil"') &&
+    publica.texto.includes('#gps-sec .gmap'));
+  comprobar('Indicadores en barra fina, sin tarjetas grandes',
+    publica.texto.includes('id="vigia-kpi-barra-fina"') &&
+    publica.texto.includes('.resumen-sub{display:none!important}'));
   comprobar('Publica pinta la oferta con monedaOferta y tasasOferta',
     publica.texto.includes('config.monedaOferta') &&
     publica.texto.includes('config.tasasOferta'));
@@ -114,7 +120,7 @@ async function principal() {
     Array.isArray(manifest.cuerpo.icons) && manifest.cuerpo.icons.length === 3);
   const sw = await pedir('/service-worker.js');
   comprobar('Service worker versionado sin cache de /api', sw.estado === 200 &&
-    sw.texto.includes('4.12.91UI-v138') && sw.texto.includes("startsWith('/api/')"));
+    sw.texto.includes('4.12.101UI-v138') && sw.texto.includes("startsWith('/api/')"));
   const config = await pedir('/03-Compartido/01-configuracion.js');
   comprobar('Configuracion publica sin llave secreta', config.estado === 200 &&
     config.texto.includes('VIGIA_CONFIG') &&
@@ -127,8 +133,8 @@ async function principal() {
 
   const version = await pedir('/api/version');
   comprobar('GET /api/version alineada', version.estado === 200 &&
-    version.cuerpo.versionPublica === '4.12.91UI' &&
-    version.cuerpo.versionAdmin === '4.12.91UI');
+    version.cuerpo.versionPublica === '4.12.101UI' &&
+    version.cuerpo.versionAdmin === '4.12.101UI');
   const anuncios = await pedir('/api/anuncios');
   comprobar('GET /api/anuncios responde lista', anuncios.estado === 200 &&
     Array.isArray(anuncios.cuerpo.anuncios));

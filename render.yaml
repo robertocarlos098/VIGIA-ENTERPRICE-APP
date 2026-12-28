@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: nexgile-vigia
+    name: vigia-sio1
     runtime: docker
     plan: free
     healthCheckPath: /api/salud
