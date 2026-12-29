@@ -1,30 +1,38 @@
-VIGIA proyecto completo 4.12.107UI: VIGIA + cliente + admin
-==============================================================
-Sin mobile. Solo tres areas:
-  /          VIGIA ingenieros 4.12.107UI, con su login original
-  /cliente   portal del cliente 4.12.103UI, sin tocar
-  /privada   admin 4.12.105UI, sin tocar (tambien /admin)
-  /api/salud debe responder ok
+VIGIA proyecto completo 4.12.113UI: publica + admin + cliente + mobile
+======================================================================
+Las tres apps van tal cual fueron entregadas, sin cambios:
+  02-Frontend/01-Publica/index.html   VIGIA publica 4.12.113UI
+  02-Frontend/02-Privada/index.html   VIGIA admin
+  02-Frontend/04-Cliente/index.html   VIGIA cliente
+Con el GPS y el ribbon corregidos y las partes de admin y cliente.
+La version 4.12.113UI esta puesta en el resto para que todo
+funcione en cadena: backend, service worker y paquetes.
 
-NOVEDAD 4.12.107UI
-  Obras archivadas a todo el ancho, ordenada como Cronograma:
-  obra en negrita con su zona debajo, codigo, avance, estado
-  Archivada y acciones a la derecha.
-  Tema oscuro gris iOS en toda la app y menus: fondo #1c1c1e,
-  panel y hoja #242426, tarjeta y grupo #2c2c2e, boton y campo
-  #3a3a3c. Tema claro igual, GPS claro blanco como la 106.
-  Admin y cliente no se tocaron.
+RUTAS AL DESPLEGAR
+  /          publica ingenieros, con su login
+  /privada   admin
+  /cliente   portal del cliente
+  /mobile    VIGIA Mobile
+  /instalar  instalar la app
+  /api/salud debe responder ok y version 4.12.113UI
 
-EN TU MAC
-  1. Doble clic al ZIP: se crea la carpeta
-     VIGIA-4.12.107UI-proyecto-completo.
-  2. Abre esa carpeta. Adentro deben verse 01-Backend,
-     02-Frontend, Dockerfile, render.yaml y package.json.
-  3. En GitHub sube TODO el contenido de adentro de la carpeta,
-     no la carpeta dentro de otra carpeta. En la raiz del repo
-     deben quedar 01-Backend y 02-Frontend.
-  4. Render vigia-sio1 despliega solo al subir a GitHub.
-     No cambies el nombre ni las variables que ya estan.
+SUBIR A GITHUB
+  Sube TODO el contenido de este ZIP a la raiz del repositorio.
+  En la raiz deben verse: 01-Backend, 02-Frontend, Dockerfile,
+  Procfile, package.json, render.yaml. Sin carpeta dentro de carpeta
+  y sin archivos _1 duplicados.
 
-Si GitHub te deja archivos viejos con _1 o _2, borralos del repo:
-este ZIP va limpio, un solo index.html por area.
+RENDER
+  Tu servicio vigia-sio1 despliega solo al subir a GitHub.
+  No cambies el nombre ni las variables que ya estan.
+
+4.12.113UI: Obras archivadas con codigo nuevo y botones
+normales: Informe diario (PDF), Descargar PDF, Recuperar y
+Eliminar definitivamente al tamano normal de VIGIA.
+
+4.12.113UI: botones de debajo pequenos igual que el Eliminar
+de arriba: Informe diario (PDF), Descargar PDF, Recuperar y
+Eliminar definitivamente a 28px.
+
+4.12.113UI: solo el fallo de los botones de debajo, pequenos
+directo en cada boton (28px). Nada mas se toco.

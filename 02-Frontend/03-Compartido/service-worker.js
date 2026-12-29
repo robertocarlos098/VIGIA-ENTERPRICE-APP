@@ -4,7 +4,7 @@
    La copia guardada solo entra si la red falla (sin internet).
    Al activarse una version nueva borra las caches viejas, sin
    recargar de golpe ninguna ventana abierta. */
-const CACHE = 'vigia-red-primero-4.12.107UI-v139';
+const CACHE = 'vigia-red-primero-4.12.113UI-v143';
 
 /* La version nueva del service worker entra sola, sin esperar a que
    el cliente toque un boton ni recargar la app abierta. */
@@ -14,7 +14,7 @@ self.addEventListener('install', (event) => {
        la app abre igual en vez de quedar en blanco. */
     try {
       const cache = await caches.open(CACHE);
-      await Promise.all(['/', '/privada', '/admin', '/cliente'].map(async (ruta) => {
+      await Promise.all(['/', '/privada', '/admin', '/movil'].map(async (ruta) => {
         const respuesta = await fetch(ruta, { cache: 'no-store' });
         if (respuesta.ok) await cache.put(ruta, respuesta.clone());
       }));

@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=4.12.105UI">
-<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=4.12.105UI">
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=4.12.109UI">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=4.12.109UI">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -411,14 +411,14 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <script>/* Tema del equipo desde el primer pintado, sin destello. */
 if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)document.body.classList.add('tema-oscuro');</script>
 <div id="vigia-splash-admin" aria-hidden="true"><div class="splash-caja">
-<img src="../03-Compartido/logo-vigia.png?v=4.12.105UI" alt="">
+<img src="../03-Compartido/logo-vigia.png?v=4.12.109UI" alt="">
 <b>VIGIA</b><small>Control legal de obra</small><span class="splash-cargando">Cargando</span><span class="splash-barra" aria-hidden="true"><i></i></span>
 </div></div>
 
 <section id="login">
   <form class="login-caja" id="form-login">
     <div class="login-top">
-      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=4.12.105UI" alt="VIGIA · Control Legal de Obra">
+      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=4.12.109UI" alt="VIGIA · Control Legal de Obra">
       <h1>ADMINISTRACIÓN <span>DE VIGIA</span></h1>
       <p>Panel de Administración</p>
     </div>
@@ -451,7 +451,7 @@ if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)
 <section id="panel">
   <aside>
     <div class="marca">
-      <img class="logo-vigia-admin" src="../03-Compartido/logo-vigia.png?v=4.12.105UI" alt="Logo de VIGIA">
+      <img class="logo-vigia-admin" src="../03-Compartido/logo-vigia.png?v=4.12.109UI" alt="Logo de VIGIA">
       <h1>VIGIA</h1><p>Ingeniería en Control</p>
     </div>
     <nav id="menu"></nav>
@@ -512,7 +512,7 @@ if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '4.12.105UI';
+var VERSION_ADMIN = '4.12.109UI';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],mensajes:[],cobro:null,ayudaCliente:null};
 var vista = 'dashboard';
@@ -1085,6 +1085,56 @@ async function ejecutar(btn,texto,fn,mensaje){
  if(btn){btn.disabled=true;btn.dataset.texto=btn.textContent;btn.textContent=textoAdmin(texto)}
  try{var r=await fn();aviso(typeof r==='string'&&r?r:mensaje);programarCarga(btn)}
  catch(e){aviso(e.message);if(btn){btn.disabled=false;btn.textContent=btn.dataset.texto||textoAdmin('Guardar')}}
+}
+/* Confirmacion real en la app: despues de guardar, se consulta la
+   misma ruta publica que lee la app y se dice en claro si ya llega.
+   Sin esto el admin decia "guardado" aunque la app no lo mostrara. */
+async function consultarAppPublica(ruta){
+ var r=await fetch(API+ruta,{cache:'no-store',headers:{Accept:'application/json'}});
+ if(!r.ok)throw new Error('HTTP '+r.status);
+ return r.json();
+}
+async function confirmarMensajeEnApp(valor){
+ if(!valor.activo)return 'Mensaje guardado pausado: no sale en la campana hasta activarlo.';
+ if(valor.destinatario!=='todos')
+  return 'Mensaje guardado para '+valor.destinatarioNombre+': le sale en la campana de su app y de su portal al entrar.';
+ try{
+  var j=await consultarAppPublica('/api/mensajes');
+  var vivo=j&&Array.isArray(j.mensajes)&&j.mensajes.some(function(m){return String(m.id)===String(valor.id)});
+  return vivo?'Mensaje enviado y confirmado: ya llega a la campana de la app y del portal de todos los clientes.'
+   :'Mensaje guardado, pero todavia no sale en la campana de la app: revisa que este activo y su duracion.';
+ }catch(e){return 'Mensaje guardado, pero no pude confirmar ahora si ya llega a la campana de la app.'}
+}
+async function confirmarCobroEnApp(valor){
+ try{
+  var j=await consultarAppPublica('/api/pagos/config');
+  function planApp(id){return (Array.isArray(j.planes)?j.planes:[]).filter(function(p){return p.id===id})[0]||{}}
+  function igualPlan(id){
+   var a=planApp(id),b=(valor.planes&&valor.planes[id])||{};
+   return Number(a.precio||0)===Number(b.precio||0)
+    &&Number(a.precioVisibleRD||0)===Number(b.precioVisibleRD||0)
+    &&Number(a.dias||0)===Number(b.dias||0);
+  }
+  var confirmado=!!j&&j.activo===valor.activo&&j.modo===valor.modo&&j.moneda===valor.moneda
+   &&String(j.correoPayPal||'')===String(valor.correoReceptor||'')
+   &&igualPlan('profesional')&&igualPlan('empresa');
+  return confirmado?'Pasarela y precios aplicados y confirmados: ya salen asi en Ajustes > Planes y pagos de la app. Ningun dato bancario se muestra.'
+   :'Pasarela guardada, pero la app todavia muestra otros precios o ajustes: espera unos segundos y vuelve a aplicar.';
+ }catch(e){return 'Pasarela guardada, pero no pude confirmar ahora si ya sale en la app.'}
+}
+async function confirmarAyudaEnApp(valor){
+ try{
+  var j=await pedir('/api/admin/acciones',{method:'POST',
+   body:JSON.stringify({action:'records.get',args:{collection:'nexgile_ayuda_cliente',id:'main'}})});
+  var v=(j.data&&j.data.value)||j.value||{};
+  var confirmado=String(v.correo||'')===String(valor.correo||'')
+   &&String(v.whatsapp||'')===String(valor.whatsapp||'')
+   &&String(v.texto||'')===String(valor.texto||'');
+  if(!confirmado)return 'Ayuda guardada, pero la base todavia devuelve el contacto anterior: vuelve a guardar.';
+  return (valor.correo||valor.whatsapp)
+   ?'Ayuda guardada y confirmada en la base: sale en la tarjeta ¿Necesitas ayuda? del portal cuando el cliente abra su enlace.'
+   :'Ayuda vacia y confirmada: en el portal del cliente no sale ningun contacto.';
+ }catch(e){return 'Ayuda guardada, pero no pude confirmar ahora el contacto en la base.'}
 }
 function leerArchivo(file){
  return new Promise(function(resolve,reject){
@@ -2305,10 +2355,12 @@ function enlazar(){
   var whatsapp=document.getElementById('ayuda-whatsapp').value.replace(/\D/g,'');
   var textoAyuda=document.getElementById('ayuda-texto').value.trim();
   if(correo&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)){aviso('Escribe un correo de ayuda válido o déjalo vacío.');return}
-  ejecutar(ga,'Guardando…',function(){return guardar('nexgile_ayuda_cliente','main',{
-   id:'main',correo:correo,whatsapp:whatsapp,texto:textoAyuda,
-   actualizadoEn:new Date().toISOString()
-  })},(correo||whatsapp)?'Ayuda guardada. Ya sale en el área cliente.':'Ayuda vacía. En el área cliente no sale ningún contacto.');
+  ejecutar(ga,'Guardando…',async function(){
+   var valorAyuda={id:'main',correo:correo,whatsapp:whatsapp,texto:textoAyuda,
+    actualizadoEn:new Date().toISOString()};
+   await guardar('nexgile_ayuda_cliente','main',valorAyuda);
+   return confirmarAyudaEnApp(valorAyuda);
+  },'Ayuda guardada.');
  };
  var gc=document.getElementById('guardar-cobro');
  if(gc)gc.onclick=function(){
@@ -2316,18 +2368,20 @@ function enlazar(){
    precio:Math.max(0,Number(document.getElementById('pp-precio-'+id).value||0)),
    precioVisibleRD:Math.max(0,Number(document.getElementById('pp-visible-'+id).value||0)),
    dias:Math.max(1,Number(document.getElementById('pp-dias-'+id).value||30))}}
-  ejecutar(gc,'Guardando…',function(){return guardar('nexgile_payment_method','main',{
-   id:'main',proveedor:'PayPal',
-   activo:document.getElementById('pp-activo').value==='si',
-   modo:document.getElementById('pp-modo').value,
-   moneda:document.getElementById('pp-moneda').value,
-   correoReceptor:document.getElementById('pp-correo').value.trim(),
-   linkTarjeta:{profesional:document.getElementById('pp-link-profesional').value.trim(),
-    empresa:document.getElementById('pp-link-empresa').value.trim()},
-   bancos:[],planes:{basico:{precio:0,precioVisibleRD:0,dias:0},
-    profesional:plan('profesional'),empresa:plan('empresa')},
-   actualizadoEn:new Date().toISOString()
-  })},'Pasarela y precios aplicados. Ya salen en Ajustes > Planes y pagos de la app pública. Ningún dato bancario se muestra.');
+  ejecutar(gc,'Guardando…',async function(){
+   var valorCobro={id:'main',proveedor:'PayPal',
+    activo:document.getElementById('pp-activo').value==='si',
+    modo:document.getElementById('pp-modo').value,
+    moneda:document.getElementById('pp-moneda').value,
+    correoReceptor:document.getElementById('pp-correo').value.trim(),
+    linkTarjeta:{profesional:document.getElementById('pp-link-profesional').value.trim(),
+     empresa:document.getElementById('pp-link-empresa').value.trim()},
+    bancos:[],planes:{basico:{precio:0,precioVisibleRD:0,dias:0},
+     profesional:plan('profesional'),empresa:plan('empresa')},
+    actualizadoEn:new Date().toISOString()};
+   await guardar('nexgile_payment_method','main',valorCobro);
+   return confirmarCobroEnApp(valorCobro);
+  },'Pasarela y precios aplicados.');
  };
  document.querySelectorAll('[data-aprobar-trf]').forEach(function(b){
   b.onclick=function(){
@@ -2463,9 +2517,7 @@ function enlazar(){
    else await crear('nexgile_mensajes',valor);
    mensajeEditando=null;
    try{localStorage.removeItem('vigia_admin_borrador_mensaje')}catch(e){}
-   return valor.activo?(valor.destinatario==='todos'?
-    'Mensaje enviado a todos los clientes: ya llega a la campana de la app y del portal.':
-    'Mensaje enviado a '+valor.destinatarioNombre+'.'):'Mensaje guardado pausado.';
+   return confirmarMensajeEnApp(valor);
   },'Mensaje enviado.');
  };
  var cancelarMensaje=document.getElementById('cancelar-mensaje');
@@ -2483,6 +2535,7 @@ function enlazar(){
   var valor=Object.assign({},r.value,{activo:r.value.activo===false});
   ejecutar(b,valor.activo?'Activando…':'Pausando…',async function(){
    await guardar('nexgile_mensajes',r.id,valor);
+   return valor.activo?confirmarMensajeEnApp(valor):'';
   },valor.activo?'Mensaje activo.':'Mensaje pausado.');
  }});
  document.querySelectorAll('[data-mensaje-borrar]').forEach(function(b){b.onclick=function(){
@@ -3063,91 +3116,29 @@ button:active{opacity:.92}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
-<script id="vigia-admin-ia-viva">
-/* 3.1.5.8.0F: tarjeta agregada de IA viva en el panel. No cambia
-   ninguna vista existente: se suma debajo del estado del sistema. */
+<script id="vigia-admin-vigilante-unico">
+/* Un solo vigilante de cambios para todos los bloques del admin:
+   antes cada bloque observaba todo el body por separado y eso
+   cargaba el scroll. Cada bloque se anota aqui y se le avisa
+   una sola vez por tanda de cambios. */
 (function(){
-  'use strict';
-  function tokenAdmin(){
-    try{ return localStorage.getItem('vigia_admin_token')||sessionStorage.getItem('vigia_admin_token')||''; }
-    catch(e){ return ''; }
-  }
-  function pedir(ruta,metodo,cuerpo){
-    var t=tokenAdmin();
-    var op={method:metodo||'GET',cache:'no-store',
-      headers:{'Accept':'application/json','Authorization':'Bearer '+t,'X-Admin-Session':t}};
-    if(cuerpo!==undefined){ op.headers['Content-Type']='application/json'; op.body=JSON.stringify(cuerpo); }
-    return fetch(ruta,op).then(function(r){
-      return r.json().catch(function(){ return {}; }).then(function(d){
-        if(!r.ok) throw new Error(d.error||('HTTP '+r.status));
-        return d;
-      });
-    });
-  }
-  function esc(s){
-    return String(s==null?'':s).replace(/[&<>"]/g,function(c){
-      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];
-    });
-  }
-  var ultimoResumen='';
-  function pintarTarjeta(){
-    if(!tokenAdmin()) return;
-    if(document.getElementById('ia-viva-admin')) return;
-    var sistema=document.querySelector('#panel .sistema');
-    if(!sistema||!sistema.parentNode) return;
-    var caja=document.createElement('div');
-    caja.className='caja';
-    caja.id='ia-viva-admin';
-    caja.style.marginTop='16px';
-    caja.innerHTML='<h3><span class="rojo">●</span> IA viva del ecosistema</h3>'+
-      '<p class="mini" id="ia-viva-admin-resumen">Leyendo clientes, proyectos y portales…</p>'+
-      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">'+
-      '<input class="inp" id="ia-viva-admin-pregunta" maxlength="500" style="flex:1;min-width:220px" '+
-      'placeholder="Pregunta: ¿quien esta viendo su portal? ¿que esta critico?">'+
-      '<button class="btn" id="ia-viva-admin-enviar" type="button">Preguntar</button></div>'+
-      '<p class="mini" id="ia-viva-admin-respuesta" style="margin-top:10px;white-space:pre-wrap" hidden></p>';
-    sistema.parentNode.insertBefore(caja,sistema.nextSibling);
-    if(ultimoResumen) document.getElementById('ia-viva-admin-resumen').textContent=ultimoResumen;
-    document.getElementById('ia-viva-admin-enviar').addEventListener('click',preguntar);
-    document.getElementById('ia-viva-admin-pregunta').addEventListener('keydown',function(ev){
-      if(ev.key==='Enter'){ ev.preventDefault(); preguntar(); }
-    });
-    refrescar();
-  }
-  function refrescar(){
-    if(!tokenAdmin()) return;
-    pedir('/api/admin/ia-viva').then(function(d){
-      var ia=d.ia||{};
-      ultimoResumen=ia.resumen||'IA viva atenta al ecosistema.';
-      var el=document.getElementById('ia-viva-admin-resumen');
-      if(el) el.textContent=ultimoResumen;
-    }).catch(function(){ /* se reintenta solo */ });
-  }
-  function preguntar(){
-    var campo=document.getElementById('ia-viva-admin-pregunta');
-    var caja=document.getElementById('ia-viva-admin-respuesta');
-    var pregunta=campo.value.trim();
-    if(!pregunta) return;
-    caja.hidden=false; caja.textContent='Pensando con el ecosistema…';
-    pedir('/api/admin/ia/preguntar','POST',{pregunta:pregunta}).then(function(d){
-      var ia=d.ia||{};
-      var partes=[ia.respuesta||'No pude responder ahora.'];
-      (ia.aclaraciones||[]).slice(0,4).forEach(function(a){ partes.push('• '+a); });
-      caja.textContent=partes.join('\n');
-      refrescar();
-    }).catch(function(){ caja.textContent='Sin conexion con la IA ahora.'; });
-  }
-  var pendiente=false;
-  function programar(){
-    if(pendiente) return; pendiente=true;
-    setTimeout(function(){ pendiente=false; pintarTarjeta(); },250);
-  }
-  if(window.MutationObserver) new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
-  pintarTarjeta();
-  setInterval(function(){ pintarTarjeta(); refrescar(); },30000);
+ 'use strict';
+ var funciones=[],pendiente=false,observador=null;
+ window.__vigiaObservar=function(fn){
+  if(typeof fn!=='function'||funciones.indexOf(fn)>=0)return;
+  funciones.push(fn);
+  if(observador||!window.MutationObserver||!document.body)return;
+  observador=new MutationObserver(function(){
+   if(pendiente)return;pendiente=true;
+   setTimeout(function(){
+    pendiente=false;
+    funciones.slice().forEach(function(f){try{f()}catch(e){}});
+   },220);
+  });
+  observador.observe(document.body,{childList:true,subtree:true});
+ };
 })();
 </script>
-
 <style id="vigia-admin-tema-h">
 /* 3.1.5.8.0H: solo apariencia del admin. Mismo gris muy oscuro
    que la publica y menus sin silueta negra al pasar el cursor. */
@@ -3396,7 +3387,6 @@ body:not(.tema-oscuro) .mini,body:not(.tema-oscuro) .actividad span{color:#4b556
 body:not(.tema-oscuro) .btn:not(.primario):not(.peligro):not(.btn-rojo){color:#111827}
 body.tema-oscuro :where(h1,h2,h3,h4,b,strong,label,td,th,li){color:#f5f5f5}
 body.tema-oscuro .mini,body.tema-oscuro .actividad span{color:#cbd5e1}
-#ia-viva-admin{display:none!important}
 #vigia-ia-boton{position:fixed;right:16px;bottom:16px;z-index:9990;border:0;
   border-radius:99px;padding:10px 15px;font-weight:900;font-size:13px;color:#fff;
   background:linear-gradient(180deg,#f3121f,#c00511);box-shadow:0 10px 26px rgba(0,0,0,.32);
@@ -3505,24 +3495,12 @@ body.tema-oscuro #vigia-ia-panel{background:#1e1e20;color:#f5f5f5;border-color:#
   caja.style.cssText='margin-top:14px;border-top:1px solid rgba(127,127,127,.3);padding-top:12px';
   caja.innerHTML='<h4 style="font-size:14px;margin-bottom:8px">Comunicación entre apps</h4>'+
    '<p class="mini" style="margin-bottom:10px">App pública, admin y portal del cliente '+
-   'comparten la misma base en la nube. Desde aquí verificas y abres cada área.</p>'+
+   'comparten la misma base en la nube. La verificación está arriba, en '+
+   'Diagnóstico de comunicación; desde aquí abres cada área.</p>'+
    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
-   '<button type="button" class="btn" id="vigia-com-probar">Probar comunicación</button>'+
    '<a class="btn" href="/" target="_blank" rel="noopener">Abrir app pública</a>'+
-   '<a class="btn" href="/cliente" target="_blank" rel="noopener">Abrir portal cliente</a>'+
-   '<button type="button" class="btn" id="vigia-com-actualizar">Actualizar estado</button></div>'+
-   '<p class="mini" id="vigia-com-resultado" style="margin-top:9px"></p>';
+   '<a class="btn" href="/cliente" target="_blank" rel="noopener">Abrir portal cliente</a></div>';
   sistema.appendChild(caja);
-  caja.querySelector('#vigia-com-probar').onclick=function(){
-   var original=document.getElementById('probar-comunicacion');
-   var salida=caja.querySelector('#vigia-com-resultado');
-   salida.textContent='Probando comunicación…';
-   if(original)original.click();
-   pedir('/api/admin/ia-viva').then(function(){
-    salida.textContent='Comunicación activa · '+new Date().toLocaleTimeString('es-DO');
-   }).catch(function(){salida.textContent='Sin respuesta del servidor ahora.';});
-  };
-  caja.querySelector('#vigia-com-actualizar').onclick=function(){location.reload();};
  }
  function montarClima(){
   var vista=document.getElementById('clima-admin-vista');
@@ -3562,8 +3540,7 @@ body.tema-oscuro #vigia-ia-panel{background:#1e1e20;color:#f5f5f5;border-color:#
   if(pendiente)return;pendiente=true;
   setTimeout(function(){pendiente=false;montarIA();montarComunicacion();montarClima();},220);
  }
- if(window.MutationObserver)
-  new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
+ if(window.__vigiaObservar)window.__vigiaObservar(programar);else if(window.MutationObserver)new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
  montarIA();montarComunicacion();montarClima();
 })();
 </script>
@@ -3776,8 +3753,7 @@ body.tema-oscuro input,body.tema-oscuro select,body.tema-oscuro textarea{
   if(pendiente)return;pendiente=true;
   setTimeout(function(){pendiente=false;montarFiltros();},200);
  }
- if(window.MutationObserver)
-  new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
+ if(window.__vigiaObservar)window.__vigiaObservar(programar);else if(window.MutationObserver)new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
  montarFiltros();
 })();
 </script>
@@ -4159,7 +4135,7 @@ function programar(){
   if(pendiente)return;pendiente=true;
   setTimeout(function(){pendiente=false;montarEnlacesAdmin();},220);
 }
-if(window.MutationObserver)new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
+if(window.__vigiaObservar)window.__vigiaObservar(programar);else if(window.MutationObserver)new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
 montarEnlacesAdmin();
 })();
 </script>
@@ -4278,7 +4254,7 @@ function programar(){
   if(pendiente)return;pendiente=true;
   setTimeout(function(){pendiente=false;montarPU();},220);
 }
-if(window.MutationObserver)new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
+if(window.__vigiaObservar)window.__vigiaObservar(programar);else if(window.MutationObserver)new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
 montarPU();
 })();
 </script>
@@ -5079,7 +5055,7 @@ function montarPM(){
 var pendiente=false;
 function programar(){if(pendiente)return;pendiente=true;
  setTimeout(function(){pendiente=false;montarPM();},220);}
-if(window.MutationObserver)new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
+if(window.__vigiaObservar)window.__vigiaObservar(programar);else if(window.MutationObserver)new MutationObserver(programar).observe(document.body,{childList:true,subtree:true});
 montarPM();})();
 </script>
 <style id="vigia-admin-unico-movil">

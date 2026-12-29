@@ -1,49 +1,9 @@
-# VIGIA 4.12.107UI: archivadas como Cronograma y gris iOS
+# VIGIA: admin + cliente + mobile
 
-- VIGIA ingenieros sube a 4.12.107UI: Obras archivadas a todo
-  el ancho, ordenada como Cronograma, con obra, zona, codigo,
-  avance, estado y acciones a la derecha.
-- Tema oscuro gris iOS en toda la app y menus: fondo #1c1c1e,
-  panel #242426, tarjeta #2c2c2e, boton y campo #3a3a3c.
-  Tema claro igual.
-- Admin y cliente sin tocar.
-
-# VIGIA 4.12.106UI: GPS en tema claro como la foto
-
-- VIGIA ingenieros sube a 4.12.106UI: en tema claro los
-  controles del GPS quedan blancos con texto oscuro, menu
-  blanco, iconos en circulo claro y estilo elegido en gris
-  claro con marca roja, como la foto. Tema oscuro igual.
-- Funcion vieja actualizada: el frente del mapa ya no
-  repinta cada 900 ms siempre; repinta por eventos del mapa.
-- Admin 4.12.105UI y cliente 4.12.103UI, sin tocar.
-
-# VIGIA 4.12.105UI: políticas de vuelta
-
-- VIGIA ingenieros sube a 4.12.105UI: Políticas de privacidad,
-  seguridad y términos de uso de vuelta en Ajustes > Privacidad
-  y seguridad, con botón pequeño. Botón de borrar datos pequeño.
-- Sigue lo de la 104: Zoom y estilo del mapa al frente.
-- Admin y cliente quedan en 4.12.103UI, sin tocar.
-
-# VIGIA 4.12.104UI: botones del mapa al frente
-
-- VIGIA ingenieros sube a 4.12.104UI: Zoom y estilo del mapa
-  (Calles, Satelite, Relieve, Terreno y Nocturno) al frente del
-  mapa, como la foto. Fuera el selector Estilo del mapa de Ajustes.
-- Admin y cliente quedan en 4.12.103UI, sin tocar: mensajes y
-  anuncios con vencimiento e indicadores del cliente siguen igual.
-- Sin mobile: no va su HTML, ni /mobile, ni /movil, ni su API.
-
-# VIGIA 4.12.103UI: VIGIA + cliente + admin (sin mobile)
-
-- La app mobile salio del proyecto: sin su HTML, sin /mobile,
-  sin /movil y sin su API. Solo quedan VIGIA, cliente y admin.
-- Mensajes y anuncios con vencimiento programado en el admin
-  (dias, 1 mes o sin vencimiento); al vencer dejan de salir
-  solos. Los viejos sin vencimiento vencen al mes de creados.
-- Menu de mensajes contenido, con scroll propio.
-- El admin sigue el tema del equipo: claro u oscuro de la Mac.
+- Base 4.12.102UI intacta: publica, admin y cliente como estaban.
+- VIGIA Mobile en /mobile con el login original de VIGIA y sin
+  textos de cupo en pantalla; limite solo en el backend.
+- Fotos al crear/editar proyecto en la movil y cola sin internet.
 
 # VIGIA 4.12.101UI
 

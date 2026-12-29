@@ -34,6 +34,9 @@ const RAIZ = path.join(__dirname, '..');
 const RUTA_PUBLICA = path.join(RAIZ, '02-Frontend', '01-Publica', 'index.html');
 const RUTA_PRIVADA = path.join(RAIZ, '02-Frontend', '02-Privada', 'index.html');
 const RUTA_CLIENTE = path.join(RAIZ, '02-Frontend', '04-Cliente', 'index.html');
+const RUTA_APP_MOVIL = path.join(RAIZ, '02-Frontend', '06-App-Movil', 'index.html');
+const DIR_MOBILE = path.join(RAIZ, '02-Frontend', '05-Mobile');
+const { manejarVigiaMobile } = require('./vigia-mobile-api');
 const LIMITE_CUERPO = 25 * 1024 * 1024;
 const COLECCIONES_SINGLETON = new Set([
   'nexgile_settings', 'nexgile_profile', 'nexgile_payment_method', 'nexgile_notify_config',
@@ -45,7 +48,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '4.12.107UI';
+const VERSION = '4.12.113UI';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -456,38 +459,6 @@ function fechaAnuncioValida(valor) {
   const s = texto(valor, 10).trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
 }
-/* Vencimiento programado desde el admin: dias que dura visible un
-   mensaje o anuncio (30 = un mes, 0 = sin vencimiento). Al vencer
-   deja de salir solo en la campana y en el portal, sin borrarlo. */
-function duracionDiasValida(valor, defecto) {
-  if (valor === undefined || valor === null || valor === '') return defecto;
-  const dias = Math.round(numero(valor, defecto));
-  if (!Number.isFinite(dias) || dias < 0) return defecto;
-  return Math.min(365, dias);
-}
-function sumarDiasISO(fechaISO, dias) {
-  const f = new Date(String(fechaISO || hoyISO()).slice(0, 10) + 'T12:00:00Z');
-  if (Number.isNaN(f.getTime())) return sumarDiasISO(hoyISO(), dias);
-  f.setUTCDate(f.getUTCDate() + dias);
-  return f.toISOString().slice(0, 10);
-}
-/* Mensajes y anuncios viejos sin vencimiento guardado no quedan
-   estaticos para siempre: vencen un mes despues de creados. */
-/* Fecha en que deja de salir: la guardada, o un mes desde creado
-   en los viejos. Duracion 0 = sin vencimiento, se queda. */
-function venceEfectivo(registro, v, fechaGuardada) {
-  if (fechaGuardada) return fechaGuardada;
-  if (Number(v.duracionDias) === 0) return '';
-  const base = String(v.creadoEn || v.actualizadoEn ||
-    (registro && registro.updated_at) || '').slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(base) ? sumarDiasISO(base, 30) : '';
-}
-function vencioSinFecha(registro, v, hoy) {
-  const base = String(v.creadoEn || v.actualizadoEn ||
-    (registro && registro.updated_at) || '').slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(base)) return false;
-  return hoy > sumarDiasISO(base, 30);
-}
 function limpiarAnuncio(valor, id, previo) {
   const titulo = texto(valor && valor.titulo, 120).trim();
   if (!titulo) throw new ErrorHttp(400, 'Escribe el titulo del anuncio.');
@@ -495,14 +466,7 @@ function limpiarAnuncio(valor, id, previo) {
   const enlace = enlaceAnuncioValido(enlaceCrudo);
   if (enlaceCrudo && !enlace) throw new ErrorHttp(400, 'El enlace del anuncio no es valido. Usa una direccion https://');
   const inicio = fechaAnuncioValida(valor && valor.inicio);
-  const duracionDias = duracionDiasValida(valor && valor.duracionDias,
-    duracionDiasValida(previo && previo.value && previo.value.duracionDias, 30));
-  let fin = fechaAnuncioValida(valor && valor.fin);
-  /* Sin fecha Hasta, manda el vencimiento programado en el admin. */
-  if (!fin && valor && valor.duracionDias !== undefined &&
-      valor.duracionDias !== null && valor.duracionDias !== '' && duracionDias > 0) {
-    fin = sumarDiasISO(inicio || hoyISO(), duracionDias);
-  }
+  const fin = fechaAnuncioValida(valor && valor.fin);
   if (inicio && fin && fin < inicio) throw new ErrorHttp(400, 'La fecha final del anuncio no puede ser antes del inicio.');
   return {
     id,
@@ -514,7 +478,6 @@ function limpiarAnuncio(valor, id, previo) {
     activo: !(valor && (valor.activo === false || valor.activo === 'no' || valor.activo === 0)),
     inicio,
     fin,
-    duracionDias,
     orden: Math.max(-999, Math.min(999, Math.round(numero(valor && valor.orden, 0)))),
     creadoEn: (previo && previo.value && previo.value.creadoEn) || ahora(),
     actualizadoEn: ahora()
@@ -542,8 +505,6 @@ function anuncioPublico(registro, hoy) {
   const inicio = fechaAnuncioValida(v.inicio);
   const fin = fechaAnuncioValida(v.fin);
   if ((inicio && hoy < inicio) || (fin && hoy > fin)) return null;
-  const venceAnuncio = venceEfectivo(registro, v, fin);
-  if (venceAnuncio && hoy > venceAnuncio) return null;
   const titulo = texto(v.titulo, 120).trim();
   if (!titulo) return null;
   const enlace = enlaceAnuncioValido(v.enlace);
@@ -555,9 +516,6 @@ function anuncioPublico(registro, hoy) {
     boton: texto(v.boton, 40).trim() || (enlace ? 'Ver mas' : ''),
     imagen: imagenAnuncioValida(v.imagen).startsWith('data:') ? '' : imagenAnuncioValida(v.imagen),
     orden: numero(v.orden, 0),
-    vence: venceAnuncio,
-    duracionDias: duracionDiasValida(v.duracionDias, 30),
-    creadoEn: v.creadoEn || '',
     actualizadoEn: registro.updated_at || v.actualizadoEn || ''
   };
 }
@@ -570,14 +528,6 @@ function limpiarMensaje(valor, id, previo) {
   if (!textoMensaje) throw new ErrorHttp(400, 'Escribe el mensaje para el cliente.');
   const destinoCrudo = texto(valor && valor.destinatario, 80).trim();
   const destinatario = /^CL-[A-Z0-9]+$/.test(destinoCrudo) ? destinoCrudo : 'todos';
-  const duracionDias = duracionDiasValida(valor && valor.duracionDias, 30);
-  /* Pausar/activar manda el valor completo con su vence: se respeta.
-     Editar o enviar de nuevo programa el vencimiento desde hoy. */
-  const vencePrevio = fechaAnuncioValida(previo && previo.value && previo.value.vence);
-  const vence = (valor && fechaAnuncioValida(valor.vence) &&
-      fechaAnuncioValida(valor.vence) === vencePrevio)
-    ? vencePrevio
-    : (duracionDias > 0 ? sumarDiasISO(hoyISO(), duracionDias) : '');
   return {
     id,
     titulo: texto(valor && valor.titulo, 120).trim() || 'Mensaje de VIGIA',
@@ -586,21 +536,17 @@ function limpiarMensaje(valor, id, previo) {
     destinatarioNombre: destinatario === 'todos' ? 'Todos los clientes'
       : texto(valor && valor.destinatarioNombre, 200).trim(),
     activo: !(valor && (valor.activo === false || valor.activo === 'no' || valor.activo === 0)),
-    duracionDias,
-    vence,
     creadoEn: (previo && previo.value && previo.value.creadoEn) || ahora(),
     actualizadoEn: ahora()
   };
 }
-function mensajePublico(registro, clienteId, hoy) {
+function mensajePublico(registro, clienteId) {
   const v = registro && registro.value;
   if (!esObjeto(v) || v.activo === false) return null;
   if (v.destinatario && v.destinatario !== 'todos' &&
       String(v.destinatario) !== String(clienteId || '')) return null;
   const textoMensaje = texto(v.texto, 1000).trim();
   if (!textoMensaje) return null;
-  const vence = venceEfectivo(registro, v, fechaAnuncioValida(v.vence));
-  if (hoy && vence && hoy > vence) return null;
   return {
     id: String(registro.id || v.id || ''),
     tipo: 'mensaje',
@@ -610,8 +556,6 @@ function mensajePublico(registro, clienteId, hoy) {
     boton: '',
     imagen: '',
     orden: 0,
-    vence,
-    duracionDias: duracionDiasValida(v.duracionDias, 30),
     creadoEn: v.creadoEn || '',
     actualizadoEn: registro.updated_at || v.actualizadoEn || ''
   };
@@ -4632,6 +4576,160 @@ function paginaEnlaceVencido() {
     '</div></body></html>';
 }
 
+/* ---------------- avisos push (Web Push sin dependencias) ----------------
+   Claves VAPID en Render: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY y
+   VAPID_SUBJECT (opcional). El admin genera el par en
+   GET /api/admin/push/generar-claves y pega los valores en Render.
+   La clave privada nunca sale del servidor. */
+function b64url(buf) {
+  return Buffer.from(buf).toString('base64')
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function desdeB64url(textoB64) {
+  return Buffer.from(String(textoB64 || '').replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+}
+function clavesVapid(env) {
+  const publica = String(env.VAPID_PUBLIC_KEY || '').trim();
+  const privada = String(env.VAPID_PRIVATE_KEY || '').trim();
+  if (!publica || !privada) return null;
+  try {
+    const cruda = desdeB64url(publica);
+    if (cruda.length !== 65 || cruda[0] !== 4) return null;
+    if (desdeB64url(privada).length !== 32) return null;
+    return { publica, privada, cruda };
+  } catch (e) { return null; }
+}
+function generarClavesVapid() {
+  const par = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const jwkPublica = par.publicKey.export({ format: 'jwk' });
+  const jwkPrivada = par.privateKey.export({ format: 'jwk' });
+  const cruda = Buffer.concat([
+    Buffer.from([4]), desdeB64url(jwkPublica.x), desdeB64url(jwkPublica.y)
+  ]);
+  return { publica: b64url(cruda), privada: b64url(desdeB64url(jwkPrivada.d)) };
+}
+function jwtVapid(env, claves, endpoint) {
+  const aud = new URL(endpoint).origin;
+  const cabecera = b64url(Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const cuerpo = b64url(Buffer.from(JSON.stringify({
+    aud,
+    exp: Math.floor(Date.now() / 1000) + 12 * 3600,
+    sub: String(env.VAPID_SUBJECT || 'https://vigia-sio1.onrender.com').trim()
+  })));
+  const datos = cabecera + '.' + cuerpo;
+  const llave = crypto.createPrivateKey({
+    key: {
+      kty: 'EC', crv: 'P-256',
+      x: b64url(claves.cruda.subarray(1, 33)),
+      y: b64url(claves.cruda.subarray(33, 65)),
+      d: claves.privada
+    },
+    format: 'jwk'
+  });
+  const firma = crypto.sign('sha256', Buffer.from(datos),
+    { key: llave, dsaEncoding: 'ieee-p1363' });
+  return datos + '.' + b64url(firma);
+}
+function hkdfPush(sal, ikm, info, largo) {
+  const prk = crypto.createHmac('sha256', sal).update(ikm).digest();
+  let salida = Buffer.alloc(0);
+  let bloque = Buffer.alloc(0);
+  for (let i = 1; salida.length < largo; i++) {
+    bloque = crypto.createHmac('sha256', prk)
+      .update(Buffer.concat([bloque, info, Buffer.from([i])])).digest();
+    salida = Buffer.concat([salida, bloque]);
+  }
+  return salida.subarray(0, largo);
+}
+function cifrarPush(suscripcion, carga) {
+  const publicaCliente = desdeB64url(suscripcion.keys.p256dh);
+  const secretoAuth = desdeB64url(suscripcion.keys.auth);
+  const ecdh = crypto.createECDH('prime256v1');
+  ecdh.generateKeys();
+  const publicaServidor = ecdh.getPublicKey();
+  const compartido = ecdh.computeSecret(publicaCliente);
+  const info = Buffer.concat([
+    Buffer.from('WebPush: info\0', 'utf8'), publicaCliente, publicaServidor
+  ]);
+  const ikm = hkdfPush(secretoAuth, compartido, info, 32);
+  const sal = crypto.randomBytes(16);
+  const cek = hkdfPush(sal, ikm,
+    Buffer.from('Content-Encoding: aes128gcm\0', 'utf8'), 16);
+  const nonce = hkdfPush(sal, ikm,
+    Buffer.from('Content-Encoding: nonce\0', 'utf8'), 12);
+  const cifrador = crypto.createCipheriv('aes-128-gcm', cek, nonce);
+  const textoPlano = Buffer.concat([Buffer.from(carga, 'utf8'), Buffer.from([2])]);
+  const cifrado = Buffer.concat([cifrador.update(textoPlano), cifrador.final()]);
+  const etiqueta = cifrador.getAuthTag();
+  const cabecera = Buffer.alloc(21);
+  sal.copy(cabecera, 0);
+  cabecera.writeUInt32BE(4096, 16);
+  cabecera[20] = publicaServidor.length;
+  return Buffer.concat([cabecera, publicaServidor, cifrado, etiqueta]);
+}
+function enviarPushUno(env, claves, suscripcion, carga) {
+  return new Promise((resolver) => {
+    let destino;
+    try { destino = new URL(suscripcion.endpoint); } catch (e) { resolver(0); return; }
+    if (destino.protocol !== 'https:') { resolver(0); return; }
+    let cuerpo;
+    try { cuerpo = cifrarPush(suscripcion, carga); } catch (e) { resolver(0); return; }
+    const peticion = https.request({
+      hostname: destino.hostname,
+      port: destino.port || 443,
+      path: destino.pathname + destino.search,
+      method: 'POST',
+      headers: {
+        Authorization: 'vapid t=' + jwtVapid(env, claves, suscripcion.endpoint) +
+          ', k=' + claves.publica,
+        TTL: '86400',
+        Urgency: 'normal',
+        'Content-Encoding': 'aes128gcm',
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': cuerpo.length
+      },
+      timeout: 15000
+    }, (respuesta) => {
+      respuesta.resume();
+      respuesta.on('end', () => resolver(respuesta.statusCode || 0));
+    });
+    peticion.on('timeout', () => { peticion.destroy(); resolver(0); });
+    peticion.on('error', () => resolver(0));
+    peticion.end(cuerpo);
+  });
+}
+async function enviarPushA(almacen, env, filtro, aviso) {
+  const claves = clavesVapid(env);
+  if (!claves) {
+    throw new ErrorHttp(503,
+      'Faltan las claves VAPID en Render (VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY).');
+  }
+  const carga = JSON.stringify({
+    titulo: texto(aviso && aviso.titulo, 120) || 'VIGIA',
+    texto: texto(aviso && aviso.texto, 300),
+    url: texto(aviso && aviso.url, 300) || '/'
+  });
+  const registros = await almacen.listRecords('nexgile_push', 5000);
+  let enviados = 0;
+  let equipos = 0;
+  for (const registro of registros) {
+    const sub = registro.value || {};
+    if (filtro && filtro.usuarioId &&
+        String(sub.usuarioId) !== String(filtro.usuarioId)) continue;
+    if (filtro && filtro.email &&
+        String(sub.email || '').toLowerCase() !== String(filtro.email).toLowerCase()) continue;
+    if (!sub.suscripcion || !sub.suscripcion.endpoint) continue;
+    equipos++;
+    const estado = await enviarPushUno(env, claves, sub.suscripcion, carga);
+    if (estado >= 200 && estado < 300) enviados++;
+    else if (estado === 404 || estado === 410) {
+      /* Equipo que ya no existe: se limpia solo. */
+      await almacen.deleteRecord('nexgile_push', registro.id).catch(() => {});
+    }
+  }
+  return { enviados, equipos };
+}
+
 function crearServidor(opciones) {
   const opts = opciones || {};
   const env = opts.env || process.env;
@@ -5116,6 +5214,9 @@ function crearServidor(opciones) {
           actualizacion: 'automatica', hora: ahora()
         }, { 'Cache-Control': 'no-store' });
       }
+      if (ruta.indexOf('/api/mobile/') === 0) {
+        return manejarVigiaMobile(req, res);
+      }
       if (!estadoArranque.listo && ruta.indexOf('/api/') === 0 &&
           ruta !== '/api/salud' && ruta !== '/api/version') {
         /* Anti-502: la app y la salud responden desde el primer
@@ -5349,7 +5450,8 @@ function crearServidor(opciones) {
           const hoySalud = ahora().slice(0, 10);
           anunciosActivosSalud = filasAnuncios.filter((f) => {
             const v = (f && f.value) || {};
-            return anuncioPublico(f, hoySalud) !== null;
+            return v.activo !== false && (!v.inicio || v.inicio <= hoySalud) &&
+              (!v.fin || v.fin >= hoySalud);
           }).length;
         } catch (e) { anunciosActivosSalud = 0; }
         let supabaseHostSalud = '';
@@ -5548,8 +5650,38 @@ function crearServidor(opciones) {
       if (ruta === '/' || ruta === '/publica' || ruta === '/instalar') {
         return servirHtml(req, res, RUTA_PUBLICA);
       }
+      if (ruta === '/mobile' || ruta === '/mobile/index.html') {
+        return servirHtml(req, res, path.join(DIR_MOBILE, 'index.html'));
+      }
+      if (ruta.indexOf('/mobile/') === 0) {
+        const nombreMobile = ruta.slice('/mobile/'.length);
+        if (nombreMobile === '01-configuracion.js') {
+          const configMobile = {
+            supabaseUrl: String(env.SUPABASE_URL || 'https://oqsnuxcyoxohhfugqhyi.supabase.co'),
+            supabaseAnonKey: clavePublicaSupabase(env),
+            apiUrl: '',
+            version: '4.12.113UI'
+          };
+          return responder(res, 200,
+            'window.VIGIA_CONFIG = ' + JSON.stringify(configMobile).replace(/</g, '\\u003c') + ';\n',
+            { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+        }
+        const tiposMobile = {
+          'manifest.webmanifest': 'application/manifest+json; charset=utf-8',
+          'service-worker.js': 'application/javascript; charset=utf-8',
+          'icon-192.png': 'image/png', 'icon-512.png': 'image/png',
+          'apple-touch-icon.png': 'image/png'
+        };
+        if (tiposMobile[nombreMobile]) {
+          return responder(res, 200, leerArchivoCache(path.join(DIR_MOBILE, nombreMobile)),
+            { 'Content-Type': tiposMobile[nombreMobile], 'Cache-Control': 'no-store' });
+        }
+      }
       if (ruta === '/cliente' || ruta === '/portal-cliente') {
         return servirHtml(req, res, RUTA_CLIENTE);
+      }
+      if (ruta === '/movil' || ruta === '/app-movil') {
+        return servirHtml(req, res, RUTA_APP_MOVIL);
       }
       if (ruta === '/privada' || ruta === '/admin' || ruta === '/admin-movil') {
         const marcaPuente = '<script data-nexgile-puente-backend>';
@@ -5573,11 +5705,14 @@ function crearServidor(opciones) {
 
       if (ruta === '/03-Compartido/manifest.webmanifest' ||
           ruta.endsWith('/03-Compartido/manifest.webmanifest') ||
-          ruta === '/03-Compartido/manifest-admin-movil.webmanifest') {
+          ruta === '/03-Compartido/manifest-admin-movil.webmanifest' ||
+          ruta === '/03-Compartido/manifest-movil.webmanifest') {
         return responder(res, 200,
           leerArchivoCache(path.join(RAIZ, '02-Frontend', '03-Compartido',
             ruta.endsWith('manifest-admin-movil.webmanifest')
-              ? 'manifest-admin-movil.webmanifest' : 'manifest.webmanifest')),
+              ? 'manifest-admin-movil.webmanifest'
+              : (ruta.endsWith('manifest-movil.webmanifest')
+                ? 'manifest-movil.webmanifest' : 'manifest.webmanifest'))),
           { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-store' });
       }
       if (ruta === '/service-worker.js') {
@@ -5599,6 +5734,83 @@ function crearServidor(opciones) {
           { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
       }
 
+
+      /* ----- avisos push ----- */
+if (ruta === '/api/push/config' && req.method === 'GET') {
+        await usuarioPublico(req);
+        const claves = clavesVapid(env);
+        return responder(res, 200, {
+          ok: true,
+          configurado: !!claves,
+          clavePublica: claves ? claves.publica : ''
+        });
+      }
+      if (ruta === '/api/push/suscribir' && req.method === 'POST') {
+        const usuario = await usuarioPublico(req);
+        const cuerpo = await leerJson(req);
+        const sub = esObjeto(cuerpo.suscripcion) ? cuerpo.suscripcion : {};
+        const endpoint = texto(sub.endpoint, 800).trim();
+        const llaves = esObjeto(sub.keys) ? sub.keys : {};
+        let destino = null;
+        try { destino = new URL(endpoint); } catch (e) { /* invalido abajo */ }
+        if (!destino || destino.protocol !== 'https:' ||
+            desdeB64url(llaves.p256dh).length !== 65 ||
+            desdeB64url(llaves.auth).length < 16) {
+          throw new ErrorHttp(400, 'Suscripcion de avisos no valida.');
+        }
+        limitar(req, 'push-suscribir:' + usuario.id, 20);
+        const id = 'PUSH-' + hash(endpoint).slice(0, 24).toUpperCase();
+        await almacen.upsertRecord('nexgile_push', id, {
+          id,
+          usuarioId: usuario.id,
+          email: texto(usuario.email, 200),
+          nombre: texto(usuario.nombre, 160),
+          suscripcion: {
+            endpoint,
+            keys: {
+              p256dh: texto(llaves.p256dh, 200),
+              auth: texto(llaves.auth, 100)
+            }
+          },
+          fecha: ahora()
+        }, 'publica');
+        return responder(res, 201, { ok: true, mensaje: 'Avisos activados en este equipo.' });
+      }
+      if (ruta === '/api/push/prueba' && req.method === 'POST') {
+        const usuario = await usuarioPublico(req);
+        limitar(req, 'push-prueba:' + usuario.id, 10);
+        const resultado = await enviarPushA(almacen, env,
+          { usuarioId: usuario.id },
+          { titulo: 'VIGIA', texto: 'Aviso de prueba: los avisos ya funcionan en este equipo.', url: '/' });
+        return responder(res, 200, Object.assign({ ok: true }, resultado));
+      }
+      if (ruta === '/api/admin/push/generar-claves' && req.method === 'GET') {
+        await exigirAdmin(req);
+        const claves = generarClavesVapid();
+        return responder(res, 200, {
+          ok: true,
+          instrucciones: 'Pega estos valores en Render > Environment como ' +
+            'VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY, guarda y espera el despliegue. ' +
+            'No los compartas ni los pongas en el codigo.',
+          VAPID_PUBLIC_KEY: claves.publica,
+          VAPID_PRIVATE_KEY: claves.privada,
+          VAPID_SUBJECT: 'https://vigia-sio1.onrender.com'
+        });
+      }
+      if (ruta === '/api/admin/push/enviar' && req.method === 'POST') {
+        await exigirAdmin(req);
+        const cuerpo = await leerJson(req);
+        const titulo = texto(cuerpo.titulo, 120).trim();
+        const mensaje = texto(cuerpo.texto, 300).trim();
+        if (!titulo || !mensaje) {
+          throw new ErrorHttp(400, 'Escribe titulo y texto del aviso.');
+        }
+        const email = texto(cuerpo.email, 200).trim();
+        const resultado = await enviarPushA(almacen, env,
+          email ? { email } : null,
+          { titulo, texto: mensaje, url: texto(cuerpo.url, 300).trim() || '/' });
+        return responder(res, 200, Object.assign({ ok: true }, resultado));
+      }
 
       /* ----- cobro PayPal: alquiler desde la app publica ----- */
       if (ruta === '/api/pagos/config' && req.method === 'GET') {
@@ -6132,7 +6344,7 @@ function crearServidor(opciones) {
           } catch (e) { clienteId = ''; }
         }
         const mensajes = (await almacen.listRecords('nexgile_mensajes', 500))
-          .map((registro) => mensajePublico(registro, clienteId, hoyISO()))
+          .map((registro) => mensajePublico(registro, clienteId))
           .filter(Boolean)
           .sort((a, b) => String(b.actualizadoEn)
             .localeCompare(String(a.actualizadoEn)))
