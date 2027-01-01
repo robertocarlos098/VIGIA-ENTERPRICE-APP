@@ -48,7 +48,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '4.12.113UI';
+const VERSION = '4.12.117UI';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -5038,6 +5038,97 @@ function crearServidor(opciones) {
     });
   }
 
+
+  /* Puente admin <-> app movil separada (vigia-proyecto-1).
+     La movil guarda en la tabla vigia_records (collection/id/data/owner_id)
+     las colecciones projects, bitacora y notificaciones, y espeja la
+     bitacora como nexgile_documents en esa misma tabla. El admin guarda en
+     nexgile_records. Sin este puente, listar projects/bitacora/
+     notificaciones caia en "Coleccion no permitida" y la campana del admin
+     nunca veia nada de la movil. Solo lectura para projects/bitacora;
+     notificaciones si se puede crear/borrar desde el admin. */
+  const COLECCIONES_MOVIL_ADMIN = new Set(['projects', 'bitacora', 'notificaciones']);
+  const COLECCIONES_ESPEJO_MOVIL = new Set([
+    'nexgile_documents', 'nexgile_gps', 'nexgile_mensajes', 'nexgile_anuncios'
+  ]);
+  function limpiarValorMovil(valor) {
+    const v = Object.assign({}, esObjeto(valor) ? valor : {});
+    for (const campo of ['foto', 'fotos', 'src', 'imagen', 'datos']) {
+      if (typeof v[campo] === 'string' && v[campo].startsWith('data:') &&
+          v[campo].length > 200000) v[campo] = '';
+    }
+    return v;
+  }
+  async function registrosMovil(coleccion, limite, id) {
+    const url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
+    const clave = claveSecretaSupabase(env);
+    if (!url || !clave) return [];
+    let ruta = url + '/rest/v1/vigia_records?collection=eq.' +
+      encodeURIComponent(coleccion) + '&select=id,data,owner_id&limit=' +
+      Math.max(1, Math.min(20000, limite || 1000));
+    if (id) ruta += '&id=eq.' + encodeURIComponent(id);
+    const r = await pedirBinario(ruta, cabecerasSupabase(clave), { method: 'GET' });
+    if (r.status < 200 || r.status >= 300) {
+      console.error('puente movil listar', coleccion, r.status,
+        r.buffer.toString('utf8').slice(0, 200));
+      return [];
+    }
+    let filas = [];
+    try { filas = JSON.parse(r.buffer.toString('utf8')); } catch (e) { filas = []; }
+    return (Array.isArray(filas) ? filas : []).map((f) => {
+      const valor = limpiarValorMovil(f.data);
+      valor.id = valor.id || f.id;
+      if (f.owner_id && !valor.ownerId) valor.ownerId = f.owner_id;
+      return {
+        id: f.id, value: valor, origen: 'movil',
+        updated_at: valor.fecha || valor.date || valor.creadoEn || valor.updated_at || ''
+      };
+    });
+  }
+  async function duenoAdminMovil(correo) {
+    const url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
+    const clave = claveSecretaSupabase(env);
+    const correoLimpio = texto(correo, 200).trim().toLowerCase();
+    if (!url || !clave || correoLimpio.indexOf('@') < 0) return 'admin';
+    try {
+      const r = await pedirBinario(
+        url + '/rest/v1/vigia_users?correo=eq.' + encodeURIComponent(correoLimpio) +
+          '&select=id&limit=1',
+        cabecerasSupabase(clave), { method: 'GET' });
+      const filas = JSON.parse(r.buffer.toString('utf8'));
+      if (Array.isArray(filas) && filas[0] && filas[0].id) return String(filas[0].id);
+    } catch (e) { /* se usa el dueno generico */ }
+    return 'admin';
+  }
+  async function espejoMovil(coleccion, id, valor, correoAdmin, borrar) {
+    const url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
+    const clave = claveSecretaSupabase(env);
+    if (!url || !clave || !id) return;
+    const cabeceras = Object.assign(cabecerasSupabase(clave), {
+      Prefer: 'resolution=merge-duplicates,return=minimal'
+    });
+    if (borrar) {
+      await pedirBinario(
+        url + '/rest/v1/vigia_records?collection=eq.' + encodeURIComponent(coleccion) +
+          '&id=eq.' + encodeURIComponent(id),
+        cabeceras, { method: 'DELETE' });
+      return;
+    }
+    const dueno = await duenoAdminMovil(correoAdmin);
+    const r = await pedirBinario(
+      url + '/rest/v1/vigia_records?on_conflict=collection,id', cabeceras, {
+        method: 'POST', contentType: 'application/json',
+        body: JSON.stringify({
+          collection: coleccion, id: String(id), owner_id: dueno,
+          data: Object.assign({}, valor, { id: String(id) })
+        })
+      });
+    if (r.status < 200 || r.status >= 300) {
+      console.error('puente movil espejo', coleccion, r.status,
+        r.buffer.toString('utf8').slice(0, 200));
+    }
+  }
+
   async function accionesAdmin(req, res) {
     const sesionAdmin = await exigirAdmin(req);
     const crudo = await leerJson(req);
@@ -5046,10 +5137,22 @@ function crearServidor(opciones) {
     const cuerpo = Object.assign({}, esObjeto(crudo.args) ? crudo.args : {}, crudo);
     const accion = String(cuerpo.action || '');
     const coleccion = String(cuerpo.collection || '');
-    if (!/^nexgile_[a-z_]+$/.test(coleccion) || COLECCIONES_PROTEGIDAS.has(coleccion)) throw new ErrorHttp(400, 'Coleccion no permitida: ' + coleccion);
+    const esMovil = COLECCIONES_MOVIL_ADMIN.has(coleccion);
+    if ((!esMovil && !/^nexgile_[a-z_]+$/.test(coleccion)) || COLECCIONES_PROTEGIDAS.has(coleccion)) throw new ErrorHttp(400, 'Coleccion no permitida: ' + coleccion);
     if (accion === 'records.list') {
       const limite = Math.max(1, Math.min(20000, numero(cuerpo.limit, 1000)));
-      const records = await almacen.listRecords(coleccion, limite);
+      if (esMovil) {
+        const recordsMovil = await registrosMovil(coleccion, limite);
+        return responder(res, 200, { records: recordsMovil, data: { records: recordsMovil } });
+      }
+      let records = await almacen.listRecords(coleccion, limite);
+      if (COLECCIONES_ESPEJO_MOVIL.has(coleccion)) {
+        const espejo = await registrosMovil(coleccion, limite).catch(() => []);
+        if (espejo.length) {
+          const vistos = new Set(records.map((r) => String(r && r.id)));
+          records = records.concat(espejo.filter((r) => !vistos.has(String(r.id))));
+        }
+      }
       if (coleccion === 'nexgile_documents') {
         const conBinario = records.filter((registro) =>
           registro && esObjeto(registro.value) && esArchivoEnEstado(registro.value.src));
@@ -5062,11 +5165,19 @@ function crearServidor(opciones) {
       return responder(res, 200, { records, data: { records } });
     }
     if (accion === 'records.get') {
+      if (esMovil) {
+        const encontrados = await registrosMovil(coleccion, 1, String(cuerpo.id || ''));
+        if (!encontrados.length) throw new ErrorHttp(404, 'Registro no encontrado.');
+        return responder(res, 200, Object.assign({}, encontrados[0], { data: encontrados[0] }));
+      }
       const registro = await almacen.getRecord(coleccion, String(cuerpo.id || ''));
       if (!registro) throw new ErrorHttp(404, 'Registro no encontrado.');
       return responder(res, 200, Object.assign({}, registro, { data: registro }));
     }
     if (accion === 'records.create' || accion === 'records.replace' || accion === 'records.put') {
+      if (esMovil && coleccion !== 'notificaciones') {
+        throw new ErrorHttp(403, 'La coleccion ' + coleccion + ' de la movil es de solo lectura en el admin.');
+      }
       let valor = cuerpo.value;
       if (!esObjeto(valor)) throw new ErrorHttp(400, 'value debe ser un objeto.');
       let id = String(cuerpo.id || valor.id || '');
@@ -5102,6 +5213,11 @@ function crearServidor(opciones) {
       await sincronizarPrivadaAPublica(
         almacen, coleccion, accion === 'records.create' ? 'create' : 'replace', previo, valor
       ).catch((e) => console.error('sync privada->publica:', e.message));
+      if (coleccion === 'nexgile_mensajes' || coleccion === 'nexgile_anuncios' ||
+          coleccion === 'notificaciones') {
+        await espejoMovil(coleccion, id, valor, sesionAdmin.usuario, false)
+          .catch((e) => console.error('puente movil espejo:', e.message));
+      }
       if (coleccion === 'nexgile_anuncios' && typeof emitirEvento === 'function') emitirEvento('anuncios');
       if (coleccion === 'nexgile_mensajes' && typeof emitirEvento === 'function') emitirEvento('mensajes');
       if (coleccion !== 'nexgile_audit') {
@@ -5116,7 +5232,15 @@ function crearServidor(opciones) {
     }
     if (accion === 'records.delete') {
       const id = String(cuerpo.id || '');
-      const previo = await almacen.deleteRecord(coleccion, id);
+      if (esMovil && coleccion !== 'notificaciones') {
+        throw new ErrorHttp(403, 'La coleccion ' + coleccion + ' de la movil es de solo lectura en el admin.');
+      }
+      const previo = esMovil ? null : await almacen.deleteRecord(coleccion, id);
+      if (coleccion === 'nexgile_mensajes' || coleccion === 'nexgile_anuncios' ||
+          coleccion === 'notificaciones') {
+        await espejoMovil(coleccion, id, null, sesionAdmin.usuario, true)
+          .catch((e) => console.error('puente movil borrar espejo:', e.message));
+      }
       if (previo) {
         await sincronizarPrivadaAPublica(almacen, coleccion, 'delete', previo, null)
           .catch((e) => console.error('sync privada->publica:', e.message));
