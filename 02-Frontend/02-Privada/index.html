@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=4.12.109UI">
-<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=4.12.109UI">
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=4.12.112UI">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=4.12.112UI">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -411,14 +411,14 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <script>/* Tema del equipo desde el primer pintado, sin destello. */
 if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)document.body.classList.add('tema-oscuro');</script>
 <div id="vigia-splash-admin" aria-hidden="true"><div class="splash-caja">
-<img src="../03-Compartido/logo-vigia.png?v=4.12.109UI" alt="">
+<img src="../03-Compartido/logo-vigia.png?v=4.12.112UI" alt="">
 <b>VIGIA</b><small>Control legal de obra</small><span class="splash-cargando">Cargando</span><span class="splash-barra" aria-hidden="true"><i></i></span>
 </div></div>
 
 <section id="login">
   <form class="login-caja" id="form-login">
     <div class="login-top">
-      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=4.12.109UI" alt="VIGIA · Control Legal de Obra">
+      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=4.12.112UI" alt="VIGIA · Control Legal de Obra">
       <h1>ADMINISTRACIÓN <span>DE VIGIA</span></h1>
       <p>Panel de Administración</p>
     </div>
@@ -451,7 +451,7 @@ if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)
 <section id="panel">
   <aside>
     <div class="marca">
-      <img class="logo-vigia-admin" src="../03-Compartido/logo-vigia.png?v=4.12.109UI" alt="Logo de VIGIA">
+      <img class="logo-vigia-admin" src="../03-Compartido/logo-vigia.png?v=4.12.112UI" alt="Logo de VIGIA">
       <h1>VIGIA</h1><p>Ingeniería en Control</p>
     </div>
     <nav id="menu"></nav>
@@ -512,7 +512,7 @@ if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '4.12.109UI';
+var VERSION_ADMIN = '4.12.112UI';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],mensajes:[],cobro:null,ayudaCliente:null};
 var vista = 'dashboard';
@@ -1204,9 +1204,10 @@ async function cargar(){
     sistemaReciente?Promise.resolve(comunicacion):pedir('/api/admin/estado-comunicacion').catch(function(){return null}),
     listar('nexgile_ayuda_cliente',5).catch(function(){return []}),
      listar('nexgile_actualizacion_software',5).catch(function(){return []}),
-    listar('nexgile_mensajes',500).catch(function(){return []})
+    listar('nexgile_mensajes',500).catch(function(){return []}),
+     listar('projects').catch(function(){return []})
    ]);
-   datos={proyectos:r[0],documentos:r[1],tareas:r[2],clientes:r[3],gps:r[4],auditoria:r[5],
+   datos={proyectos:(function(){var vistos={},salida=[];(r[0]||[]).concat(r[14]||[]).forEach(function(p){if(p&&p.id&&!vistos[p.id]){vistos[p.id]=1;salida.push(p)}});return salida})(),documentos:r[1],tareas:r[2],clientes:r[3],gps:r[4],auditoria:r[5],
     pagos:r[6],cobro:(r[7][0]&&r[7][0].value)||null,anuncios:r[8],
     ayudaCliente:(r[11]&&r[11][0]&&r[11][0].value)||null,
      actualizacionSoftware:(r[12]&&r[12][0]&&r[12][0].value)||null,mensajes:r[13]||[]};
@@ -3494,11 +3495,14 @@ body.tema-oscuro #vigia-ia-panel{background:#1e1e20;color:#f5f5f5;border-color:#
   caja.id='vigia-comunicacion-apps';
   caja.style.cssText='margin-top:14px;border-top:1px solid rgba(127,127,127,.3);padding-top:12px';
   caja.innerHTML='<h4 style="font-size:14px;margin-bottom:8px">Comunicación entre apps</h4>'+
-   '<p class="mini" style="margin-bottom:10px">App pública, admin y portal del cliente '+
-   'comparten la misma base en la nube. La verificación está arriba, en '+
+   '<p class="mini" style="margin-bottom:10px">App pública, app móvil, admin y portal del cliente '+
+   'comparten la misma base en la nube. Las fotos y todos los datos de la app móvil '+
+   'se almacenan en Supabase, lista para 100 usuarios interactuando a la misma vez. '+
+   'La verificación está arriba, en '+
    'Diagnóstico de comunicación; desde aquí abres cada área.</p>'+
    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
    '<a class="btn" href="/" target="_blank" rel="noopener">Abrir app pública</a>'+
+   '<a class="btn" href="https://vigia-proyecto-1.onrender.com/" target="_blank" rel="noopener">Abrir app móvil</a>'+
    '<a class="btn" href="/cliente" target="_blank" rel="noopener">Abrir portal cliente</a></div>';
   sistema.appendChild(caja);
  }
@@ -4088,6 +4092,13 @@ function pedirAdmin(ruta,opciones){
   });
 }
 function escAdmin(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function urlEnlaceAdmin(e){
+  var u=e.url||e.enlace||e.link||'';
+  if(u)return u;
+  var token=e.token||e.clienteToken||e.t||'';
+  var obraId=e.obraId||e.obra_id||e.proyectoId||'';
+  return location.origin+'/cliente?token='+encodeURIComponent(token)+(obraId?'&obra='+encodeURIComponent(obraId):'');
+}
 function pintarEnlacesAdmin(caja){
   var lista=caja.querySelector('#enlaces-admin-lista');
   lista.innerHTML='<p class="mini">Cargando enlaces…</p>';
@@ -4101,7 +4112,7 @@ function pintarEnlacesAdmin(caja){
       '<br><span class="mini">Ingeniero: '+escAdmin(e.ingeniero||'—')+' · '+(e.vigente?'Vigente':'Revocado')+
       (e.ultimoUso?' · Último uso: '+escAdmin(String(e.ultimoUso).slice(0,16).replace('T',' ')):'')+
       '</span></div>'+
-      (e.vigente?'<button type="button" class="btn" data-revocar-enlace="'+escAdmin(e.id)+'" data-usuario-enlace="'+escAdmin(e.usuarioId)+'">Revocar</button>':'')+
+      (e.vigente?'<button type="button" class="btn" data-copiar-enlace="'+escAdmin(urlEnlaceAdmin(e))+'">Copiar enlace</button>'+'<button type="button" class="btn" data-abrir-enlace="'+escAdmin(urlEnlaceAdmin(e))+'">Abrir portal</button>'+'<button type="button" class="btn" data-revocar-enlace="'+escAdmin(e.id)+'" data-usuario-enlace="'+escAdmin(e.usuarioId)+'">Revocar</button>':'')+
       '</div>';
     }).join('');
   }).catch(function(err){
@@ -4121,6 +4132,15 @@ function montarEnlacesAdmin(){
   sistema.appendChild(caja);
   caja.querySelector('#enlaces-admin-ver').addEventListener('click',function(){pintarEnlacesAdmin(caja);});
   caja.addEventListener('click',function(ev){
+    var copiar=ev.target.closest('[data-copiar-enlace]');
+    if(copiar){
+      var urlCopiar=copiar.dataset.copiarEnlace;
+      if(navigator.clipboard)navigator.clipboard.writeText(urlCopiar).then(function(){copiar.textContent='Copiado';setTimeout(function(){copiar.textContent='Copiar enlace';},1600);}).catch(function(){window.prompt('Copia el enlace del cliente',urlCopiar);});
+      else window.prompt('Copia el enlace del cliente',urlCopiar);
+      return;
+    }
+    var abrir=ev.target.closest('[data-abrir-enlace]');
+    if(abrir){window.open(abrir.dataset.abrirEnlace,'_blank');return;}
     var b=ev.target.closest('[data-revocar-enlace]');
     if(!b)return;
     if(!confirm('¿Revocar este enlace? El cliente dejará de ver su obra.'))return;
