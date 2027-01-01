@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=4.12.112UI">
-<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=4.12.112UI">
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=4.12.116UI">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=4.12.116UI">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -411,14 +411,14 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <script>/* Tema del equipo desde el primer pintado, sin destello. */
 if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)document.body.classList.add('tema-oscuro');</script>
 <div id="vigia-splash-admin" aria-hidden="true"><div class="splash-caja">
-<img src="../03-Compartido/logo-vigia.png?v=4.12.112UI" alt="">
+<img src="../03-Compartido/logo-vigia.png?v=4.12.116UI" alt="">
 <b>VIGIA</b><small>Control legal de obra</small><span class="splash-cargando">Cargando</span><span class="splash-barra" aria-hidden="true"><i></i></span>
 </div></div>
 
 <section id="login">
   <form class="login-caja" id="form-login">
     <div class="login-top">
-      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=4.12.112UI" alt="VIGIA · Control Legal de Obra">
+      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=4.12.116UI" alt="VIGIA · Control Legal de Obra">
       <h1>ADMINISTRACIÓN <span>DE VIGIA</span></h1>
       <p>Panel de Administración</p>
     </div>
@@ -451,7 +451,7 @@ if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)
 <section id="panel">
   <aside>
     <div class="marca">
-      <img class="logo-vigia-admin" src="../03-Compartido/logo-vigia.png?v=4.12.112UI" alt="Logo de VIGIA">
+      <img class="logo-vigia-admin" src="../03-Compartido/logo-vigia.png?v=4.12.116UI" alt="Logo de VIGIA">
       <h1>VIGIA</h1><p>Ingeniería en Control</p>
     </div>
     <nav id="menu"></nav>
@@ -512,9 +512,9 @@ if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '4.12.112UI';
+var VERSION_ADMIN = '4.12.116UI';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
-var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],mensajes:[],cobro:null,ayudaCliente:null};
+var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],mensajes:[],bitacora:[],avisos:[],cobro:null,ayudaCliente:null};
 var vista = 'dashboard';
 var proyectoAbierto = null;
 var salud = null, comunicacion = null, ultimaCarga = null;
@@ -774,7 +774,7 @@ function textoAdmin(t){
  salida=salida.replace(/Clientes \((\d+)\)/g,'Clients ($1)').replace(/Equipos \((\d+)\)/g,'Equipment ($1)')
   .replace(/Documentos y control \((\d+)\)/g,'Documents and control ($1)')
   .replace(/Inventario Total: (\d+) registro\(s\)/g,'Total Inventory: $1 record(s)')
-  .replace(/⛑️ Equipos en Uso: (\d+)/g,'⛑️ Equipment in Use: $1')
+  .replace(/Equipos en Uso: (\d+)/g,'Equipment in Use: $1')
   .replace(/(\d+) foto\(s\)/g,'$1 photo(s)').replace(/(\d+) obra\(s\)/g,'$1 project(s)')
   .replace(/(\d+) reciente\(s\)/g,'$1 recent').replace(/(\d+) día\(s\) de atraso/g,'$1 day(s) late')
   .replace(/(\d+)% ejecutado/g,'$1% executed')
@@ -1205,12 +1205,14 @@ async function cargar(){
     listar('nexgile_ayuda_cliente',5).catch(function(){return []}),
      listar('nexgile_actualizacion_software',5).catch(function(){return []}),
     listar('nexgile_mensajes',500).catch(function(){return []}),
-     listar('projects').catch(function(){return []})
+     listar('projects').catch(function(){return []}),
+     listar('bitacora',500).catch(function(){return []}),
+     listar('notificaciones',500).catch(function(){return []})
    ]);
    datos={proyectos:(function(){var vistos={},salida=[];(r[0]||[]).concat(r[14]||[]).forEach(function(p){if(p&&p.id&&!vistos[p.id]){vistos[p.id]=1;salida.push(p)}});return salida})(),documentos:r[1],tareas:r[2],clientes:r[3],gps:r[4],auditoria:r[5],
     pagos:r[6],cobro:(r[7][0]&&r[7][0].value)||null,anuncios:r[8],
     ayudaCliente:(r[11]&&r[11][0]&&r[11][0].value)||null,
-     actualizacionSoftware:(r[12]&&r[12][0]&&r[12][0].value)||null,mensajes:r[13]||[]};
+     actualizacionSoftware:(r[12]&&r[12][0]&&r[12][0].value)||null,mensajes:r[13]||[],bitacora:r[15]||[],avisos:r[16]||[]};
    salud=r[9];comunicacion=r[10];ultimaCarga=new Date();
    if(!sistemaReciente)ultimaSistema=Date.now();
    if(salud&&salud.hora)desfaseServidor=Date.parse(salud.hora)-Date.now();
@@ -1253,6 +1255,9 @@ function notificaciones(){
   else if(v.type==='Foto')items.push({icono:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='6' width='18' height='14' rx='2'/><circle cx='12' cy='13' r='3.5'/><path d='M8.5 6 10 3.5h4L15.5 6'/></svg>",color:'#0ea5e9',titulo:'Foto recibida',
    detalle:nombreProyecto(v.project),fecha:d.updated_at||v.date,proyecto:v.project});
  });
+ (datos.bitacora||[]).forEach(function(d){var v=d.value||{};
+  items.push({icono:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16'/><path d='M16 9h3a1 1 0 0 1 1 1v11M2 21h20'/></svg>",color:'#0a84ff',
+   titulo:'Bitácora: '+(v.title||v.name||'Entrada'),detalle:(v.project||'')+(v.tipo?' · '+v.tipo:''),fecha:d.updated_at||v.fecha||v.date,proyecto:v.projectId||null});});
  datos.clientes.forEach(function(c){items.push({icono:"<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7l-5.4 2.9 1.1-6L3.2 9.4l6.1-.8L12 3Z'/></svg>",color:'#16a34a',
   titulo:'Usuarios nuevos: '+(c.value.name||c.value.email||c.id),detalle:(c.value.email?c.value.email+' · ':'')+'Se suscribió a VIGIA',fecha:c.value.creadoEn||c.value.start||c.updated_at,proyecto:null,tipo:'usuario-nuevo'})});
  items=items.sort(function(a,b){return String(b.fecha||'').localeCompare(String(a.fecha||''))}).slice(0,12);
@@ -1299,6 +1304,7 @@ function pintarNotificaciones(){
  var lista=notificaciones();
  document.getElementById('panel-notificaciones').innerHTML=
   '<div class="cab"><b>Notificaciones</b><span>'+lista.length+' reciente(s)</span>'+(window.Notification&&Notification.permission!=='granted'?'<button class="btn" id="activar-avisos" type="button" style="margin-left:10px;padding:6px 10px">Activar avisos</button>':'')+'</div>'+
+  '<div style="padding:10px 17px;border-bottom:1px solid #f0f1f4;font-size:12.5px;color:var(--gris)">Enlace móvil: '+(datos.proyectos||[]).length+' obra(s) · '+(datos.bitacora||[]).length+' entrada(s) de bitácora recibida(s)</div>'+
   (lista.length?lista.map(function(n,i){
    return '<button class="notificacion" data-notificacion="'+i+'"><div class="circulo" style="background:'+n.color+'">'+
    n.icono+'</div><div><b>'+esc(n.titulo)+'</b><span>'+esc(n.detalle)+'</span></div><time>'+hace(n.fecha)+'</time></button>';
@@ -1849,7 +1855,7 @@ function vEquipos(){
  '<label>Turno<input id="ne-turno" placeholder="Jornada completa"></label>'+
  '<label>Cantidad<input type="number" id="ne-cantidad" min="0" step="1" placeholder="1"></label>'+
  '<button class="btn primario" id="crear-equipo">Guardar equipo</button></div></div>'+
- '<div class="caja"><h3>⛑️ Equipos en Uso: '+docsDe(['Equipo']).length+'</h3><div style="height:14px"></div>'+
+ '<div class="caja"><h3>Equipos en Uso: '+docsDe(['Equipo']).length+'</h3><div style="height:14px"></div>'+
  tablaDocumentos(lista)+'</div>';
 }
 function vPersonal(){
@@ -5194,5 +5200,117 @@ window.addEventListener('appinstalled',function(){var b=document.getElementById(
  setInterval(aplicar,3000);
 })();
 </script>
+<style id="vigia-115ui-americano">
+/* 4.12.116UI: solo apariencia. Estilo americano sobrio tipo Apple/Linear/Stripe.
+   No cambia logica, funciones ni botones. */
+html{scroll-behavior:smooth}
+body{background:#F5F5F7!important;color:#1D1D1F!important;font-size:14.5px;line-height:1.45;
+ -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+#panel,#contenido,main{background:#F5F5F7!important;color:#1D1D1F!important}
+*{text-transform:none!important}
+*:hover,*:active{transform:none!important}
+button,a,.tarjeta,.caja,#panel-notificaciones,#menu-usuario{transition:opacity .18s ease,background-color .18s ease,border-color .18s ease!important}
+/* Barra lateral clara */
+aside{background:#FFFFFF!important;color:#1D1D1F!important;border-right:1px solid #E5E5EA!important;box-shadow:none!important}
+aside .marca h1{font-size:20px!important;font-weight:600!important;letter-spacing:.02em!important;color:#1D1D1F!important}
+aside .marca small,aside .marca p{color:#6E6E73!important;font-size:12.5px!important}
+aside nav button,aside .nav button{background:transparent!important;color:#1D1D1F!important;font-size:14px!important;
+ font-weight:500!important;border-radius:10px!important;min-height:40px!important;box-shadow:none!important}
+aside nav button:hover,aside .nav button:hover{background:#F5F5F7!important;opacity:1!important}
+aside nav button.activo,aside .nav button.activo,aside nav button.active{background:#E8F2FE!important;color:#0A84FF!important}
+/* Iconos SVG finos 16px, oscuros */
+aside svg,button svg,.icono svg{width:16px!important;height:16px!important;flex:0 0 16px}
+.tarjeta .icono{background:#F5F5F7!important;color:#1D1D1F!important;box-shadow:none!important}
+/* Titulos y texto */
+h1{font-size:22px!important;font-weight:600!important;color:#1D1D1F!important}
+h2{font-size:20px!important;font-weight:600!important;color:#1D1D1F!important}
+h3{font-size:15px!important;font-weight:600!important;color:#1D1D1F!important}
+p,td,th,label,span,div{overflow-wrap:break-word}
+small,.secundario,.eti,.sub{color:#6E6E73!important;font-size:12.5px!important}
+/* Tarjetas compactas */
+.tarjeta,.caja,.panel-caja{background:#FFFFFF!important;border:1px solid #E5E5EA!important;border-radius:12px!important;
+ box-shadow:none!important;color:#1D1D1F!important}
+.tarjeta .num{font-size:22px!important;font-weight:600!important;color:#1D1D1F!important}
+.barra{background:#E5E5EA!important}.barra i{background:#0A84FF!important}
+/* Botones 40-44px, un principal azul */
+#panel .btn,button.btn{min-height:42px!important;height:auto!important;padding:9px 16px!important;font-size:14px!important;
+ font-weight:500!important;border-radius:10px!important;border:1px solid #E5E5EA!important;background:#FFFFFF!important;
+ color:#1D1D1F!important;box-shadow:none!important;white-space:normal!important;line-height:1.3!important}
+#panel .btn:hover{opacity:.85!important}
+#panel .btn.primario,#panel .btn-rojo,.btn.primario{background:#0A84FF!important;border-color:#0A84FF!important;color:#FFFFFF!important}
+#panel .btn.peligro{background:#FFFFFF!important;color:#D70015!important;border-color:#E5E5EA!important}
+/* Campos */
+input,select,textarea{min-height:42px!important;font-size:14px!important;border:1px solid #E5E5EA!important;
+ border-radius:10px!important;background:#FFFFFF!important;color:#1D1D1F!important;box-shadow:none!important}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(10,132,255,.35)!important;outline-offset:0}
+/* Tablas y menus */
+table{font-size:14px!important}th{color:#6E6E73!important;font-weight:600!important;font-size:12.5px!important}
+td,th{border-color:#E5E5EA!important}
+#panel-notificaciones,#menu-usuario{background:#FFFFFF!important;border:1px solid #E5E5EA!important;
+ border-radius:12px!important;box-shadow:0 8px 28px rgba(0,0,0,.08)!important;color:#1D1D1F!important}
+.notificacion b{font-size:14px!important;font-weight:600!important}
+.notificacion .circulo{background:#F5F5F7!important;color:#1D1D1F!important}
+/* Login claro sobrio */
+#login{background:#F5F5F7!important}
+.login-caja{background:#FFFFFF!important;color:#1D1D1F!important;border:1px solid #E5E5EA!important;
+ border-radius:12px!important;box-shadow:none!important}
+.login-caja h1{font-size:20px!important}.login-caja h2{font-size:17px!important}
+.login-caja p,.login-caja label{color:#6E6E73!important;font-size:13px!important}
+.btn-rojo{background:#0A84FF!important;color:#FFFFFF!important;border-radius:10px!important;min-height:44px!important;
+ font-size:14px!important;font-weight:600!important;box-shadow:none!important}
+.btn-rojo:hover{opacity:.88!important;filter:none!important}
+</style>
+<style id="vigia-116ui-oscuro">
+/* 4.12.116UI: tema oscuro conservado. Si el equipo esta en oscuro,
+   fondo oscuro y TODAS las letras claras. Solo apariencia. */
+body.tema-oscuro{background:#000000!important;color:#F5F5F7!important}
+body.tema-oscuro #panel,body.tema-oscuro #contenido,body.tema-oscuro main{background:#000000!important;color:#F5F5F7!important}
+body.tema-oscuro aside{background:#1C1C1E!important;color:#F5F5F7!important;border-right:1px solid #38383A!important}
+body.tema-oscuro aside .marca h1{color:#F5F5F7!important}
+body.tema-oscuro aside .marca small,body.tema-oscuro aside .marca p{color:#AEAEB2!important}
+body.tema-oscuro aside button{background:transparent!important;color:#F5F5F7!important}
+body.tema-oscuro aside button:hover{background:#2C2C2E!important}
+body.tema-oscuro aside button.activo,body.tema-oscuro aside .nav-item.activo{background:rgba(10,132,255,.22)!important;color:#64B5FF!important}
+body.tema-oscuro header{background:#1C1C1E!important;border-bottom:1px solid #38383A!important;color:#F5F5F7!important}
+body.tema-oscuro h1,body.tema-oscuro h2,body.tema-oscuro h3,body.tema-oscuro h4,
+body.tema-oscuro p,body.tema-oscuro span,body.tema-oscuro div,body.tema-oscuro label,
+body.tema-oscuro td,body.tema-oscuro li,body.tema-oscuro b,body.tema-oscuro strong{color:#F5F5F7!important}
+body.tema-oscuro small,body.tema-oscuro .eti,body.tema-oscuro .sub,body.tema-oscuro th{color:#AEAEB2!important}
+body.tema-oscuro a{color:#64B5FF!important}
+body.tema-oscuro .tarjeta,body.tema-oscuro .caja,body.tema-oscuro .panel-caja{
+ background:#1C1C1E!important;border:1px solid #38383A!important;color:#F5F5F7!important;box-shadow:none!important}
+body.tema-oscuro .tarjeta .num{color:#F5F5F7!important}
+body.tema-oscuro .icono,body.tema-oscuro .circulo{background:#2C2C2E!important;color:#F5F5F7!important}
+body.tema-oscuro .icono svg,body.tema-oscuro .circulo svg{color:#F5F5F7!important}
+body.tema-oscuro .barrita,body.tema-oscuro .barra{background:#38383A!important}
+body.tema-oscuro .barrita i,body.tema-oscuro .barra i{background:#0A84FF!important}
+body.tema-oscuro #panel .btn,body.tema-oscuro button.btn{background:#2C2C2E!important;color:#F5F5F7!important;border-color:#38383A!important}
+body.tema-oscuro #panel .btn.primario,body.tema-oscuro .btn.primario{background:#0A84FF!important;color:#FFFFFF!important;border-color:#0A84FF!important}
+body.tema-oscuro input,body.tema-oscuro select,body.tema-oscuro textarea{
+ background:#1C1C1E!important;color:#F5F5F7!important;border-color:#38383A!important}
+body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color:#8E8E93!important}
+body.tema-oscuro td,body.tema-oscuro th{border-color:#38383A!important}
+body.tema-oscuro #panel-notificaciones,body.tema-oscuro #menu-usuario{
+ background:#1C1C1E!important;border-color:#38383A!important;color:#F5F5F7!important}
+body.tema-oscuro .notificacion{background:transparent!important;color:#F5F5F7!important}
+body.tema-oscuro #login{background:#000000!important}
+body.tema-oscuro .login-caja{background:#1C1C1E!important;color:#F5F5F7!important;border-color:#38383A!important}
+body.tema-oscuro .login-caja h1,body.tema-oscuro .login-caja h2{color:#F5F5F7!important}
+body.tema-oscuro .login-caja p,body.tema-oscuro .login-caja label{color:#AEAEB2!important}
+body.tema-oscuro #login .btn-rojo{background:#0A84FF!important;color:#FFFFFF!important}
+/* Login: gana a la regla #login .login-caja blanca */
+#login .login-top h1{font-size:18px!important;white-space:normal!important;letter-spacing:0!important;line-height:1.3!important;text-align:center!important}
+body.tema-oscuro #login .login-caja{background:#1C1C1E!important;color:#F5F5F7!important;border:1px solid #38383A!important;box-shadow:none!important}
+body.tema-oscuro #login .login-caja h1,body.tema-oscuro #login .login-caja h2{color:#F5F5F7!important}
+body.tema-oscuro #login .login-top h1 span{color:#64B5FF!important}
+body.tema-oscuro #login .login-caja p,body.tema-oscuro #login .login-caja label,
+body.tema-oscuro #login .login-caja small,body.tema-oscuro #login .login-caja div{color:#AEAEB2!important}
+body.tema-oscuro #login .login-caja input{background:#2C2C2E!important;color:#F5F5F7!important;border-color:#38383A!important}
+body.tema-oscuro #login .login-caja button:not(.btn-rojo){background:#2C2C2E!important;color:#F5F5F7!important;border-color:#38383A!important}
+body.tema-oscuro .ver-todo,body.tema-oscuro button.ver-todo{color:#64B5FF!important;background:transparent!important}
+body:not(.tema-oscuro) #login .btn-rojo{background:#0A84FF!important;color:#FFFFFF!important}
+body.tema-oscuro #login #login-error{background:#3A2222!important;color:#FFD7D2!important;border-color:#5A3434!important}
+body.tema-oscuro #login a{color:#64B5FF!important}
+</style>
 </body>
 </html>
