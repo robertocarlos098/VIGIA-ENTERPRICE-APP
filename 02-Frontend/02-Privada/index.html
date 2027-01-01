@@ -408,9 +408,11 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <meta name="apple-mobile-web-app-title" content="VIGIA Admin">
 </head>
 <body>
-<script>/* 4.12.121UI: tema oscuro fijo desde el primer pintado,
-   sin pantallazo blanco al abrir. */
-document.body.classList.add('tema-oscuro');document.documentElement.style.colorScheme='dark';</script>
+<script>/* 4.12.122UI: inicio negro como siempre; despues el admin
+   sigue el tema claro u oscuro de la PC, sin forzar oscuro. */
+(function(){var oscuro=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
+document.body.classList.toggle('tema-oscuro',!!oscuro);
+document.documentElement.style.colorScheme=oscuro?'dark':'light';})();</script>
 <div id="vigia-splash-admin" aria-hidden="true"><div class="splash-caja">
 <svg class="splash-pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.5S4.8 15.9 4.8 10a7.2 7.2 0 1 1 14.4 0c0 5.9-7.2 11.5-7.2 11.5Z" fill="#e30613" stroke="#ffffff" stroke-width="1.1" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.7" fill="#ffffff"/></svg>
 <b>VIGIA</b><small>Control legal de obra</small><span class="splash-cargando">Cargando</span><span class="splash-barra" aria-hidden="true"><i></i></span>
@@ -513,7 +515,7 @@ document.body.classList.add('tema-oscuro');document.documentElement.style.colorS
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '4.12.121UI';
+var VERSION_ADMIN = '4.12.122UI';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],mensajes:[],bitacora:[],avisos:[],cobro:null,ayudaCliente:null};
 var vista = 'dashboard';
@@ -838,14 +840,14 @@ function aplicarRangoAdmin(){
  reconstruirIndices();pintar();
 }
 function aplicarPreferenciasAdmin(){
- /* 4.12.121UI: oscuro fijo y coherente en todo el admin:
-    inicio, login, panel, menus y ajustes en la misma paleta. */
- temaAdmin='oscuro';
- try{localStorage.setItem('vigia_admin_tema','oscuro')}catch(e){}
- document.body.classList.add('tema-oscuro');
- document.documentElement.style.colorScheme='dark';
+ /* 4.12.122UI: el admin sigue el tema de la PC. Si el usuario
+    cambia la PC a claro u oscuro, el admin cambia igual. */
+ temaAdmin=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'oscuro':'claro';
+ try{localStorage.removeItem('vigia_admin_tema')}catch(e){}
+ document.body.classList.toggle('tema-oscuro',temaAdmin==='oscuro');
+ document.documentElement.style.colorScheme=temaAdmin==='oscuro'?'dark':'light';
   var metaTema=document.querySelector('meta[name="theme-color"]');
-  if(metaTema)metaTema.setAttribute('content','#000000');
+  if(metaTema)metaTema.setAttribute('content',temaAdmin==='oscuro'?'#111113':'#f2f2f7');
  document.documentElement.style.setProperty('--escala-admin',escalaAdmin);
  var panelZoom=document.getElementById('panel');
  if(panelZoom)panelZoom.style.zoom=String(escalaAdmin);
@@ -1458,7 +1460,7 @@ function pintarMenu(){
 }
 var vistaPintadaAdmin='', proyectoPintadoAdmin=null;
 function nodosCompatiblesAdmin(x,y){
- /* 4.12.121UI: la plantilla es un fragmento (tipo 11) y el
+ /* 4.12.122UI: la plantilla es un fragmento (tipo 11) y el
     contenido un div (tipo 1). Comparar el tipo tal cual daba
     siempre distinto y pintar() reconstruia toda la pantalla en
     cada refresco: ese era el temblor. En la raiz se comparan
@@ -1565,7 +1567,7 @@ function pintar(){
     conteos) en el sitio. Nada de innerHTML completo: eso hacia
     temblar la app cada vez que cambiaba un numero. */
  var mismaVista=vistaPintadaAdmin===vista&&proyectoPintadoAdmin===proyectoAbierto&&contenido.childNodes.length;
- /* 4.12.121UI: los bloques montados se apartan antes de comparar
+ /* 4.12.122UI: los bloques montados se apartan antes de comparar
     y vuelven a su sitio en el mismo pintado. Asi la estructura
     coincide, se actualiza en el sitio y nada desaparece ni
     reaparece despues: la admin deja de temblar en cada refresco. */
@@ -4985,7 +4987,7 @@ button,a,input,select,textarea,label{touch-action:manipulation}
     if(!vigiaAdminSesion()||vigiaAdminEditando())return;
     var panel=document.getElementById('panel');
     if(panel&&panel.hidden)return;
-    /* 4.12.121UI: avisos seguidos se juntan en una sola carga.
+    /* 4.12.122UI: avisos seguidos se juntan en una sola carga.
        Si llega otro aviso muy pegado, se programa al final de la
        espera para que ningun mensaje se quede sin pintar. */
     var espera=4000-(Date.now()-ultimoRefrescoAdmin);
@@ -5357,7 +5359,7 @@ td,th{border-color:#E5E5EA!important}
  border-radius:12px!important;box-shadow:0 8px 28px rgba(0,0,0,.08)!important;color:#1D1D1F!important}
 .notificacion b{font-size:14px!important;font-weight:600!important}
 .notificacion .circulo{background:#F5F5F7!important;color:#1D1D1F!important}
-/* 4.12.121UI: fondo blanco fijo */
+/* 4.12.122UI: fondo blanco fijo */
 #login{background:#ffffff!important}
 .login-caja{background:#FFFFFF!important;color:#1D1D1F!important;border:1px solid #E5E5EA!important;
  border-radius:12px!important;box-shadow:none!important}
@@ -5407,7 +5409,7 @@ body.tema-oscuro .login-caja p,body.tema-oscuro .login-caja label{color:#AEAEB2!
 body.tema-oscuro #login .btn-rojo{background:#0A84FF!important;color:#FFFFFF!important}
 </style>
 <style id="vigia-121-oscuro-coherente">
-/* 4.12.121UI: tema oscuro coherente en todo el admin y arranque
+/* 4.12.122UI: tema oscuro coherente en todo el admin y arranque
    suave sin rebote. Solo apariencia: logica, botones y funciones
    intactos. Paleta unica: negro, #1C1C1E, #2C2C2E, borde #38383A,
    letras #F5F5F7 y secundarias #AEAEB2. */
