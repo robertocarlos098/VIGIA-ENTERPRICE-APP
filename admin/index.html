@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=4.12.110UI">
-<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=4.12.110UI">
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=4.12.112UI">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=4.12.112UI">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -411,14 +411,14 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <script>/* Tema del equipo desde el primer pintado, sin destello. */
 if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)document.body.classList.add('tema-oscuro');</script>
 <div id="vigia-splash-admin" aria-hidden="true"><div class="splash-caja">
-<img src="../03-Compartido/logo-vigia.png?v=4.12.110UI" alt="">
+<img src="../03-Compartido/logo-vigia.png?v=4.12.112UI" alt="">
 <b>VIGIA</b><small>Control legal de obra</small><span class="splash-cargando">Cargando</span><span class="splash-barra" aria-hidden="true"><i></i></span>
 </div></div>
 
 <section id="login">
   <form class="login-caja" id="form-login">
     <div class="login-top">
-      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=4.12.110UI" alt="VIGIA · Control Legal de Obra">
+      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=4.12.112UI" alt="VIGIA · Control Legal de Obra">
       <h1>ADMINISTRACIÓN <span>DE VIGIA</span></h1>
       <p>Panel de Administración</p>
     </div>
@@ -451,7 +451,7 @@ if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)
 <section id="panel">
   <aside>
     <div class="marca">
-      <img class="logo-vigia-admin" src="../03-Compartido/logo-vigia.png?v=4.12.110UI" alt="Logo de VIGIA">
+      <img class="logo-vigia-admin" src="../03-Compartido/logo-vigia.png?v=4.12.112UI" alt="Logo de VIGIA">
       <h1>VIGIA</h1><p>Ingeniería en Control</p>
     </div>
     <nav id="menu"></nav>
@@ -491,7 +491,6 @@ if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)
         </div>
       </div>
       <div class="derecha">
-        <a class="herr-btn" href="https://vigia-proyecto-1.onrender.com/" target="_blank" rel="noopener" style="text-decoration:none;white-space:nowrap">Abrir app móvil</a>
         <div class="desplegable">
           <button class="campana" id="campana" title="Notificaciones" aria-label="Notificaciones"><span id="campana-icono"></span><b id="campana-num" style="display:none">0</b></button>
           <div class="menu-flotante" id="panel-notificaciones"></div>
@@ -513,7 +512,7 @@ if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '4.12.110UI';
+var VERSION_ADMIN = '4.12.112UI';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],mensajes:[],cobro:null,ayudaCliente:null};
 var vista = 'dashboard';
@@ -3496,11 +3495,14 @@ body.tema-oscuro #vigia-ia-panel{background:#1e1e20;color:#f5f5f5;border-color:#
   caja.id='vigia-comunicacion-apps';
   caja.style.cssText='margin-top:14px;border-top:1px solid rgba(127,127,127,.3);padding-top:12px';
   caja.innerHTML='<h4 style="font-size:14px;margin-bottom:8px">Comunicación entre apps</h4>'+
-   '<p class="mini" style="margin-bottom:10px">App pública, admin y portal del cliente '+
-   'comparten la misma base en la nube. La verificación está arriba, en '+
+   '<p class="mini" style="margin-bottom:10px">App pública, app móvil, admin y portal del cliente '+
+   'comparten la misma base en la nube. Las fotos y todos los datos de la app móvil '+
+   'se almacenan en Supabase, lista para 100 usuarios interactuando a la misma vez. '+
+   'La verificación está arriba, en '+
    'Diagnóstico de comunicación; desde aquí abres cada área.</p>'+
    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
    '<a class="btn" href="/" target="_blank" rel="noopener">Abrir app pública</a>'+
+   '<a class="btn" href="https://vigia-proyecto-1.onrender.com/" target="_blank" rel="noopener">Abrir app móvil</a>'+
    '<a class="btn" href="/cliente" target="_blank" rel="noopener">Abrir portal cliente</a></div>';
   sistema.appendChild(caja);
  }
