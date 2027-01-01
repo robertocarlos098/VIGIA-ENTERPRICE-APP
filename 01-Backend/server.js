@@ -48,7 +48,7 @@ const COLECCIONES_SINGLETON = new Set([
 const COLECCIONES_PROTEGIDAS = new Set([
   'nexgile_sesiones_revocadas', 'nexgile_pruebas', 'nexgile_respaldos'
 ]);
-const VERSION = '4.12.117UI';
+const VERSION = '4.12.119UI';
 
 function ahora() { return new Date().toISOString(); }
 function ahoraCorta() { return ahora().slice(0, 16).replace('T', ' '); }
@@ -5051,23 +5051,60 @@ function crearServidor(opciones) {
   const COLECCIONES_ESPEJO_MOVIL = new Set([
     'nexgile_documents', 'nexgile_gps', 'nexgile_mensajes', 'nexgile_anuncios'
   ]);
+  /* 4.12.118UI: el puente NO baja el data completo. Las obras y la
+     bitacora de la movil traen fotos en base64 dentro del registro;
+     pedir 20000 registros completos pasaba de 8 MB, la respuesta se
+     cortaba y el admin se quedaba en negro esperando. Ahora se piden
+     solo los campos que el admin pinta, con tope de registros. */
+  const CAMPOS_MOVIL_ADMIN = {
+    projects: ['id', 'name', 'nombre', 'client', 'cliente', 'region', 'location',
+      'ubicacion', 'progress', 'avance', 'budget', 'presupuesto', 'spent',
+      'gastado', 'status', 'estado', 'start', 'date', 'fecha', 'creadoEn',
+      'descripcion', 'description', 'tipo', 'type', 'manager', 'responsable',
+      'ownerCorreo', 'vigia'],
+    bitacora: ['id', 'title', 'titulo', 'name', 'nombre', 'project', 'projectId',
+      'obra', 'obraId', 'tipo', 'type', 'fecha', 'date', 'estado', 'status',
+      'descripcion', 'description', 'ownerCorreo', 'creadoEn'],
+    notificaciones: ['id', 'title', 'titulo', 'name', 'detalle', 'detail',
+      'descripcion', 'fecha', 'date', 'creadoEn', 'destino', 'tipo', 'type',
+      'project', 'projectId', 'leida'],
+    nexgile_documents: ['id', 'name', 'nombre', 'type', 'tipo', 'status',
+      'estado', 'project', 'projectId', 'projectName', 'date', 'fecha',
+      'ownerId', 'ownerCorreo', 'creadoEn'],
+    nexgile_gps: ['id', 'project', 'projectId', 'name', 'lat', 'lng',
+      'latitude', 'longitude', 'latitud', 'longitud', 'fecha', 'date', 'creadoEn']
+  };
   function limpiarValorMovil(valor) {
-    const v = Object.assign({}, esObjeto(valor) ? valor : {});
-    for (const campo of ['foto', 'fotos', 'src', 'imagen', 'datos']) {
-      if (typeof v[campo] === 'string' && v[campo].startsWith('data:') &&
-          v[campo].length > 200000) v[campo] = '';
+    if (typeof valor === 'string') {
+      return (valor.startsWith('data:') && valor.length > 200000) ? '' : valor;
     }
+    if (Array.isArray(valor)) return valor.map(limpiarValorMovil);
+    if (!esObjeto(valor)) return valor;
+    const v = {};
+    for (const campo of Object.keys(valor)) v[campo] = limpiarValorMovil(valor[campo]);
     return v;
   }
   async function registrosMovil(coleccion, limite, id) {
     const url = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
     const clave = claveSecretaSupabase(env);
     if (!url || !clave) return [];
+    const campos = CAMPOS_MOVIL_ADMIN[coleccion] || null;
+    const seleccion = campos
+      ? 'id,owner_id,' + campos.map((c) => c + ':data->' + c).join(',')
+      : 'id,data,owner_id';
+    const tope = coleccion === 'projects' ? 500 : 300;
+    const limiteFinal = Math.max(1, Math.min(tope, numero(limite, tope)));
     let ruta = url + '/rest/v1/vigia_records?collection=eq.' +
-      encodeURIComponent(coleccion) + '&select=id,data,owner_id&limit=' +
-      Math.max(1, Math.min(20000, limite || 1000));
+      encodeURIComponent(coleccion) + '&select=' + seleccion +
+      '&limit=' + limiteFinal;
     if (id) ruta += '&id=eq.' + encodeURIComponent(id);
-    const r = await pedirBinario(ruta, cabecerasSupabase(clave), { method: 'GET' });
+    let r;
+    try {
+      r = await pedirBinario(ruta, cabecerasSupabase(clave), { method: 'GET' });
+    } catch (e) {
+      console.error('puente movil listar', coleccion, e.message);
+      return [];
+    }
     if (r.status < 200 || r.status >= 300) {
       console.error('puente movil listar', coleccion, r.status,
         r.buffer.toString('utf8').slice(0, 200));
@@ -5076,7 +5113,15 @@ function crearServidor(opciones) {
     let filas = [];
     try { filas = JSON.parse(r.buffer.toString('utf8')); } catch (e) { filas = []; }
     return (Array.isArray(filas) ? filas : []).map((f) => {
-      const valor = limpiarValorMovil(f.data);
+      let valor;
+      if (campos) {
+        valor = {};
+        for (const campo of campos) {
+          if (f[campo] != null) valor[campo] = f[campo];
+        }
+      } else {
+        valor = limpiarValorMovil(f.data) || {};
+      }
       valor.id = valor.id || f.id;
       if (f.owner_id && !valor.ownerId) valor.ownerId = f.owner_id;
       return {
