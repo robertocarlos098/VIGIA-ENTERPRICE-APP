@@ -408,10 +408,11 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <meta name="apple-mobile-web-app-title" content="VIGIA Admin">
 </head>
 <body>
-<script>/* 4.12.119UI: fondo blanco fijo, no sigue el tema oscuro del equipo. */
-document.body.classList.remove('tema-oscuro');document.documentElement.style.colorScheme='light';</script>
+<script>/* 4.12.121UI: tema oscuro fijo desde el primer pintado,
+   sin pantallazo blanco al abrir. */
+document.body.classList.add('tema-oscuro');document.documentElement.style.colorScheme='dark';</script>
 <div id="vigia-splash-admin" aria-hidden="true"><div class="splash-caja">
-<img src="../03-Compartido/logo-vigia.png?v=4.12.116UI" alt="">
+<svg class="splash-pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.5S4.8 15.9 4.8 10a7.2 7.2 0 1 1 14.4 0c0 5.9-7.2 11.5-7.2 11.5Z" fill="#e30613" stroke="#ffffff" stroke-width="1.1" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.7" fill="#ffffff"/></svg>
 <b>VIGIA</b><small>Control legal de obra</small><span class="splash-cargando">Cargando</span><span class="splash-barra" aria-hidden="true"><i></i></span>
 </div></div>
 
@@ -512,7 +513,7 @@ document.body.classList.remove('tema-oscuro');document.documentElement.style.col
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '4.12.119UI';
+var VERSION_ADMIN = '4.12.121UI';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],mensajes:[],bitacora:[],avisos:[],cobro:null,ayudaCliente:null};
 var vista = 'dashboard';
@@ -524,12 +525,12 @@ var indices = {proyectoPorValorId:Object.create(null),documentosPorProyecto:Obje
  fotosPorProyecto:Object.create(null),documentosPorTipo:Object.create(null),gpsPorProyecto:Object.create(null)};
 var versionDatos = 0, cacheNotificaciones = null, versionNotificacionesPintadas = -1;
 var firmaUsuarioPintada = '', cargando = null, cargaPendiente = false, tCarga = null, ultimaSistema = 0;
-var idiomaAdmin='es', temaAdmin='claro', escalaAdmin=1;
+var idiomaAdmin='es', temaAdmin='oscuro', escalaAdmin=1;
 var rangoAdmin={preset:'todo',desde:'',hasta:''};
 try{
  idiomaAdmin=localStorage.getItem('vigia_admin_idioma')==='en'?'en':'es';
- temaAdmin='claro';
- try{localStorage.removeItem('vigia_admin_tema')}catch(e2){}
+ temaAdmin='oscuro';
+ try{localStorage.setItem('vigia_admin_tema','oscuro')}catch(e2){}
  escalaAdmin=Math.min(1.5,Math.max(.8,Number(localStorage.getItem('vigia_admin_escala'))||1));
  var rangoGuardado=JSON.parse(localStorage.getItem('vigia_admin_rango')||'null');
  if(rangoGuardado&&rangoGuardado.preset)rangoAdmin=rangoGuardado;
@@ -837,14 +838,14 @@ function aplicarRangoAdmin(){
  reconstruirIndices();pintar();
 }
 function aplicarPreferenciasAdmin(){
- /* 4.12.119UI: claro fijo. Fondo blanco y letras negras siempre,
-    aunque el equipo este en modo oscuro. */
- temaAdmin='claro';
- try{localStorage.removeItem('vigia_admin_tema')}catch(e){}
- document.body.classList.remove('tema-oscuro');
- document.documentElement.style.colorScheme='light';
+ /* 4.12.121UI: oscuro fijo y coherente en todo el admin:
+    inicio, login, panel, menus y ajustes en la misma paleta. */
+ temaAdmin='oscuro';
+ try{localStorage.setItem('vigia_admin_tema','oscuro')}catch(e){}
+ document.body.classList.add('tema-oscuro');
+ document.documentElement.style.colorScheme='dark';
   var metaTema=document.querySelector('meta[name="theme-color"]');
-  if(metaTema)metaTema.setAttribute('content','#ffffff');
+  if(metaTema)metaTema.setAttribute('content','#000000');
  document.documentElement.style.setProperty('--escala-admin',escalaAdmin);
  var panelZoom=document.getElementById('panel');
  if(panelZoom)panelZoom.style.zoom=String(escalaAdmin);
@@ -1457,6 +1458,17 @@ function pintarMenu(){
 }
 var vistaPintadaAdmin='', proyectoPintadoAdmin=null;
 function nodosCompatiblesAdmin(x,y){
+ /* 4.12.121UI: la plantilla es un fragmento (tipo 11) y el
+    contenido un div (tipo 1). Comparar el tipo tal cual daba
+    siempre distinto y pintar() reconstruia toda la pantalla en
+    cada refresco: ese era el temblor. En la raiz se comparan
+    solo los hijos. */
+ if(x.nodeType===11||y.nodeType===11){
+  if(x.childNodes.length!==y.childNodes.length)return false;
+  for(var r=0;r<x.childNodes.length;r++)
+   if(!nodosCompatiblesAdmin(x.childNodes[r],y.childNodes[r]))return false;
+  return true;
+ }
  if(x.nodeType!==y.nodeType)return false;
  if(x.nodeType===1&&(x.tagName!==y.tagName||x.id!==y.id))return false;
  if(x.childNodes.length!==y.childNodes.length)return false;
@@ -1464,6 +1476,11 @@ function nodosCompatiblesAdmin(x,y){
  return true;
 }
 function actualizarNodosAdmin(x,y){
+ if(x.nodeType===11||y.nodeType===11){
+  for(var r=0;r<x.childNodes.length;r++)
+   actualizarNodosAdmin(x.childNodes[r],y.childNodes[r]);
+  return;
+ }
  if(x.nodeType===3){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;return;}
  if(x.nodeType!==1)return;
  var esCampo=/INPUT|SELECT|TEXTAREA/.test(x.tagName);
@@ -1479,6 +1496,64 @@ function actualizarNodosAdmin(x,y){
  }
  for(var k=0;k<x.childNodes.length;k++)actualizarNodosAdmin(x.childNodes[k],y.childNodes[k]);
 }
+var BLOQUES_MONTADOS_ADMIN=['vg-panel-dashboard','vg-panel-config',
+ 'vg-filtros-bit','clima-auto-rd','diag-filtros','vigia-comunicacion-apps',
+ 'vigia-enlaces-admin','vigia-presencia-admin','vigia-usuarios-admin',
+ 'vigia-parte-movil-admin'];
+function retirarBloquesMontadosAdmin(contenido){
+ var retirados=[];
+ BLOQUES_MONTADOS_ADMIN.forEach(function(id){
+  var el=document.getElementById(id);
+  if(el&&contenido.contains(el)){retirados.push(el);el.remove();}
+ });
+ /* Iconos y menus que otros bloques agregan dentro de las filas:
+    se retiran para comparar y se vuelven a poner en el mismo
+    pintado, sin que la pantalla alcance a parpadear. */
+ contenido.querySelectorAll('.sistema .dato > span > i.vg-ico,.vg-menu-wrap')
+  .forEach(function(el){el.remove();});
+ return retirados;
+}
+function reponerBloquesMontadosAdmin(contenido,retirados){
+ retirados.forEach(function(el){
+  if(el.id==='clima-auto-rd'){
+   var vistaClima=document.getElementById('clima-admin-vista');
+   var caja=vistaClima?vistaClima.closest('.caja'):null;
+   if(!caja){
+    var titulos=contenido.querySelectorAll('.caja h3');
+    for(var i=0;i<titulos.length;i++){
+     if(/Clima de la obra/.test(titulos[i].textContent)){caja=titulos[i].closest('.caja');break;}
+    }
+   }
+   if(caja)caja.insertBefore(el,caja.firstChild);
+   return;
+  }
+  if(el.id==='diag-filtros'){
+   var zona=document.getElementById('diagnostico-comunicacion');
+   if(zona&&zona.parentNode)zona.parentNode.insertBefore(el,zona);
+   return;
+  }
+  if(el.id==='vg-panel-dashboard'){
+   var tarjetas=contenido.querySelector('.tarjetas');
+   if(tarjetas&&tarjetas.nextSibling)contenido.insertBefore(el,tarjetas.nextSibling);
+   else contenido.appendChild(el);
+   return;
+  }
+  if(el.id==='vg-panel-config'){
+   var cab=contenido.querySelector('.encabezado');
+   if(cab&&cab.nextSibling)contenido.insertBefore(el,cab.nextSibling);
+   else contenido.appendChild(el);
+   return;
+  }
+  if(el.id==='vg-filtros-bit'){
+   var cajas=contenido.querySelectorAll('.caja');
+   if(cajas.length>1)cajas[1].parentNode.insertBefore(el,cajas[1]);
+   else contenido.appendChild(el);
+   return;
+  }
+  var sistema=contenido.querySelector('.sistema');
+  if(sistema)sistema.appendChild(el);
+ });
+}
 function pintar(){
  pintarMenu();pintarNotificaciones();pintarMenuUsuario();
  var v={dashboard:vDashboard,proyectos:vProyectos,bitacora:vBitacora,inventario:vInventario,
@@ -1490,6 +1565,11 @@ function pintar(){
     conteos) en el sitio. Nada de innerHTML completo: eso hacia
     temblar la app cada vez que cambiaba un numero. */
  var mismaVista=vistaPintadaAdmin===vista&&proyectoPintadoAdmin===proyectoAbierto&&contenido.childNodes.length;
+ /* 4.12.121UI: los bloques montados se apartan antes de comparar
+    y vuelven a su sitio en el mismo pintado. Asi la estructura
+    coincide, se actualiza en el sitio y nada desaparece ni
+    reaparece despues: la admin deja de temblar en cada refresco. */
+ var bloquesMontados=retirarBloquesMontadosAdmin(contenido);
  var aplicado=false;
  if(mismaVista){
   var plantilla=document.createElement('template');
@@ -1516,8 +1596,15 @@ function pintar(){
   Object.keys(camposPrevios).forEach(function(id){
    var el=document.getElementById(id);if(el)el.value=camposPrevios[id];
   });
-  if(mismaVista){contenido.scrollTop=scrollCont;window.scrollTo(0,scrollY);}
+  if(mismaVista){
+   contenido.scrollTop=scrollCont;
+   /* Instantaneo: con scroll suave la pagina rebotaba hasta su
+      sitio en cada repintado y eso tambien se veia como temblor. */
+   try{window.scrollTo({top:scrollY,left:0,behavior:'instant'});}
+   catch(e){window.scrollTo(0,scrollY);}
+  }
  }
+ if(mismaVista)reponerBloquesMontadosAdmin(contenido,bloquesMontados);
  vistaPintadaAdmin=vista;proyectoPintadoAdmin=proyectoAbierto;
  enlazar();
  traducirAdmin(document.body);
@@ -4892,11 +4979,24 @@ button,a,input,select,textarea,label{touch-action:manipulation}
     }catch(e){}
     return false;
   }
+  var ultimoRefrescoAdmin=0, refrescoAdminPendiente=null;
   function vigiaAdminRefrescar(){
     if(document.hidden||location.protocol==='file:')return;
     if(!vigiaAdminSesion()||vigiaAdminEditando())return;
     var panel=document.getElementById('panel');
     if(panel&&panel.hidden)return;
+    /* 4.12.121UI: avisos seguidos se juntan en una sola carga.
+       Si llega otro aviso muy pegado, se programa al final de la
+       espera para que ningun mensaje se quede sin pintar. */
+    var espera=4000-(Date.now()-ultimoRefrescoAdmin);
+    if(espera>0){
+      if(!refrescoAdminPendiente)
+        refrescoAdminPendiente=setTimeout(function(){
+          refrescoAdminPendiente=null;vigiaAdminRefrescar();
+        },espera);
+      return;
+    }
+    ultimoRefrescoAdmin=Date.now();
     if(typeof window.cargar==='function'){
       var r=window.cargar();
       if(r&&r.catch)r.catch(function(){});
@@ -4913,7 +5013,8 @@ button,a,input,select,textarea,label{touch-action:manipulation}
  });
     }
   }catch(e){/* sin en vivo: queda el refresco periodico */}
-  setInterval(vigiaAdminRefrescar,45000);
+  /* Sin segundo intervalo: el refresco periodico principal de
+     45s ya carga los datos; este bloque solo escucha en vivo. */
   document.addEventListener('visibilitychange',function(){
     if(!document.hidden)vigiaAdminRefrescar();
   });
@@ -5256,7 +5357,7 @@ td,th{border-color:#E5E5EA!important}
  border-radius:12px!important;box-shadow:0 8px 28px rgba(0,0,0,.08)!important;color:#1D1D1F!important}
 .notificacion b{font-size:14px!important;font-weight:600!important}
 .notificacion .circulo{background:#F5F5F7!important;color:#1D1D1F!important}
-/* 4.12.119UI: fondo blanco fijo */
+/* 4.12.121UI: fondo blanco fijo */
 #login{background:#ffffff!important}
 .login-caja{background:#FFFFFF!important;color:#1D1D1F!important;border:1px solid #E5E5EA!important;
  border-radius:12px!important;box-shadow:none!important}
@@ -5304,6 +5405,111 @@ body.tema-oscuro .login-caja{background:#1C1C1E!important;color:#F5F5F7!importan
 body.tema-oscuro .login-caja h1,body.tema-oscuro .login-caja h2{color:#F5F5F7!important}
 body.tema-oscuro .login-caja p,body.tema-oscuro .login-caja label{color:#AEAEB2!important}
 body.tema-oscuro #login .btn-rojo{background:#0A84FF!important;color:#FFFFFF!important}
+</style>
+<style id="vigia-121-oscuro-coherente">
+/* 4.12.121UI: tema oscuro coherente en todo el admin y arranque
+   suave sin rebote. Solo apariencia: logica, botones y funciones
+   intactos. Paleta unica: negro, #1C1C1E, #2C2C2E, borde #38383A,
+   letras #F5F5F7 y secundarias #AEAEB2. */
+html{scroll-behavior:auto!important;color-scheme:dark}
+body.tema-oscuro{--fondo:#000000;--superficie:#1C1C1E;--superficie2:#2C2C2E;
+ --borde:#38383A;--texto:#F5F5F7;--gris:#AEAEB2;
+ --menu-hoja:#1C1C1E;--menu-grupo:#2C2C2E;--menu-sep:#38383A;
+ --menu-letra:#F5F5F7;--menu-valor:#AEAEB2;
+ background:#000000!important;color:#F5F5F7!important}
+/* Inicio como la foto: negro, pin rojo, VIGIA rojo, barra roja.
+   Entra y sale solo con opacidad: nada sube ni rebota. */
+@keyframes vigia-admin-aparece{from{opacity:0}to{opacity:1}}
+#vigia-splash-admin{background:#000000!important;
+ animation:vigia-admin-splash-fuera .45s ease 1.15s forwards!important}
+body.tema-oscuro #vigia-splash-admin{background:#000000!important}
+#vigia-splash-admin .splash-caja{animation:vigia-admin-aparece .5s ease both!important;gap:7px}
+#vigia-splash-admin .splash-pin{width:54px;height:54px;margin-bottom:6px}
+#vigia-splash-admin b{color:#F87171!important;font-size:28px;letter-spacing:.34em;text-indent:.34em}
+#vigia-splash-admin small{color:#F5F5F7!important;letter-spacing:.3em;text-indent:.3em;font-size:11px}
+#vigia-splash-admin .splash-cargando{color:#8E8E93!important;margin-top:14px}
+#vigia-splash-admin .splash-barra{background:#26262A!important;width:120px}
+body.tema-oscuro #vigia-splash-admin .splash-barra{background:#26262A!important}
+#vigia-splash-admin .splash-barra i{background:#E30613!important}
+/* Login y panel entran suaves, sin subir ni rebotar. */
+#login .login-caja{animation:vigia-admin-aparece .4s ease .95s both!important}
+#panel{animation:vigia-admin-aparece .35s ease both!important}
+body.tema-oscuro #login{background:#000000!important}
+body.tema-oscuro .login-caja{background:#1C1C1E!important;color:#F5F5F7!important;
+ border:1px solid #38383A!important;box-shadow:none!important}
+body.tema-oscuro #login h1,body.tema-oscuro #login h2{color:#F5F5F7!important}
+body.tema-oscuro #login .login-top h1 span{color:#64B5FF!important}
+body.tema-oscuro #login p,body.tema-oscuro #login label,
+body.tema-oscuro #login small{color:#AEAEB2!important}
+body.tema-oscuro #login input{background:#2C2C2E!important;color:#F5F5F7!important;
+ border:1px solid #38383A!important}
+body.tema-oscuro #login input::placeholder{color:#8E8E93!important}
+body.tema-oscuro #login .login-oauth button{background:#2C2C2E!important;
+ color:#F5F5F7!important;border:1px solid #38383A!important}
+body.tema-oscuro #login a{color:#64B5FF!important}
+body.tema-oscuro #login .btn-rojo{background:#0A84FF!important;color:#FFFFFF!important}
+/* Panel completo en la misma paleta */
+body.tema-oscuro #panel,body.tema-oscuro #contenido,body.tema-oscuro main{
+ background:#000000!important;color:#F5F5F7!important}
+body.tema-oscuro aside,body.tema-oscuro header,body.tema-oscuro .barra{
+ background:#1C1C1E!important;color:#F5F5F7!important;border-color:#38383A!important}
+body.tema-oscuro .tarjeta,body.tema-oscuro .caja,body.tema-oscuro .panel-caja,
+body.tema-oscuro .vg-card,body.tema-oscuro .sistema,body.tema-oscuro .mbox,
+body.tema-oscuro .menu-flotante,body.tema-oscuro #panel-notificaciones,
+body.tema-oscuro #menu-usuario,body.tema-oscuro #menu-nuevo,
+body.tema-oscuro #vigia-ia-panel{
+ background:#1C1C1E!important;color:#F5F5F7!important;border-color:#38383A!important;
+ box-shadow:none!important}
+body.tema-oscuro .dato,body.tema-oscuro .accion,body.tema-oscuro .herr-btn,
+body.tema-oscuro .notificacion,body.tema-oscuro .menu-flotante button{
+ background:transparent!important;color:#F5F5F7!important;border-color:#38383A!important}
+body.tema-oscuro .accion:hover,body.tema-oscuro .herr-btn:hover,
+body.tema-oscuro .menu-flotante button:hover,body.tema-oscuro .notificacion:hover,
+body.tema-oscuro aside button:hover{background:#2C2C2E!important}
+body.tema-oscuro aside button.activo,body.tema-oscuro aside .nav-item.activo{
+ background:rgba(10,132,255,.22)!important;color:#64B5FF!important}
+body.tema-oscuro h1,body.tema-oscuro h2,body.tema-oscuro h3,body.tema-oscuro h4,
+body.tema-oscuro .tarjeta .num,body.tema-oscuro .vg-hora{color:#F5F5F7!important}
+body.tema-oscuro p,body.tema-oscuro label,body.tema-oscuro td,body.tema-oscuro li{
+ color:#F5F5F7!important}
+body.tema-oscuro small,body.tema-oscuro .eti,body.tema-oscuro .sub,
+body.tema-oscuro th,body.tema-oscuro .secundario{color:#AEAEB2!important}
+body.tema-oscuro .icono,body.tema-oscuro .circulo{
+ background:#2C2C2E!important;color:#F5F5F7!important;box-shadow:none!important}
+body.tema-oscuro input,body.tema-oscuro select,body.tema-oscuro textarea{
+ background:#2C2C2E!important;color:#F5F5F7!important;border-color:#38383A!important}
+body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color:#8E8E93!important}
+body.tema-oscuro #panel .btn,body.tema-oscuro button.btn{
+ background:#2C2C2E!important;color:#F5F5F7!important;border-color:#38383A!important}
+body.tema-oscuro #panel .btn.primario,body.tema-oscuro .btn.primario,
+body.tema-oscuro #panel .btn-rojo{background:#0A84FF!important;color:#FFFFFF!important;
+ border-color:#0A84FF!important}
+body.tema-oscuro #panel .btn.peligro{background:#2C2C2E!important;color:#FF6961!important;
+ border-color:#38383A!important}
+body.tema-oscuro td,body.tema-oscuro th,body.tema-oscuro .actividad{
+ border-color:#38383A!important}
+body.tema-oscuro .barrita,body.tema-oscuro .barra{background:#38383A!important}
+body.tema-oscuro .barrita i,body.tema-oscuro .barra i{background:#0A84FF!important}
+body.tema-oscuro a{color:#64B5FF!important}
+body.tema-oscuro #visor{background:rgba(0,0,0,.94)!important}
+body.tema-oscuro #login .login-caja{background:#1C1C1E!important;color:#F5F5F7!important;
+ border:1px solid #38383A!important;box-shadow:none!important}
+body.tema-oscuro #login .login-cuerpo input[type=text],
+body.tema-oscuro #login .login-cuerpo input[type=password]{
+ background:#2C2C2E!important;color:#F5F5F7!important;border:1px solid #38383A!important}
+body.tema-oscuro #login .login-fila,body.tema-oscuro #login .login-fila label{
+ color:#AEAEB2!important}
+body.tema-oscuro #login .login-o{color:#AEAEB2!important}
+body.tema-oscuro #login .login-pie{color:#AEAEB2!important}
+body.tema-oscuro #vigia-splash-admin .splash-caja small{color:#F5F5F7!important}
+body.tema-oscuro #vigia-splash-admin .splash-caja .splash-cargando{color:#8E8E93!important}
+body.tema-oscuro #login #login-error{background:rgba(227,6,19,.16)!important;border:1px solid rgba(227,6,19,.55)!important;color:#FECDD3!important}
+body.tema-oscuro .ver-todo,body.tema-oscuro button.ver-todo{
+ color:#64B5FF!important;background:transparent!important}
+body.tema-oscuro .barra-superior,body.tema-oscuro .topbar{
+ background:#1C1C1E!important;color:#F5F5F7!important;border-color:#38383A!important}
+@media (prefers-reduced-motion:reduce){
+ #vigia-splash-admin .splash-caja,#login .login-caja,#panel{animation:none!important}}
 </style>
 </body>
 </html>
