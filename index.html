@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=4.12.111UI">
-<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=4.12.111UI">
+<link rel="icon" type="image/png" href="../03-Compartido/icon-512.png?v=4.12.112UI">
+<link rel="apple-touch-icon" href="../03-Compartido/icon-512.png?v=4.12.112UI">
 <style>
 :root{--rojo:#e30613;--rojo2:#c00511;--oscuro:#171a21;--oscuro2:#1f232d;--fondo:#f4f5f7;--borde:#e5e7eb;--texto:#1c1f26;--gris:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -411,14 +411,14 @@ body.tema-oscuro input::placeholder,body.tema-oscuro textarea::placeholder{color
 <script>/* Tema del equipo desde el primer pintado, sin destello. */
 if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)document.body.classList.add('tema-oscuro');</script>
 <div id="vigia-splash-admin" aria-hidden="true"><div class="splash-caja">
-<img src="../03-Compartido/logo-vigia.png?v=4.12.111UI" alt="">
+<img src="../03-Compartido/logo-vigia.png?v=4.12.112UI" alt="">
 <b>VIGIA</b><small>Control legal de obra</small><span class="splash-cargando">Cargando</span><span class="splash-barra" aria-hidden="true"><i></i></span>
 </div></div>
 
 <section id="login">
   <form class="login-caja" id="form-login">
     <div class="login-top">
-      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=4.12.111UI" alt="VIGIA · Control Legal de Obra">
+      <img class="logo-vigia" src="../03-Compartido/logo-vigia.png?v=4.12.112UI" alt="VIGIA · Control Legal de Obra">
       <h1>ADMINISTRACIÓN <span>DE VIGIA</span></h1>
       <p>Panel de Administración</p>
     </div>
@@ -451,7 +451,7 @@ if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)
 <section id="panel">
   <aside>
     <div class="marca">
-      <img class="logo-vigia-admin" src="../03-Compartido/logo-vigia.png?v=4.12.111UI" alt="Logo de VIGIA">
+      <img class="logo-vigia-admin" src="../03-Compartido/logo-vigia.png?v=4.12.112UI" alt="Logo de VIGIA">
       <h1>VIGIA</h1><p>Ingeniería en Control</p>
     </div>
     <nav id="menu"></nav>
@@ -512,7 +512,7 @@ if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)
 <script>
 'use strict';
 var API = '';
-var VERSION_ADMIN = '4.12.111UI';
+var VERSION_ADMIN = '4.12.112UI';
 var token = localStorage.getItem('vigia_admin_token') || sessionStorage.getItem('vigia_admin_token') || '';
 var datos = {proyectos:[],documentos:[],tareas:[],clientes:[],gps:[],auditoria:[],pagos:[],anuncios:[],mensajes:[],cobro:null,ayudaCliente:null};
 var vista = 'dashboard';
